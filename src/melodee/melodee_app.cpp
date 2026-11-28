@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 #include "melodee/melodee_app.h"
+#include "melodee/console/frame.h"
 #include "melodee/crash_log.h"
 #include "drivers/card_share.h"
 #include "drivers/direct_monitor.h"
@@ -161,6 +162,14 @@ void MelodeeApp::surface(const SurfaceEvent& event) {
     shell.surface(event, now_ms());
 }
 
+void MelodeeApp::gamepad(const GamepadEvent& event) {
+    // A remote tool's prompt owns the controls while it is shown; a key during the boot animation fades it out.
+    if (session().prompting.load() && event.kind == GamepadEvent::Kind::Key) return;
+    if (event.kind == GamepadEvent::Kind::Key && event.down) boot_skip.store(true, std::memory_order_relaxed);
+    touched.store(now_ms(), std::memory_order_relaxed); // the screensaver goes, or waits
+    console.gamepad(event, now_ms());
+}
+
 void MelodeeApp::midi(const MidiPortInfo& port, const MidiPacket& packet) {
     if (packet.size && packet.bytes[0] < 0xF8) touched.store(now_ms(), std::memory_order_relaxed); // notes, not the clock
     shell.midi(port, packet, now_ms());
@@ -257,11 +266,24 @@ void MelodeeApp::lights(SurfaceLights& lights, Clock::time_point) {
         send(button & 0x7f, true); send(button & 0x7f, false);
         if (shifted) send(uint8_t(SurfaceButton::Shift), false);
     }
+    if (console_home.load(std::memory_order_relaxed) && console.home(now_ms())) console_home.store(false, std::memory_order_relaxed); // the Brick starts on Step Edit (D7)
+    console.tick(now_ms()); // held keys repeat, held sticks scroll
     shell.lights(lights, now_ms());
 }
 
 std::string MelodeeApp::command(const std::string& action, const std::string& argument, Hardware&) {
     // USB-C in now, as UsbAudioInput::json(), and the round trip from a Note On played by hand to its sound back on it.
+    if (action == "melodee-console") { // the right stick's gesture (D4): circling, or pushed and held
+        if (argument == "circle" || argument == "hold")
+            console.set_gesture(argument == "hold" ? melodee::console::Gesture::Hold : melodee::console::Gesture::Circle);
+        else if (!argument.empty()) return "ERR use melodee-console [circle|hold]";
+        const auto v = console.view();
+        static const char* const zones[] {"soft", "picture", "cards"};
+        return std::string("OK melodee-console layer=") + (v.layer == melodee::console::Layer::Live ? "live" : "nav") + " zone=" +
+               zones[unsigned(v.zone) % 3] + " soft=" + std::to_string(v.soft + 1) + " card=" + std::to_string(v.card + 1) +
+               " actions=" + std::to_string(int(v.actions)) + " gesture=" + (v.gesture == melodee::console::Gesture::Hold ? "hold" : "circle") +
+               " home=" + std::to_string(int(console_home.load(std::memory_order_relaxed)));
+    }
     if (action == "melodee-usb-input") { // and direct monitoring's counters (base's drivers/direct_monitor.h)
         const auto& d = direct_monitor();
         return "OK " + input_route.usb_json() + " loop=" + input_route.loop_json() + " direct={\"on\":" + std::to_string(int(d.on())) +
@@ -469,10 +491,34 @@ std::string MelodeeApp::command(const std::string& action, const std::string& ar
 }
 
 void MelodeeApp::draw(juce::Graphics& g) {
+    const DisplayCanvas& canvas = session().canvas;
+    if (canvas.screen_only()) { draw_screen(g); return; } // the MPC
+    // A larger panel (the Brick): the screen at its place, the console's hint bar and margins round it, redrawn at
+    // the panel's scale only where the frame changed (console/frame.h). The runtime keeps the image between frames;
+    // another frame presented since this one's last (the remote prompt) needs the whole of it again.
+    if (!console_homed) { console_homed = true; console_home.store(true, std::memory_order_relaxed); } // the first frame: home
+    const uint64_t presented = session().screen.presented.load(std::memory_order_relaxed);
+    const bool whole = presented != console_presented + 1;
+    console_presented = presented;
+    const uint32_t now = now_ms();
+    const Shows shows = prepare_screen(now);
+    const auto master = host.strip_meter(melodee::master_chain);
+    auto view = console.view();
+    view.used = true; // the hint bar from the first frame
+    const auto row = console_frame.draw(g, canvas, *frame, view, {master.left, master.right},
+                                        [&](juce::Graphics& page) { paint_screen(page, shows, now); }, shows == Shows::Page, whole);
+    console.soft_row(row);
+}
+
+void MelodeeApp::draw_screen(juce::Graphics& g) {
+    const uint32_t now = now_ms();
+    paint_screen(g, prepare_screen(now), now);
+}
+
+MelodeeApp::Shows MelodeeApp::prepare_screen(uint32_t now) {
     using namespace melodee;
-    uint32_t now = now_ms();
     if (boot_skip.exchange(false, std::memory_order_relaxed)) boot.skip(now);
-    if (boot.covers(now)) { boot.draw(g, now); return; } // the app starts drawing as the animation fades out
+    if (boot.covers(now)) return Shows::Boot; // the app starts drawing as the animation fades out
     shell.snapshot(*frame, now);
     { // Settings' Screensaver (shell/screensaver.h): not while the sequencer plays, a take waits or records, or a render runs
         using Take = TakeRecorder::State;
@@ -484,8 +530,7 @@ void MelodeeApp::draw(juce::Graphics& g) {
         saver_shows.store(shows, std::memory_order_relaxed); // the service thread dims the backlight
         if (shows) {
             ui::use_palette(frame->ui.settings.palette);
-            saver.draw(g, now);
-            return;
+            return Shows::Saver;
         }
     }
     frame->audio_rate = session().audio.rate.load(std::memory_order_relaxed);
@@ -514,6 +559,13 @@ void MelodeeApp::draw(juce::Graphics& g) {
     show_track_colours(frame->project); // issue 69: the colour each track shows, as this frame's project has them
     ui::use_palette(frame->ui.settings.palette); // Settings > SCREEN: the colours and the face this frame is drawn in
     ui::use_face(ui::palette().face >= 0 ? unsigned(ui::palette().face) : frame->ui.settings.font); // LCD sets its own
+    return Shows::Page;
+}
+
+void MelodeeApp::paint_screen(juce::Graphics& g, Shows shows, uint32_t now) {
+    using namespace melodee;
+    if (shows == Shows::Boot) { boot.draw(g, now); return; }
+    if (shows == Shows::Saver) { saver.draw(g, now); return; }
     ui::Paint p(g);
     g.fillAll(ui::colour::bg);
     page_spec(frame->ui.page).draw(p, *frame);

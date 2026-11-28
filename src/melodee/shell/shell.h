@@ -26,6 +26,7 @@
 #include "runtime/app.h"
 #include "surface/leds.h"
 #include <atomic>
+#include <functional>
 #include <memory>
 #include <mutex>
 
@@ -51,6 +52,24 @@ public:
     void lights(SurfaceLights& lights, uint32_t now_ms);
     bool light_show_pass(SurfaceLights& lights, uint32_t now_ms); // Sample + Mute (shell/light_show.h)
     void light_style_step(int by); // Sample + Minus / Plus while the light show is on: the next style
+    // MIDI thread: the console layer (melodee/console/, a game controller in place of the surface). `job` runs
+    // under the shell's lock as one input (the background save waits), with the context; what it returns.
+    template <class Job> auto console(uint32_t now_ms, Job&& job) {
+        std::lock_guard<std::mutex> guard(lock);
+        ++context_.heavy_serial;
+        context_.now = now_ms;
+        last_input_ = now_ms;
+        return job(context_);
+    }
+    // The wheel turned by hand (surface()); false when that changed nothing, as a cursor at its end.
+    bool console_wheel(int delta, uint32_t now_ms);
+    // Runs `inputs` (surface() calls, not under the lock); false when they changed nothing.
+    bool console_changes(const std::function<void()>& inputs);
+    // Card n (K1-K3) of the page in view, or its Shift card: what it holds now, and turned by `steps` of its value
+    // as a pot's turn lands (Seq Record writes its lane); `fine`: Context::fine_edit's step instead (A held + up or
+    // down, Trim's handles by the view). The knob's own position is let go: it picks the value up again.
+    Binding console_card(unsigned n, bool shift);
+    void console_turn(unsigned n, bool shift, int steps, bool fine, uint32_t now_ms);
     // MIDI thread (parity phase 9, shell/midi_io.cpp): MIDI in from an external port, its loss, and the timed output.
     void midi(const MidiPortInfo& port, const MidiPacket& packet, uint32_t now_ms);
     void midi_lost();

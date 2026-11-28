@@ -7,6 +7,9 @@
 #include "melodee/plugin/vst2_instance.h"
 #include "melodee/plugin/plugin_pages.h"
 #include "melodee/plugin/plugin_skin.h"
+#include "melodee/console/actions.h"
+#include "melodee/console/console.h"
+#include "melodee/console/frame.h"
 #include "melodee/shell/menu.h"
 #include "melodee/shell/track_colours.h"
 #include "melodee/shell/mixer_channels.h"
@@ -3119,6 +3122,32 @@ int preview(const std::string& folder, const std::vector<std::string>& names) {
             if (!known) std::filesystem::remove(entry.path(), error);
         }
     }
+    // MELODEE_PREVIEW_CANVAS=WxH (1024x768: the TrimUI Brick): every page also as the console draws it on that panel
+    // (melodee/console/frame.h), <name>@brick.png, the hint bar and margins audited as the page is; then the console's
+    // own states over Step Edit and GO. The 320 x 240 previews stay as they are.
+    DisplayCanvas canvas;
+    if (auto* v = std::getenv("MELODEE_PREVIEW_CANVAS")) {
+        int w = 0, h = 0;
+        if (std::sscanf(v, "%dx%d", &w, &h) == 2 && w >= 320 && h >= 240 && w <= 4096 && h <= 4096) canvas = DisplayCanvas::fit(w, h);
+    }
+    auto draw_brick = [&](const std::string& name, const Snapshot& s, const console::View& view) {
+        juce::Image image(juce::Image::ARGB, canvas.width, canvas.height, true);
+        std::vector<ui::TextIssue> issues;
+        ui::audit_text(&issues);
+        {
+            juce::Graphics g(image);
+            console::draw_frame(g, canvas, s, view, {0.45f, 0.3f}, [&](juce::Graphics& page) { draw(page, s); });
+        }
+        ui::audit_text(nullptr);
+        for (const auto& i : issues) {
+            std::printf("MELODEE_TEXT %s@brick \"%s\" size %.1f width %.0f in %.0f\n", name.c_str(), i.text.toRawUTF8(), double(i.size),
+                        double(i.needed), double(i.box));
+            ++text_issues;
+        }
+        save_png(image, folder + "/" + name + "@brick.png");
+    };
+    console::View nav;
+    nav.used = true;
     for (const auto& preview : previews) {
         if (!names.empty() && std::find(names.begin(), names.end(), preview.name) == names.end()) continue;
         auto snapshot = std::make_unique<Snapshot>();
@@ -3172,6 +3201,37 @@ int preview(const std::string& folder, const std::vector<std::string>& names) {
             }
             save_png(image, folder + "/" + preview.name + (scale == 1 ? std::string() : "@" + std::to_string(scale) + "x") + ".png");
         }
+        if (!canvas.screen_only()) draw_brick(preview.name, *snapshot, nav);
+        ++written;
+    }
+    // The console's states, on the panel: the focus on the soft row and on the cards, Select held, Actions, LIVE,
+    // Places (GO with its hints).
+    struct ConsoleState { const char* name; const char* page; void (*set)(console::View&, Snapshot&); };
+    static const ConsoleState console_states[] {
+        {"console-soft", "stepeditsteps", [](console::View& v, Snapshot&) { v.zone = console::Zone::Soft; v.soft = 1; }},
+        {"console-cards", "stepeditsteps", [](console::View& v, Snapshot&) { v.zone = console::Zone::Cards; v.card = 1; }},
+        {"console-select", "stepeditsteps", [](console::View& v, Snapshot& s) { v.select = true; s.ui.shift = true; }},
+        {"console-actions", "stepeditsteps", [](console::View& v, Snapshot& s) {
+             v.actions = true; v.list = console::actions_for(s.project, s.ui); v.action = 9; v.action_top = 4; }},
+        {"console-live", "stepeditsteps", [](console::View& v, Snapshot&) { v.layer = console::Layer::Live; v.half = 1; }},
+        {"console-places", "menugo", [](console::View&, Snapshot&) {}},
+    };
+    for (const auto& state : console_states) {
+        if (canvas.screen_only()) break;
+        if (!names.empty() && std::find(names.begin(), names.end(), state.name) == names.end()) continue;
+        const auto* base = std::find_if(std::begin(previews), std::end(previews), [&](const Preview& p) { return std::strcmp(p.name, state.page) == 0; });
+        if (base == std::end(previews)) continue;
+        auto snapshot = std::make_unique<Snapshot>();
+        shell.snapshot(*snapshot, 100000);
+        snapshot->ui = UiState {};
+        snapshot->now = 100000;
+        const Pattern before = snapshot->pattern;
+        base->set(shell, *snapshot);
+        const auto& track = snapshot->project.tracks[snapshot->ui.track];
+        if (snapshot->pattern == before) snapshot->pattern = shell.patterns().at[snapshot->ui.track][track.pattern];
+        console::View view = nav;
+        state.set(view, *snapshot);
+        draw_brick(state.name, *snapshot, view);
         ++written;
     }
     require(written > 0, "Unknown Melodee page; use stage stagemix stagemidi stageemptysynth tracks keys sounds edit mix steps roll notesheet motion patterns seqsheet seqbpm seqclear rollkit song songzoom songclip songshift length rack sends bus fxpick pads samples trim chop chopfine levels record project filesheet tempo arp chord capture pad play envelope filter follow cloud padmix padfilter filterenv trimloop trimshift trimzoom ampenv tune levelsfilter levelssynth shift exit exitcard exitoff exitsaved");
@@ -3220,7 +3280,19 @@ int bench(unsigned rounds, const std::vector<std::string>& names) {
     EngineHost host;
     Shell shell(host);
     board_project(shell);
-    juce::Image image(juce::Image::ARGB, screen_width, screen_height, true);
+    // MELODEE_PREVIEW_CANVAS=WxH: each page in the console's frame on that panel (melodee/console/frame.h).
+    DisplayCanvas canvas;
+    if (auto* v = std::getenv("MELODEE_PREVIEW_CANVAS")) {
+        int w = 0, h = 0;
+        if (std::sscanf(v, "%dx%d", &w, &h) == 2 && w >= 320 && h >= 240 && w <= 4096 && h <= 4096) canvas = DisplayCanvas::fit(w, h);
+    }
+    console::View nav;
+    nav.used = true;
+    auto draw = [&](juce::Graphics& g, const Snapshot& s) {
+        if (canvas.screen_only()) { melodee::draw(g, s); return; }
+        console::draw_frame(g, canvas, s, nav, {0.4f, 0.3f}, [&](juce::Graphics& page) { melodee::draw(page, s); });
+    };
+    juce::Image image(juce::Image::ARGB, canvas.width, canvas.height, true);
     double total = 0;
     unsigned pages = 0;
     for (const auto& preview : previews) {
@@ -3958,6 +4030,147 @@ int companion_render(const char* path, const std::string& out, const char* folde
     std::printf("rendered=%s screen=%s\n", out.c_str(), screen ? (screen->hasScreen() ? "on" : "stopped") : "none");
     return screen && !screen->hasScreen() ? 2 : 0;
 }
+// --melodee-test-project FILE.mldp DIR: a sixteen-track project for checks on a device (the console's gate on the
+// TrimUI Brick): sixteen kits, each a hit on every other sixteenth (its four pads in turn), an effect each and a send
+// into bus A's reverb, at 124 BPM; the four drums they play written to DIR as WAVs (named by DIR's full path).
+int test_project(const std::string& path, const std::string& dir) {
+    auto project = std::make_unique<Project>();
+    auto bank = std::make_unique<PatternBank>();
+    std::error_code error;
+    std::filesystem::create_directories(dir, error);
+    static const char* const names[] {"Test Kick", "Test Snare", "Test Hat", "Test Tone"};
+    uint32_t seed = 7;
+    auto noise = [&] { seed = seed * 1664525u + 1013904223u; return int32_t(seed) * (1.0f / 2147483648.0f); };
+    for (unsigned d = 0; d < 4; ++d) {
+        constexpr unsigned rate = 44100, frames = rate / 2;
+        const std::string wav = dir + "/" + names[d] + ".wav";
+        std::ofstream file(wav, std::ios::binary);
+        require(bool(file), "Create the test project's drums");
+        file.write("RIFF", 4); little(file, 36 + frames * 4, 4); file.write("WAVEfmt ", 8);
+        little(file, 16, 4); little(file, 1, 2); little(file, 2, 2); little(file, rate, 4);
+        little(file, rate * 4, 4); little(file, 4, 2); little(file, 16, 2);
+        file.write("data", 4); little(file, frames * 4, 4);
+        double phase = 0;
+        for (unsigned n = 0; n < frames; ++n) {
+            const double t = n / double(rate);
+            float x = 0;
+            if (d == 0) { phase += 2 * 3.14159265358979 * (50 + 120 * std::exp(-t * 30)) / rate; x = float(std::sin(phase) * std::exp(-t * 9)); }
+            else if (d == 1) x = float(noise() * 0.6 * std::exp(-t * 18));
+            else if (d == 2) x = float(noise() * 0.4 * std::exp(-t * 60));
+            else x = float(std::sin(2 * 3.14159265358979 * 330 * t) * std::exp(-t * 6) * 0.5);
+            const auto v = uint16_t(int16_t(std::lround(x * 0.7f * 32767)));
+            little(file, v, 2); little(file, v, 2);
+        }
+        require(file.good(), "Write the test project's drums");
+        auto& ref = project->samples.edit(d);
+        std::snprintf(ref.path, sizeof ref.path, "%s", wav.c_str());
+        std::snprintf(ref.name, sizeof ref.name, "%s", names[d]);
+    }
+    const EffectKind fx[] {EffectKind::Drive, EffectKind::Filter, EffectKind::Chorus, EffectKind::Compressor};
+    for (unsigned t = 0; t < track_count; ++t) {
+        auto& track = project->tracks[t];
+        load_sound(track, EngineKind::Sampler, 0);
+        track.mix.pan = int8_t(int(t % 8) * 12 - 42);
+        track.mix.sends[0] = 30;
+        track.fx.slots[0] = {uint8_t(fx[t % 4]), false, {50, 50, 40, 50, 30, 0}};
+        for (unsigned pad = 0; pad < 4; ++pad) { track.pads[pad].sample = uint16_t(pad); track.pads[pad].play = PadPlay::OneShot; }
+        auto& q = bank->at[t][0];
+        for (unsigned step = 0; step < 16; step += 2) {
+            Step hit;
+            hit.notes[0] = {uint8_t(sampler_first_note + (step / 2 + t) % 4), uint8_t(60 + (t * 5 + step) % 40)};
+            q.set_step(step, hit);
+        }
+    }
+    project->buses[0].fx.slots[0] = {uint8_t(EffectKind::Reverb), false, {60, 50, 40, 50, 0, 0}};
+    project->tempo = 1240;
+    const auto data = save_project(*project, *bank);
+    std::ofstream out(path, std::ios::binary | std::ios::trunc);
+    out.write(reinterpret_cast<const char*>(data.data()), std::streamsize(data.size()));
+    require(out.good(), "Write the test project");
+    std::printf("MELODEE_TEST_PROJECT %s tracks=%u bytes=%zu\n", path.c_str(), track_count, data.size());
+    return 0;
+}
+
+// --melodee-console-check: the console layer's gate on the host (melodee/console/): from Step Edit, every GO place
+// reached and left with gamepad keys alone (Menu, the D-pad, A, then B), and the card in hand turned by the right
+// stick circled. Prints a row a place; fails when one is not reached or not left.
+int console_check() {
+    EngineHost host;
+    Shell shell(host);
+    board_project(shell);
+    console::Console con(shell);
+    uint32_t now = 1000;
+    auto settle = [&] { now += 40; con.tick(now); };
+    auto press = [&](GamepadKey k) { con.gamepad(gamepad_key(k, true), now); settle(); con.gamepad(gamepad_key(k, false), now); settle(); };
+    auto& ui = shell.ui();
+    unsigned failures = 0, reached = 0;
+    const auto& places = menu_places();
+    // Home: Step Edit, as the Brick starts (D7).
+    shell.console(now, [](Context& c) { c.open(PageId::StepEdit); });
+    for (unsigned tile = 0; tile < 16; ++tile) {
+        if (!menu_tile_shown(ui, tile)) continue;
+        if (tile == 2 || tile == 3) // RECORD and CHOP are a kit's: a kit track whose last pad has a sample, picked with L2 / R2
+            for (unsigned n = 0; n < track_count && !(shell.context().track().engine == EngineKind::Sampler
+                                                      && shell.context().track().pads[shell.context().track().last_pad % sampler_pads].used()); ++n)
+                press(GamepadKey::R2);
+        if (places[tile].page == ui.page) shell.console(now, [](Context& c) { c.open(PageId::Stage); }); // reached from elsewhere
+        const PageId from = ui.page;
+        press(GamepadKey::Menu);
+        bool ok = ui.menu == menu_go_view;
+        // Walk the D-pad to the tile: rows first (pads 13-16 on top), then across.
+        auto reading = [](unsigned t) { return int(3 - (t % 16) / 4) * 4 + int(t % 4); };
+        for (int step = 0; ok && step < 12 && ui.menu_tile != tile; ++step) {
+            const int at = reading(ui.menu_tile), want = reading(tile);
+            if (at / 4 != want / 4) press(want / 4 < at / 4 ? GamepadKey::Up : GamepadKey::Down);
+            else press(want % 4 < at % 4 ? GamepadKey::Left : GamepadKey::Right);
+        }
+        ok = ok && ui.menu_tile == tile;
+        press(GamepadKey::A);
+        const PageId there = ui.page;
+        const bool learn = tile == 15;
+        const bool arrived = ok && (learn ? ui.menu == menu_learn_view : !ui.menu && (there != from || places[tile].page == from || ui.ask != UiState::Ask::None));
+        // Leave: B until the place is gone (a sheet first, then the page).
+        unsigned backs = 0;
+        while (backs < 4 && (learn || there != PageId::StepEdit) && (learn ? ui.menu != menu_closed : (ui.page == there && there != from))) {
+            press(GamepadKey::B);
+            ++backs;
+        }
+        if (there == PageId::StepEdit && !learn) { // the home: B stays; Places leaves it, to STAGE (pad 1)
+            press(GamepadKey::Menu);
+            for (int step = 0; step < 8 && ui.menu_tile != 0; ++step) press(ui.menu_tile / 4 ? GamepadKey::Down : GamepadKey::Left);
+            press(GamepadKey::A);
+        }
+        const bool left = learn ? ui.menu == menu_closed : ui.page != there && !ui.menu;
+        std::printf("MELODEE_CONSOLE place=%-10s reached=%s page=%s left=%s backs=%u now=%s\n", places[tile].name, arrived ? "yes" : "NO",
+                    learn ? "LEARN" : usage_page_name(there), left ? "yes" : "NO", backs, usage_page_name(ui.page));
+        if (!arrived || !left) ++failures;
+        else ++reached;
+        // Back to the home for the next place.
+        if (ui.page != PageId::StepEdit) shell.console(now, [](Context& c) { c.ui.menu = menu_closed; c.open(PageId::StepEdit); });
+    }
+    // The card in hand: a quarter turn of the right stick, clockwise, raises card 1 on Stage.
+    shell.console(now, [](Context& c) { c.open(PageId::Stage); });
+    unsigned card = 0;
+    Binding before {};
+    for (; card < 3; ++card) { before = shell.console_card(card, false); if (before.bound() && before.value < before.max) break; }
+    if (card < 3) {
+        for (unsigned n = 0; n < card; ++n) press(GamepadKey::R3);
+        for (int step = 0; step <= 16; ++step) { // from up round to the right: a quarter turn
+            const double a = 3.14159265358979 / 2 - step * (3.14159265358979 / 2) / 16;
+            con.gamepad(gamepad_stick(GamepadStick::Right, float(std::cos(a)), float(std::sin(a))), now);
+            settle();
+        }
+        con.gamepad(gamepad_stick(GamepadStick::Right, 0, 0), now);
+        const Binding after = shell.console_card(card, false);
+        const bool turned = after.value > before.value;
+        std::printf("MELODEE_CONSOLE card=%u from=%d to=%d range=%d..%d turned=%s\n", card + 1, before.value, after.value, before.min,
+                    before.max, turned ? "yes" : "NO");
+        if (!turned) ++failures;
+    }
+    std::printf("MELODEE_CONSOLE places=%u failures=%u\n", reached, failures);
+    return failures ? 1 : 0;
+}
+
 } // namespace
 
 std::optional<int> run_tool(int argc, char** argv) {
@@ -4001,6 +4214,8 @@ std::optional<int> run_tool(int argc, char** argv) {
     if (argc == 4 && !std::strcmp(argv[1], "--melodee-companion-pair")) return companion_pair(argv[2], argv[3]);   // PLUGIN PACKAGE
     if ((argc == 4 || argc == 5) && !std::strcmp(argv[1], "--melodee-companion-render"))                             // PLUGIN OUT [PACKAGE]
         return companion_render(argv[2], argv[3], argc == 5 ? argv[4] : nullptr);
+    if (argc == 2 && !std::strcmp(argv[1], "--melodee-console-check")) return console_check();
+    if (argc == 4 && !std::strcmp(argv[1], "--melodee-test-project")) return test_project(argv[2], argv[3]);
     if (argc >= 2 && !std::strcmp(argv[1], "--melodee-dsp-bench")) return dsp_bench(argc, argv);
     if (argc >= 2 && !std::strcmp(argv[1], "--melodee-print-spike")) return print_spike(argc, argv);
     if (argc >= 3 && !std::strcmp(argv[1], "--melodee-bench")) {

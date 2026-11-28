@@ -267,6 +267,59 @@ void Shell::surface(const SurfaceEvent& event, uint32_t now) {
     }
 }
 
+bool Shell::console_changes(const std::function<void()>& inputs) {
+    auto before = std::make_unique<UsageMark>();
+    { std::lock_guard<std::mutex> guard(lock); usage_mark(*before); }
+    inputs();
+    std::lock_guard<std::mutex> guard(lock);
+    return usage_changed(*before);
+}
+
+bool Shell::console_wheel(int delta, uint32_t now) {
+    return console_changes([&] {
+        SurfaceEvent event;
+        event.input.kind = SurfaceInput::Kind::Control;
+        event.input.index = uint8_t(SurfaceControl::Wheel);
+        event.input.delta = delta;
+        surface(event, now);
+    });
+}
+
+Binding Shell::console_card(unsigned n, bool shift) {
+    std::lock_guard<std::mutex> guard(lock);
+    if (n > 2) return {};
+    return page_bindings(*project_, ui_, context_.pattern(), shift)[n];
+}
+
+// As pot() turns a card, the pot's position left out: the console turns it by steps (melodee/console/).
+void Shell::console_turn(unsigned n, bool shift, int steps, bool fine, uint32_t now) {
+    std::lock_guard<std::mutex> guard(lock);
+    ++context_.heavy_serial;
+    context_.now = now;
+    last_input_ = now;
+    if (n > 2 || !steps || ui_.loading || ui_.update.phase != 0 || card_owns_controls(ui_)) return;
+    if (ui_.menu || ui_.history || ui_.ask != UiState::Ask::None) return; // a sheet over the cards: they wait
+    auto bindings = page_bindings(*project_, ui_, context_.pattern(), shift);
+    if (!ui_.browse.up() && ui_.page == PageId::Samples
+        && (bindings[n].kind == Binding::Kind::BrowseStart || bindings[n].kind == Binding::Kind::BrowseEnd || bindings[n].kind == Binding::Kind::BrowseZoom)
+        && context_.browse_open(bindings[n].kind == Binding::Kind::BrowseZoom ? unsigned(bindings[n].id) : bindings[n].kind == Binding::Kind::BrowseEnd))
+        bindings = page_bindings(*project_, ui_, context_.pattern(), shift);
+    if (focus_handle(ui_, bindings[n])) bindings = page_bindings(*project_, ui_, context_.pattern(), shift);
+    const auto& b = bindings[n];
+    if (!b.bound()) return;
+    if (shift) ui_.shift_used = true;
+    if (ui_.seq_held) ui_.seq_used = true;
+    if (ui_.erase) ui_.erase_used = true;
+    if (ui_.levels_held) ui_.levels_used = true;
+    if (ui_.sheet_open && ui_.page == PageId::Roll) ui_.sheet_open = false; // a card leaves Roll's sheet and does its job
+    ui_.turning = int8_t(n); ui_.turned_at = now; ui_.last_pot = int8_t(n); ui_.last_pot_shift = shift;
+    learn_fader(context_, b, n);
+    if (fine) context_.fine_edit(b, steps);
+    else context_.apply(b, std::clamp(b.value + steps, b.min, b.max));
+    auto& pot = ui_.pots[n];
+    pot.engaged = false; pot.bound = 0; // the value left the knob: it picks it up again
+}
+
 void Shell::usage_mark(UsageMark& mark) const {
     std::memcpy(static_cast<void*>(&mark.ui), &ui_, sizeof(UiState)); // every byte, so an unchanged state compares equal
     mark.pushes = context_.edits.pushes; mark.sent = context_.sent; mark.dirty = context_.dirty;

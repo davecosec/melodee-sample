@@ -70,6 +70,11 @@ struct ControlsSeen {
     bool keys_drawn = false, knobs_drawn = false;
     std::array<juce::String, 3> keys, knobs;
     std::array<bool, 3> back {}; // a key drawn with the Back icon
+    // The soft row's tabs as drawn (ui::SoftKeys), for the console's L1 / R1 (melodee/console/): the page's own key,
+    // each key's cycle of pages and the one in view, the toggles.
+    int active = -1;
+    std::array<uint8_t, 3> dots {}, dot_at {};
+    uint8_t toggles = 0;
 };
 void audit_controls(ControlsSeen* sink);
 ControlsSeen* controls_sink();
