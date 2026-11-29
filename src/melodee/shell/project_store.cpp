@@ -244,7 +244,7 @@ namespace {
 // The first card among the mounts, or null.
 const StorageSpace* first_card(const std::vector<StorageSpace>& storage) {
     for (const auto& space : storage)
-        if (space.path.rfind("/media/", 0) == 0) return &space;
+        if (card_mount(space.path)) return &space;
     return nullptr;
 }
 } // namespace

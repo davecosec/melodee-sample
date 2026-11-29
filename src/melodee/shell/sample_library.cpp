@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 #include "melodee/shell/sample_library.h"
+#include "melodee/shell/card_paths.h"
 #include "melodee/model/card_folders.h"
 #include "melodee/shell/sf2_file.h"
 #include "melodee/shell/chop.h"
@@ -558,7 +559,7 @@ void SampleLibrary::service(Hardware& hardware) {
         if (const char* forced = std::getenv("MELODEE_SAMPLES")) root = top = forced;
         else
             for (const auto& space : platform.storage())
-                if (space.path.rfind("/media/", 0) == 0) { top = space.path; root = samples_folder(space.path); break; }
+                if (card_mount(space.path)) { top = space.path; root = samples_folder(space.path); break; }
         bool changed = root != root_seen;
         if (changed) { root_seen = root; std::lock_guard<std::mutex> guard(lock); card_top = top; known.root = root; }
         if (changed) lists_read(); // STARRED and RECENT: the new card's
