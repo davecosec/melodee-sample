@@ -65,8 +65,11 @@ const std::array<Door, 8> doors {{
     {Icon::Din, "MIDI", {none}},  // MIDI Config's own page
     {Icon::Info, "ABOUT", {none}}, // the About page
 }};
+// CONTROL, where a game controller drives Melodee (melodee/console/): MIDI's place, which it has no ports for.
+const Door controller_door {Icon::Shift, "CONTROL", ROWS(Settings::StickGesture, Settings::KeyRepeat, Settings::HintBar)};
 #undef ROWS
 constexpr unsigned screen_door = 3, audio_door = 4, midi_door = 6, about_door = 7;
+const Door& door_at(const UiState& ui, unsigned n) { return n == midi_door && ui.console ? controller_door : doors[n % doors.size()]; }
 void trouble(Paint& p, float right, float cy, unsigned count);
 
 // Screen Mirror, under SCREEN's rows while it is on: how it goes (the runtime's state). Amber when it waits on the card or failed, and
@@ -104,7 +107,7 @@ unsigned door_rows(const Door& d) { unsigned n = 0; while (n < d.rows.size() && 
 unsigned first_row(unsigned place, unsigned count, unsigned visible) {
     return place < 2 ? 0 : std::min(place - 2, count > visible ? count - visible : 0u);
 }
-const Door& door_of(const UiState& ui) { return doors[ui.settings_door % doors.size()]; }
+const Door& door_of(const UiState& ui) { return door_at(ui, ui.settings_door % doors.size()); }
 // Where the row in hand sits behind its door (0 when it is not one of them).
 unsigned place_of(const UiState& ui) {
     const auto& d = door_of(ui);
@@ -130,8 +133,8 @@ void doors_draw(Paint& p, const Snapshot& s) {
         p.fill(x, y, w, h, on ? colour::raised : colour::surf, 5);
         if (on) p.fill(x, y, w, 2.5f, colour::text, 1);
         auto c = on ? colour::text : colour::mid;
-        icon(p, doors[n].icon, x + w / 2 - 11, y + 12, 22, c, 1.5f);
-        p.text(doors[n].name, x, y + 42, w, 14, caps_text(c), juce::Justification::centred);
+        icon(p, door_at(s.ui, n).icon, x + w / 2 - 11, y + 12, 22, c, 1.5f);
+        p.text(door_at(s.ui, n).name, x, y + 42, w, 14, caps_text(c), juce::Justification::centred);
     }
 }
 
@@ -240,10 +243,10 @@ void settings_draw(Paint& p, const Snapshot& s) {
 void open_door(Context& c) {
     auto& ui = c.ui;
     unsigned n = ui.settings_door % doors.size();
-    if (n == midi_door) { c.open(PageId::MidiConfig); return; }
+    if (n == midi_door && !ui.console) { c.open(PageId::MidiConfig); return; }
     if (n == about_door) { ui.about_view = 0; c.open(PageId::About); return; }
     ui.settings_in = true;
-    ui.settings_cursor = uint8_t(doors[n].rows[0]);
+    ui.settings_cursor = uint8_t(door_at(ui, n).rows[0]);
 }
 
 void look_turn(Context& c, int delta) {

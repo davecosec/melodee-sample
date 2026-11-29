@@ -10,6 +10,8 @@
 #include "melodee/console/actions.h"
 #include "melodee/console/console.h"
 #include "melodee/console/frame.h"
+#include "melodee/shell/settings.h"
+#include "melodee/console/words.h"
 #include "melodee/shell/menu.h"
 #include "melodee/shell/roll.h"
 #include "melodee/shell/step_edit.h"
@@ -20,6 +22,12 @@
 #include "melodee/shell/browse_trim.h"
 #include "melodee/shell/controls_rules.h"
 #include "melodee/shell/usage_log.h"
+#include "melodee/shell/bindings.h"
+#include "melodee/shell/ask.h"
+#include "melodee/shell/button_jobs.h"
+#include "melodee/shell/levels_keys.h"
+#include "melodee/pages/common.h"
+#include "melodee/pages/pages.h"
 #include "melodee/shell/stage_map.h"
 #include "melodee/shell/expansion_install.h"
 #include "melodee/shell/mpc_program.h"
@@ -64,6 +72,10 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <functional>
+#include <map>
+#include <set>
+#include <tuple>
 #include <string>
 #include <thread>
 #include <vector>
@@ -3150,6 +3162,12 @@ int preview(const std::string& folder, const std::vector<std::string>& names) {
     };
     console::View nav;
     nav.used = true;
+    // As the Brick shows a page: a game controller drives it (Settings' CONTROLLER, no MPC shortcuts), notices in its keys.
+    auto brick_view = [](Snapshot& s) {
+        s.ui.console = true;
+        const std::string words = console::brick_words(s.ui.notice);
+        std::snprintf(s.ui.notice, sizeof(s.ui.notice), "%s", words.c_str());
+    };
     for (const auto& preview : previews) {
         if (!names.empty() && std::find(names.begin(), names.end(), preview.name) == names.end()) continue;
         auto snapshot = std::make_unique<Snapshot>();
@@ -3203,7 +3221,10 @@ int preview(const std::string& folder, const std::vector<std::string>& names) {
             }
             save_png(image, folder + "/" + preview.name + (scale == 1 ? std::string() : "@" + std::to_string(scale) + "x") + ".png");
         }
-        if (!canvas.screen_only()) draw_brick(preview.name, *snapshot, nav);
+        if (!canvas.screen_only()) {
+            brick_view(*snapshot);
+            draw_brick(preview.name, *snapshot, nav);
+        }
         ++written;
     }
     // The console's states, on the panel: the focus on the soft row and on the cards, Select held, Actions, LIVE,
@@ -3224,6 +3245,29 @@ int preview(const std::string& folder, const std::vector<std::string>& names) {
         {"console-roll", "roll", [](console::View&, Snapshot&) {}},
         {"console-patterns", "patterns", [](console::View& v, Snapshot&) { v.cell = 6; }},
         {"console-tracks", "stepeditsteps", [](console::View& v, Snapshot& s) { v.grid = true; v.cell = int8_t(s.ui.track); }},
+        // Phase 3: L3's map, the Name keyboard, the lists and pages with profiles, Settings' CONTROLLER, Stage's pages
+        // held, LIVE playing with a punch on the right stick, the fader in hand.
+        {"console-help", "stepeditsteps", [](console::View& v, Snapshot&) { v.help = true; }},
+        {"console-name", "name", [](console::View& v, Snapshot&) { v.key_at = 13; }},
+        {"console-samples", "samples", [](console::View&, Snapshot&) {}},
+        {"console-mixer", "mixer", [](console::View&, Snapshot&) {}},
+        {"console-song", "song", [](console::View&, Snapshot&) {}},
+        {"console-chop", "chop", [](console::View&, Snapshot&) {}},
+        {"console-looper", "looper", [](console::View&, Snapshot&) {}},
+        {"console-controller", "settings", [](console::View&, Snapshot& s) { s.ui.settings_door = 6; }},
+        {"console-controller-rows", "settings", [](console::View&, Snapshot& s) {
+             s.ui.settings_door = 6; s.ui.settings_in = true; s.ui.settings_cursor = Settings::StickGesture; }},
+        {"console-stage-tabs", "stage", [](console::View& v, Snapshot& s) {
+             const auto& t = s.project.tracks[s.ui.track];
+             const auto& groups = stage_groups(t.engine);
+             for (unsigned g = 0; g < 3; ++g)
+                 for (unsigned sub = 0; sub < groups.groups[g].count && v.tab_count < 16; ++sub) {
+                     const unsigned i = v.tab_count++;
+                     std::snprintf(v.tab_names[i].data(), v.tab_names[i].size(), "%s", stage_page_at(t, g, sub).key);
+                 }
+             v.tabs = true; v.tab_at = 2; }},
+        {"console-live-play", "stepeditsteps", [](console::View& v, Snapshot&) { v.layer = console::Layer::Live; v.live_down = 0x11; v.punch = 2; }},
+        {"console-fader", "mixer", [](console::View& v, Snapshot&) { v.card = 3; }},
     };
     for (const auto& state : console_states) {
         if (canvas.screen_only()) break;
@@ -3239,6 +3283,7 @@ int preview(const std::string& folder, const std::vector<std::string>& names) {
         const auto& track = snapshot->project.tracks[snapshot->ui.track];
         if (snapshot->pattern == before) snapshot->pattern = shell.patterns().at[snapshot->ui.track][track.pattern];
         console::View view = nav;
+        brick_view(*snapshot);
         state.set(view, *snapshot);
         draw_brick(state.name, *snapshot, view);
         ++written;
@@ -4100,6 +4145,302 @@ int test_project(const std::string& path, const std::string& dir) {
     return 0;
 }
 
+// --melodee-console-jobs: Phase 3's gate (melodee/console/): every job the MPC's surface does on every page reached
+// from the controller. A job is a gesture the shell answers there: a button with a job (button_has_job, the lights'
+// own), its Shift job (button_has_shift_job), Shift + each pad, the page's pads, and the held-button chords
+// (shell/shell.cpp). The console is walked through short tries (each key, Select + each key, the soft keys and cards,
+// every Actions row, LIVE's pads and holds, the tracks held, the grids' cells), its surface events recorded and kept
+// from the shell, the state put back after each; a job is reached when a try sent its gesture, modifiers and all.
+// Prints a row a page with what no try reached; fails when any is.
+int console_jobs() {
+    EngineHost host;
+    Shell shell(host);
+    board_project(shell);
+    uint32_t now = 1000;
+    using B = SurfaceButton;
+    using K = GamepadKey;
+    constexpr uint32_t modifiers = (1u << unsigned(B::Shift)) | (1u << unsigned(B::Erase)) | (1u << unsigned(B::Seq))
+        | (1u << unsigned(B::Sample)) | (1u << unsigned(B::PadBank)) | (1u << unsigned(B::Mute)) | (1u << unsigned(B::NoteRepeat))
+        | (1u << unsigned(B::SixteenLevels)) | (1u << unsigned(B::Loop)) | (1u << unsigned(B::TapTempo)) | (1u << unsigned(B::PadFx))
+        | (1u << unsigned(B::KnobFx));
+    auto bit = [](B b) { return 1u << unsigned(b); };
+    constexpr uint8_t any_pad = 255; // a job any pad does (the page's pads, Mute + pad ...): reached by any of them
+    struct Gesture {
+        uint8_t what = 0, index = 0; // what: 0 a button, 1 a pad, 2 a pot (K1-K3)
+        uint32_t held = 0;           // the modifiers held as it came
+        bool operator<(const Gesture& o) const { return std::tie(what, index, held) < std::tie(o.what, o.index, o.held); }
+    };
+    auto gesture_name = [&](const Gesture& g) {
+        std::string out;
+        for (unsigned b = 0; b < unsigned(B::Count); ++b)
+            if ((g.held >> b) & 1) out += std::string(surface_buttons[b].name) + " + ";
+        if (g.what == 0) out += surface_buttons[g.index].name;
+        else if (g.what == 1) out += g.index == any_pad ? std::string("pad") : "pad " + std::to_string(g.index + 1);
+        else out += "K" + std::to_string(g.index + 1);
+        return out;
+    };
+    console::SoftRow row; // the soft row and cells the page drew, as the console sees them
+    // The jobs here.
+    auto jobs_here = [&](std::vector<Gesture>& out) {
+        out.clear();
+        shell.console(now, [&](Context& c) {
+            const auto& ui = c.ui;
+            bool erase_pots = false;
+            for (const auto& b : page_bindings(c.project, ui, c.pattern())) erase_pots |= erase_resets(b);
+            const auto& t = c.track(); // as Shell::kit_pads() and key_pads() decide
+            const bool kit = t.engine == EngineKind::Sampler && !t.levels && pad_job(ui) == play_pad;
+            const bool keys = t.engine != EngineKind::Sampler && t.used() && !t.levels && t.layout != PadLayout::Levels && pad_job(ui) == play_pad;
+            const bool sheet = ui.ask != UiState::Ask::None || ui.name.open() || ui.exit_open || ui.history || ui.colour_sheet || ui.menu;
+            for (unsigned b = 0; b < unsigned(B::Count); ++b) {
+                if (B(b) == B::Shift) continue;
+                const bool soft = B(b) == B::TopLeft || B(b) == B::TopMiddle || B(b) == B::TopRight;
+                if (sheet && soft) { // a sheet's keys: the ones it labels (their lights say nothing there)
+                    if (row.labelled[b - unsigned(B::TopLeft)]) out.push_back({0, uint8_t(b), 0});
+                    continue;
+                }
+                if (button_has_job(c.project, ui, B(b), kit, erase_pots, keys)) out.push_back({0, uint8_t(b), 0});
+                if (button_has_shift_job(c.project, ui, B(b), kit, keys)) out.push_back({0, uint8_t(b), bit(B::Shift)});
+            }
+            if (!sheet) {
+                for (unsigned n = 0; n < 16; ++n) out.push_back({1, uint8_t(n), bit(B::Shift)}); // Shift + pad: the printed jobs
+                if (page_spec(ui.page).pad) out.push_back({1, any_pad, 0});                      // the page's pads
+                out.push_back({1, any_pad, bit(B::Mute)});                   // Mute + pad: mute (Shift: solo)
+                out.push_back({1, any_pad, bit(B::Mute) | bit(B::Shift)});
+                out.push_back({1, any_pad, bit(B::PadBank)});                // Pad Bank + pad: the track
+                out.push_back({1, any_pad, bit(B::PadBank) | bit(B::Erase)}); // ... cleared
+                if (kit || keys) out.push_back({1, any_pad, bit(B::Erase)}); // Erase + pad: its notes
+                for (unsigned k = 0; k < 3; ++k)                       // Erase + pot: the card back to its start
+                    if (erase_resets(page_bindings(c.project, ui, c.pattern(), false)[k])) out.push_back({2, uint8_t(k), bit(B::Erase)});
+                for (B with : {B::TopLeft, B::TopMiddle, B::TopRight, B::Minus, B::Plus, B::Stop, B::SeqRecord, B::SampleRecord, B::WheelPush})
+                    out.push_back({0, uint8_t(with), bit(B::Seq)});    // Seq held: editors, pattern, link, take, print, tenths
+                out.push_back({1, any_pad, bit(B::Seq)});                    // ... and its pads: patterns
+                out.push_back({1, any_pad, bit(B::Seq) | bit(B::Erase)});
+                for (B with : {B::TopLeft, B::TopMiddle, B::TopRight, B::Minus, B::Plus})
+                    out.push_back({0, uint8_t(with), bit(B::PadBank)}); // Pad Bank held: TRACKS, MOVE, COPY; banks
+                if (t.used() && ui.page != PageId::Song && ui.page != PageId::Looper)
+                    for (B with : {B::TopLeft, B::TopMiddle, B::TopRight})
+                        out.push_back({0, uint8_t(with), bit(B::NoteRepeat)}); // Note Repeat held: its rate
+                if (t.used() && !t.is_audio()) { // 16 Levels held: its type, the file and set of Chords; its octave
+                    const auto lk = levels_keys(t);
+                    for (unsigned k = 0; k < 3; ++k)
+                        if (lk.key[k] != LevelsKey::None) out.push_back({0, uint8_t(unsigned(B::TopLeft) + k), bit(B::SixteenLevels)});
+                    for (B with : {B::Minus, B::Plus}) out.push_back({0, uint8_t(with), bit(B::SixteenLevels)});
+                }
+                if (kit) out.push_back({0, uint8_t(B::SeqRecord), bit(B::Erase)}); // Erase + Seq Record: the pad's notes
+                if (ui.page == PageId::Chop) out.push_back({0, uint8_t(B::Chop), bit(B::Erase)}); // every cut
+            }
+        });
+    };
+    // The record of a try: what the console sent the shell.
+    std::set<Gesture> seen;
+    std::map<Gesture, std::string> via;
+    std::string trying;
+    uint32_t down = 0;
+    auto record = [&](const SurfaceEvent& e) {
+        if (e.pad >= 0) {
+            if ((e.midi.status & 0xf0) == 0x90 && e.midi.value) {
+                const Gesture g {1, uint8_t(e.pad % 16), down & modifiers};
+                if (seen.insert(g).second) via[g] = trying;
+            }
+            return;
+        }
+        if (e.input.kind == SurfaceInput::Kind::Button) {
+            const uint32_t b = 1u << e.input.index;
+            if (e.input.pressed) {
+                const Gesture g {0, e.input.index, down & modifiers & ~b};
+                if (seen.insert(g).second) via[g] = trying;
+                down |= b;
+            } else {
+                down &= ~b;
+            }
+            return;
+        }
+        if (e.input.kind == SurfaceInput::Kind::Control && e.input.index >= uint8_t(SurfaceControl::K1) && e.input.index <= uint8_t(SurfaceControl::K3)) {
+            const Gesture g {2, uint8_t(e.input.index - uint8_t(SurfaceControl::K1)), down & modifiers};
+            if (seen.insert(g).second) via[g] = trying;
+        }
+    };
+    // The jobs reached another way, each named: a held-button chord whose job is a place, a page or a page's cell.
+    struct Waiver { Gesture g; const char* how; };
+    const Waiver waivers[] {
+        {{0, uint8_t(B::TopLeft), bit(B::Seq)}, "Seq + B1 opens Sequences: Places, SEQUENCE"},
+        {{0, uint8_t(B::TopMiddle), bit(B::Seq)}, "Seq + B2 opens Roll: Places, ROLL"},
+        {{0, uint8_t(B::TopRight), bit(B::Seq)}, "Seq + B3 opens Motion: Places, MOTION (Full)"},
+        {{1, any_pad, bit(B::Seq)}, "Seq + pad launches a pattern: Patterns, A on its cell"},
+        {{1, any_pad, bit(B::Seq) | bit(B::Erase)}, "Seq + Erase + pad clears a pattern: Patterns, Select + B on its cell"},
+        {{0, uint8_t(B::WheelPush), bit(B::Seq)}, "Seq + Push, tempo by tenths: Tempo (Select + Menu)"},
+        {{0, uint8_t(B::SampleRecord), bit(B::Seq)}, "Seq + Sample Record, print patterns: Phase 4 (freeze from Patterns)"},
+    };
+    auto waived = [&](const Gesture& g) -> const char* {
+        for (const auto& w : waivers) if (!(w.g < g) && !(g < w.g)) return w.how;
+        return nullptr;
+    };
+    const DisplayCanvas canvas = DisplayCanvas::fit(1024, 768);
+    juce::Image image(juce::Image::ARGB, canvas.width, canvas.height, true);
+    auto snapshot = std::make_unique<Snapshot>();
+    auto saved_project = std::make_unique<Project>();
+    auto saved_patterns = std::make_unique<PatternBank>();
+    auto saved_ui = std::make_unique<UiState>();
+    // One try: a fresh console on the state as it was, `steps` played, the state put back.
+    auto attempt = [&](const std::string& name, const std::function<void(console::Console&)>& steps) {
+        console::Console con(shell);
+        con.deliver = false;
+        con.record = record;
+        con.soft_row(row);
+        trying = name;
+        down = 0;
+        steps(con);
+        shell.console(now, [&](Context& c) { c.project = *saved_project; c.patterns = *saved_patterns; c.ui = *saved_ui; });
+    };
+    auto redraw = [&](console::Console& con) { // the frame the console sees, as the screen draws it now
+        shell.snapshot(*snapshot, now);
+        juce::Graphics g(image);
+        auto v = con.view();
+        con.soft_row(console::draw_frame(g, canvas, *snapshot, v, {}, [&](juce::Graphics& page) { draw(page, *snapshot); }));
+    };
+    auto tap = [&](console::Console& con, K k) { con.gamepad(gamepad_key(k, true), now); now += 30; con.tick(now); con.gamepad(gamepad_key(k, false), now); now += 30; con.tick(now); };
+    auto hold = [&](console::Console& con, K k, bool d) { con.gamepad(gamepad_key(k, d), now); now += 30; con.tick(now); };
+    static const K all_keys[] {K::Up, K::Down, K::Left, K::Right, K::A, K::B, K::X, K::Y, K::L1, K::R1, K::L2, K::R2, K::L3, K::R3,
+                               K::Select, K::Start, K::Menu, K::F1, K::F2};
+    static const K pad_keys[] {K::Left, K::Down, K::Up, K::Right, K::Y, K::B, K::X, K::A};
+    struct State { const char* name; PageId page; bool kit; std::function<bool(Context&)> sheet; };
+    std::vector<State> states;
+    for (unsigned p = 0; p < unsigned(PageId::Count); ++p) {
+        states.push_back({usage_page_name(PageId(p)), PageId(p), true, {}});
+        states.push_back({usage_page_name(PageId(p)), PageId(p), false, {}});
+    }
+    // The sheets, over Stage: Name, a question, Exit, the undo list, a track's colour.
+    states.push_back({"Name", PageId::Stage, true, [](Context& c) { c.open_name(NameTarget::Sound, "KICK", 16, false); return c.ui.name.open(); }});
+    states.push_back({"Ask", PageId::Stage, true, [](Context& c) { ask(c, UiState::Ask::ClearTrack, int(c.ui.track)); return c.ui.ask != UiState::Ask::None; }});
+    states.push_back({"Exit", PageId::Stage, true, [](Context& c) { c.ui.exit_open = true; return true; }});
+    states.push_back({"Undo list", PageId::Stage, true, [](Context& c) { c.ui.history = true; return true; }});
+    states.push_back({"Colour", PageId::Stage, true, [](Context& c) { track_colour_open(c); return c.ui.colour_sheet; }});
+    unsigned failures = 0, total = 0, pages = 0;
+    std::set<std::string> distinct, distinct_missed, waived_used;
+    std::vector<Gesture> jobs;
+    for (const auto& st : states) {
+        // The track: a kit with a sound on its last pad, or a synth.
+        shell.console(now, [&](Context& c) {
+            c.ui.menu = menu_closed;
+            for (unsigned n = 0; n < track_count; ++n) {
+                const auto& t = c.project.tracks[(c.ui.track + n) % track_count];
+                const bool kit = t.engine == EngineKind::Sampler && t.pads[t.last_pad % sampler_pads].used();
+                if (st.kit ? kit : (t.used() && t.engine != EngineKind::Sampler)) { c.select_track((c.ui.track + n) % track_count); break; }
+            }
+            c.open(st.page);
+        });
+        if (shell.ui().page != st.page) continue; // a page that opens elsewhere (an alias) or not here
+        if (st.sheet && !shell.console(now, [&](Context& c) { return st.sheet(c); })) { std::printf("MELODEE_JOBS sheet=%s did not open\n", st.name); ++failures; continue; }
+        ++pages;
+        shell.snapshot(*snapshot, now);
+        {
+            juce::Graphics g(image);
+            row = console::draw_frame(g, canvas, *snapshot, console::View {}, {}, [&](juce::Graphics& page) { draw(page, *snapshot); });
+        }
+        shell.console(now, [&](Context& c) { *saved_project = c.project; *saved_patterns = c.patterns; *saved_ui = c.ui; });
+        jobs_here(jobs);
+        seen.clear();
+        via.clear();
+        for (K k : all_keys) {
+            attempt(std::string(gamepad_key_name(k)), [&](console::Console& con) { tap(con, k); });
+            if (k != K::Select) attempt(std::string("SELECT + ") + gamepad_key_name(k), [&](console::Console& con) { hold(con, K::Select, true); tap(con, k); hold(con, K::Select, false); });
+        }
+        attempt("B held", [&](console::Console& con) { hold(con, K::B, true); for (int n = 0; n < 25; ++n) { now += 30; con.tick(now); } hold(con, K::B, false); });
+        for (uint8_t n = 0; n < 3; ++n) {
+            attempt("soft " + std::to_string(n + 1) + " A", [&](console::Console& con) { con.set_focus(console::Zone::Soft, n); tap(con, K::A); });
+            attempt("soft " + std::to_string(n + 1) + " SELECT + A", [&](console::Console& con) { con.set_focus(console::Zone::Soft, n); hold(con, K::Select, true); tap(con, K::A); hold(con, K::Select, false); });
+            attempt("card " + std::to_string(n + 1) + " SELECT + B", [&](console::Console& con) { con.set_focus(console::Zone::Cards, n); hold(con, K::Select, true); tap(con, K::B); hold(con, K::Select, false); });
+        }
+        console::ActionList list;
+        const bool naming = shell.ui().name.open(); // the Name sheet's X saves: Select + X opens Actions there
+        auto open_actions = [&](console::Console& con) {
+            if (naming) { hold(con, K::Select, true); tap(con, K::X); hold(con, K::Select, false); }
+            else tap(con, K::X);
+        };
+        attempt("X", [&](console::Console& con) { open_actions(con); list = con.view().list; });
+        for (unsigned i = 0; i < list.count; ++i) {
+            if (list.items[i].kind == console::ActionItem::Kind::Here) continue; // HERE's jobs run as the MENU runs them
+            const std::string name = std::string("ACTIONS ") + list.items[i].name.data();
+            for (bool shift : {false, true})
+                attempt(shift ? name + " (SELECT)" : name, [&](console::Console& con) {
+                    open_actions(con);
+                    for (unsigned d = 0; d < i; ++d) tap(con, K::Down);
+                    if (shift) hold(con, K::Select, true);
+                    tap(con, K::A);
+                    if (shift) hold(con, K::Select, false);
+                });
+        }
+        for (bool high : {false, true})
+            for (K k : pad_keys) {
+                const std::string name = std::string("LIVE ") + (high ? "L1 " : "") + gamepad_key_name(k);
+                auto live = [&](console::Console& con) { tap(con, K::Start); if (high) tap(con, K::L1); };
+                attempt(name, [&](console::Console& con) { live(con); tap(con, k); });
+                attempt(name + " SELECT", [&](console::Console& con) { live(con); hold(con, K::Select, true); tap(con, k); hold(con, K::Select, false); });
+                for (K holder : {K::R1, K::R2})
+                    for (bool shift : {false, true})
+                        attempt(name + " " + gamepad_key_name(holder) + (shift ? " SELECT" : ""), [&](console::Console& con) {
+                            live(con);
+                            if (shift) hold(con, K::Select, true);
+                            hold(con, holder, true); tap(con, k); hold(con, holder, false);
+                            if (shift) hold(con, K::Select, false);
+                        });
+            }
+        for (K k : {K::L2, K::R1, K::R2})
+            attempt(std::string("LIVE ") + gamepad_key_name(k), [&](console::Console& con) { tap(con, K::Start); tap(con, k); });
+        for (K k : {K::Right, K::X, K::Y, K::L1, K::R1, K::B})
+            attempt(std::string("L2 held, ") + (k == K::B ? "SELECT + " : "") + gamepad_key_name(k), [&](console::Console& con) {
+                hold(con, K::L2, true);
+                now += 400; con.tick(now);
+                redraw(con);
+                if (k == K::B) { tap(con, K::Right); hold(con, K::Select, true); tap(con, K::B); hold(con, K::Select, false); }
+                else tap(con, k);
+                hold(con, K::L2, false);
+            });
+        for (bool shift : {false, true})
+            attempt(shift ? "LIVE SELECT + L2 held + LEFT" : "LIVE L2 held + LEFT", [&](console::Console& con) {
+                tap(con, K::Start);
+                if (shift) hold(con, K::Select, true);
+                hold(con, K::L2, true); tap(con, K::Left); hold(con, K::L2, false);
+                if (shift) hold(con, K::Select, false);
+            });
+        for (int8_t cell = 0; cell < 16; ++cell) {
+            if (!((row.cells_drawn >> cell) & 1)) continue;
+            const std::string name = "cell " + std::to_string(cell + 1);
+            attempt(name + " A", [&](console::Console& con) { con.set_cell(cell, now); tap(con, K::A); });
+            attempt(name + " SELECT + A", [&](console::Console& con) { con.set_cell(cell, now); hold(con, K::Select, true); tap(con, K::A); hold(con, K::Select, false); });
+            attempt(name + " SELECT + B", [&](console::Console& con) { con.set_cell(cell, now); hold(con, K::Select, true); tap(con, K::B); hold(con, K::Select, false); });
+        }
+        shell.console(now, [&](Context& c) { // the sheet away again for the next state
+            c.ui.ask = UiState::Ask::None; c.ui.exit_open = false; c.ui.history = false; c.ui.colour_sheet = false;
+            if (c.ui.name.open()) c.cancel_name();
+        });
+        // What no try reached.
+        std::string missed;
+        unsigned reached = 0;
+        for (const auto& g : jobs) {
+            const std::string name = gesture_name(g);
+            distinct.insert(name);
+            bool hit = seen.count(g) > 0;
+            if (g.what == 1 && g.index == any_pad)
+                for (const auto& x : seen) hit |= x.what == 1 && x.held == g.held;
+            if (hit) { ++reached; continue; }
+            if (const char* how = waived(g)) { ++reached; waived_used.insert(how); continue; }
+            distinct_missed.insert(name);
+            missed += (missed.empty() ? "" : ", ") + name;
+        }
+        total += unsigned(jobs.size());
+        failures += unsigned(jobs.size()) - reached;
+        std::printf("MELODEE_JOBS page=%-14s track=%-5s jobs=%2u reached=%2u%s%s\n", st.name, st.kit ? "kit" : "synth", unsigned(jobs.size()), reached,
+                    missed.empty() ? "" : " missed: ", missed.c_str());
+        if (std::getenv("MELODEE_JOBS_VIA"))
+            for (const auto& g : jobs) if (seen.count(g)) std::printf("MELODEE_JOBS   %-34s via %s\n", gesture_name(g).c_str(), via[g].c_str());
+    }
+    std::printf("MELODEE_JOBS pages=%u jobs=%u distinct=%zu missed=%u distinct_missed=%zu\n", pages, total, distinct.size(), failures, distinct_missed.size());
+    for (const auto& how : waived_used) std::printf("MELODEE_JOBS waived %s\n", how.c_str());
+    for (const auto& name : distinct_missed) std::printf("MELODEE_JOBS missing %s\n", name.c_str());
+    return failures ? 1 : 0;
+}
+
 // --melodee-console-check: the console layer's gate on the host (melodee/console/): from Step Edit, every GO place
 // reached and left with gamepad keys alone (Menu, the D-pad, A, then B), and the card in hand turned by the right
 // stick circled. Prints a row a place; fails when one is not reached or not left.
@@ -4286,6 +4627,101 @@ int console_check() {
         std::printf("MELODEE_CONSOLE grid=%d track_during=%u cell=%d track=%u pad_bank=%d\n", int(grid), during, cell, ui.track, int(ui.pad_bank));
         check(grid && ui.track == 5 && !con.view().grid, "L2 held: track 5, 4, right, pick 5");
     }
+    // Phase 3, everything else (console/profiles.cpp, actions.cpp, words.cpp).
+    { // L3: the map over the page, B closes it
+        key(GamepadKey::L3);
+        const bool open = con.view().help;
+        key(GamepadKey::B);
+        check(open && !con.view().help && ui.page == PageId::StepEdit, "L3: the map, B closes it");
+    }
+    { // The Name sheet's keyboard: right right A types C, down A types M, B deletes it, Select aa, X saves
+        shell.console(now, [](Context& c) { c.open(PageId::Stage); c.open_name(NameTarget::Sound, "", 16, false); });
+        draw_frame();
+        key(GamepadKey::Right); key(GamepadKey::Right); key(GamepadKey::A);
+        key(GamepadKey::Down); key(GamepadKey::A);
+        const std::string typed = ui.name.text;
+        key(GamepadKey::B);
+        const std::string deleted = ui.name.text;
+        key(GamepadKey::Select);
+        const bool lower = ui.name.lower;
+        key(GamepadKey::A);
+        const std::string small = ui.name.text;
+        key(GamepadKey::X);
+        check(typed == "CM" && deleted == "C" && lower && small == "Cm" && !ui.name.open(), "Name: keys type, B deletes, Select aa, X saves");
+        shell.console(now, [](Context& c) { c.open_name(NameTarget::Sound, "KICK", 16, false); });
+        con.gamepad(gamepad_key(GamepadKey::B, true), now);
+        for (int n = 0; n < 20; ++n) settle();
+        con.gamepad(gamepad_key(GamepadKey::B, false), now); settle();
+        check(!ui.name.open(), "Name: B held cancels");
+    }
+    { // The fader in R3's cycle, turned by the right stick: the mixer's channel level
+        shell.console(now, [](Context& c) { c.ui.menu = menu_closed; c.open(PageId::Mixer); c.ui.mixer_bank = 0; c.select_track(1); });
+        draw_frame();
+        for (int n = 0; n < 4 && con.view().card != 3; ++n) key(GamepadKey::R3);
+        const Binding before_fader = shell.console_card(3, false);
+        for (int step = 0; step <= 16; ++step) {
+            const double a = 3.14159265358979 / 2 - step * (3.14159265358979 / 2) / 16;
+            con.gamepad(gamepad_stick(GamepadStick::Right, float(std::cos(a)), float(std::sin(a))), now);
+            settle();
+        }
+        con.gamepad(gamepad_stick(GamepadStick::Right, 0, 0), now); settle();
+        const Binding after_fader = shell.console_card(3, false);
+        check(con.view().card == 3 && before_fader.bound() && after_fader.value != before_fader.value, "Mixer: R3 to the fader, the stick moves it");
+        const unsigned bank = ui.mixer_bank;
+        key(GamepadKey::Y);
+        check(ui.mixer_bank != bank, "Mixer: Y the other channels");
+        key(GamepadKey::Y);
+        for (int n = 0; n < 4 && con.view().card != 0; ++n) key(GamepadKey::R3);
+    }
+    { // Stage: L1 held lists its pages, down, let go: that page
+        for (unsigned n = 0; n < track_count && shell.context().track().engine != EngineKind::Sampler; ++n)
+            shell.console(now, [](Context& c) { c.select_track((c.ui.track + 1) % track_count); });
+        shell.console(now, [](Context& c) { c.open(PageId::Stage); stage_go(c.ui, 0, 0); });
+        draw_frame();
+        con.gamepad(gamepad_key(GamepadKey::R1, true), now);
+        for (int n = 0; n < 14; ++n) settle();
+        const auto shown = con.view();
+        key(GamepadKey::Down);
+        const auto picked = con.view();
+        hold(GamepadKey::R1, false);
+        const auto at = shell.console(now, [](Context& c) { return stage_at(c.ui, c.track(), stage_skip(c.project, c.ui, c.track())); });
+        const bool went = picked.tab_at < picked.tab_count && at.group == picked.tab_group[picked.tab_at] && at.sub == picked.tab_sub[picked.tab_at];
+        check(shown.tabs && shown.tab_count > 2 && went && !con.view().tabs, "Stage: R1 held lists its pages, let go opens one");
+    }
+    { // Song: down, the next lane (track)
+        shell.console(now, [](Context& c) { c.open(PageId::Song); c.select_track(2); });
+        draw_frame();
+        key(GamepadKey::Down);
+        check(ui.page == PageId::Song && ui.track == 3, "Song: down, the lane after");
+    }
+    { // The browser: left at its top stays (no CANCEL)
+        shell.console(now, [](Context& c) { c.open(PageId::Samples); });
+        draw_frame();
+        key(GamepadKey::Left);
+        check(ui.page == PageId::Samples, "Samples: left at the top stays");
+    }
+    { // Settings: CONTROLLER in MIDI's place; Right stick's row, right: push and hold
+        shell.console(now, [](Context& c) { c.open(PageId::SettingsPage); c.ui.settings_door = 6; c.ui.settings_in = false; });
+        draw_frame();
+        key(GamepadKey::A);
+        const bool in = ui.settings_in && ui.settings_cursor == Settings::StickGesture && ui.page == PageId::SettingsPage;
+        key(GamepadKey::Right);
+        const bool hold_gesture = ui.settings.stick_gesture == 1 && con.view().gesture == console::Gesture::Hold;
+        key(GamepadKey::Left);
+        key(GamepadKey::B);
+        check(in && hold_gesture && !ui.settings_in && con.view().gesture == console::Gesture::Circle, "Settings: CONTROLLER, its stick row, B to the doors");
+    }
+    { // Actions: Shift jobs and chords by name; the words on the Brick
+        const auto list = shell.console(now, [](Context& c) { c.open(PageId::StepEdit); return console::actions_for(c.project, c.ui, {}); });
+        bool capture = false, take = false;
+        for (unsigned n = 0; n < list.count; ++n) {
+            capture |= std::strcmp(list.items[n].name.data(), "CAPTURE") == 0;
+            take |= std::strcmp(list.items[n].name.data(), "NEW TAKE") == 0;
+        }
+        check(capture && take, "Actions: CAPTURE and NEW TAKE");
+        check(console::brick_words("Push loads a kit") == "A loads a kit" && console::brick_words("Shift + Minus brings them back") == "Select + left brings them back"
+                  && console::brick_words("Pushed") == "Pushed", "Words: Push is A, Shift + Minus is Select + left");
+    }
     std::printf("MELODEE_CONSOLE places=%u failures=%u\n", reached, failures);
     return failures ? 1 : 0;
 }
@@ -4334,6 +4770,7 @@ std::optional<int> run_tool(int argc, char** argv) {
     if ((argc == 4 || argc == 5) && !std::strcmp(argv[1], "--melodee-companion-render"))                             // PLUGIN OUT [PACKAGE]
         return companion_render(argv[2], argv[3], argc == 5 ? argv[4] : nullptr);
     if (argc == 2 && !std::strcmp(argv[1], "--melodee-console-check")) return console_check();
+    if (argc == 2 && !std::strcmp(argv[1], "--melodee-console-jobs")) return console_jobs();
     if (argc == 4 && !std::strcmp(argv[1], "--melodee-test-project")) return test_project(argv[2], argv[3]);
     if (argc >= 2 && !std::strcmp(argv[1], "--melodee-dsp-bench")) return dsp_bench(argc, argv);
     if (argc >= 2 && !std::strcmp(argv[1], "--melodee-print-spike")) return print_spike(argc, argv);

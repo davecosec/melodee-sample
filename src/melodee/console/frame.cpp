@@ -36,16 +36,24 @@ unsigned hints(const Snapshot& s, const View& v, const SoftRow& row, const std::
                const std::array<juce::String, 3>& cards, std::array<Hint, hint_max>& out) {
     unsigned n = 0;
     const auto& ui = s.ui;
-    if (v.layer == Layer::Live) {
+    if (v.layer == Layer::Live) { // the pads' keys are on the pads drawn over the cards (live_pads)
         const bool high = v.half != 0;
-        add(out, n, {}, arms_all, high ? "Pads 9-12" : "Pads 1-4");
-        add(out, n, "Y B X A", 0, high ? "Pads 13-16" : "Pads 5-8");
         add(out, n, "L1", 0, high ? "Pads 1-8" : "Pads 9-16");
-        add(out, n, "L2", 0, "Bank");
-        add(out, n, "R1", 0, "Repeat");
-        add(out, n, "R2", 0, "Mute");
+        add(out, n, "L2", 0, "Bank, held: erase");
+        add(out, n, "R1 R2", 0, "Repeat, mute");
+        add(out, n, "STICKS", 0, "Bend, Pad FX");
         add(out, n, "F1", 0, s.playing ? "Stop" : "Play");
         add(out, n, "START", 0, "Nav");
+        return n;
+    }
+    if (v.tabs) {
+        add(out, n, {}, arm_up | arm_down, "Page");
+        add(out, n, "L1 R1", 0, "Let go: open");
+        return n;
+    }
+    if (v.help) {
+        add(out, n, "L3", 0, "Close");
+        add(out, n, "B", 0, "Close");
         return n;
     }
     if (v.actions) {
@@ -61,6 +69,13 @@ unsigned hints(const Snapshot& s, const View& v, const SoftRow& row, const std::
         return n;
     }
     const bool steps_page = ui.page == PageId::StepEdit && ui.sounds_step < 0;
+    if (v.select && v.zone == Zone::Soft && !v.actions) { // the soft row's Shift layer, as the page draws it
+        add(out, n, "A", 0, tidy(keys[v.soft % 3]));
+        add(out, n, {}, arm_left | arm_right, "Undo redo");
+        add(out, n, "B", 0, "Erase");
+        add(out, n, "F1", 0, "Continue");
+        return n;
+    }
     if (v.select) {
         add(out, n, {}, arm_left | arm_right, "Undo redo");
         add(out, n, {}, arm_up | arm_down, steps_page ? juce::String(s.track().engine == EngineKind::Sampler ? "Bank" : "Octave")
@@ -93,11 +108,14 @@ unsigned hints(const Snapshot& s, const View& v, const SoftRow& row, const std::
         add(out, n, "B", 0, "Cancel");
         return n;
     }
-    if (ui.name.open()) {
-        add(out, n, {}, arm_left | arm_right, "Cursor");
-        add(out, n, {}, arm_up | arm_down, "Letter");
-        add(out, n, "A", 0, "Done");
-        add(out, n, "B", 0, "Cancel");
+    if (ui.name.open()) { // the keyboard (console/profiles.cpp name_key)
+        add(out, n, {}, arms_all, "Key");
+        add(out, n, "A", 0, "Type");
+        add(out, n, "B", 0, "Delete, held: cancel");
+        add(out, n, "L1 R1", 0, "Cursor");
+        add(out, n, "SELECT", 0, "Aa");
+        add(out, n, "R", 0, "Suggest");
+        add(out, n, "X", 0, "Save");
         return n;
     }
     if (ui.exit_open || ui.history || ui.colour_sheet || ui.levels_sheet) {
@@ -106,7 +124,7 @@ unsigned hints(const Snapshot& s, const View& v, const SoftRow& row, const std::
         add(out, n, "B", 0, "Back");
         return n;
     }
-    const juce::String card = tidy(cards[v.card % 3]);
+    const juce::String card = v.card > 2 ? juce::String("Fader") : tidy(cards[v.card % 3]);
     if (steps_page) { // Step Edit (console/profiles.cpp)
         const bool kit = s.track().engine == EngineKind::Sampler;
         if (v.clip) {
@@ -169,6 +187,70 @@ unsigned hints(const Snapshot& s, const View& v, const SoftRow& row, const std::
         add(out, n, "B", 0, "Back");
         return n;
     }
+    // The mixer, Song, Chop, the Looper (console/profiles.cpp page_key).
+    if (v.zone == Zone::Picture && !ui.sheet_open) {
+        if (ui.page == PageId::Mixer) {
+            add(out, n, {}, arm_left | arm_right, "Channel");
+            add(out, n, {}, arm_up | arm_down, "Row");
+            add(out, n, "A", 0, "Do");
+            add(out, n, "Y", 0, ui.mixer_bank ? "Tracks" : "Others");
+            add(out, n, "R", 0, card);
+            add(out, n, "L1 R1", 0, "Block");
+            add(out, n, "X", 0, "Actions");
+            add(out, n, "B", 0, "Back");
+            return n;
+        }
+        if (ui.page == PageId::Song && !ui.song_export && !ui.jam_sheet) {
+            add(out, n, {}, arm_left | arm_right, "Bar");
+            add(out, n, {}, arm_up | arm_down, "Lane");
+            add(out, n, "A", 0, "Do");
+            add(out, n, "R", 0, card);
+            add(out, n, "X", 0, "Split, loop");
+            add(out, n, "B", 0, "Back");
+            return n;
+        }
+        if (ui.page == PageId::Chop) {
+            add(out, n, {}, arm_left | arm_right, "Slice");
+            add(out, n, "Y", 0, "Play it");
+            add(out, n, "R", 0, card.isEmpty() ? juce::String("Cut") : card);
+            add(out, n, "A", 0, "To pads");
+            add(out, n, "X", 0, "Actions");
+            add(out, n, "B", 0, "Back");
+            return n;
+        }
+        if (ui.page == PageId::Looper) {
+            add(out, n, {}, arm_left | arm_right, "Loop");
+            add(out, n, "A", 0, "Rec, play");
+            add(out, n, "Y", 0, "Play, stop");
+            add(out, n, {}, arm_down, "Undo, redo");
+            add(out, n, "R", 0, card);
+            add(out, n, "X", 0, "Actions");
+            add(out, n, "B", 0, "Back");
+            return n;
+        }
+    }
+    // Lists (console/profiles.cpp list_key).
+    if (v.zone == Zone::Picture && !ui.sheet_open && !ui.settings_look) {
+        const bool browser = ui.page == PageId::Samples && !ui.browse.up();
+        const bool door = ui.page == PageId::SettingsPage && ui.settings_in;
+        const bool listed = (ui.page == PageId::Project && ui.project_list) || ui.page == PageId::PluginPresets;
+        if (browser || door || listed || ui.page == PageId::Sounds) {
+            add(out, n, {}, arm_up | arm_down, "Row");
+            if (door) {
+                add(out, n, {}, arm_left | arm_right, "Value");
+                add(out, n, "X", 0, "Actions");
+                add(out, n, "B", 0, "Doors");
+                return n;
+            }
+            if ((browser && !s.files_top) || listed) add(out, n, {}, arm_left, "Up");
+            if (browser || listed) add(out, n, {}, arm_right, "Open");
+            add(out, n, "A", 0, ui.page == PageId::Project ? "Open" : "Load");
+            if (ui.page != PageId::Project) add(out, n, "Y", 0, "Hear");
+            add(out, n, "X", 0, "Actions");
+            add(out, n, "B", 0, "Back");
+            return n;
+        }
+    }
     const bool tabs = row.cycle_key() >= 0 || (row.active >= 0 && (ui.page == PageId::Stage || ui.page == PageId::Scenes
                                                                     || ui.page == PageId::Patterns || ui.page == PageId::Mixer));
     switch (v.zone) {
@@ -204,6 +286,17 @@ unsigned hints(const Snapshot& s, const View& v, const SoftRow& row, const std::
 
 namespace {
 
+// The D-pad as a cross `size` across, its top left at x, y, the arms in `arms` lit (the font has no arrows).
+void dpad_icon(Paint& p, float x, float y, float size, uint8_t arms, juce::Colour ink, juce::Colour fill) {
+    p.fill(x, y, size, size, fill, size / 4);
+    const float c = size / 2, arm = size * 0.23f, t = size * 0.18f;
+    auto lit = [&](uint8_t a) { return (arms & a) ? ink : colour::dim; };
+    p.fill(x + c - t / 2, y + c - arm - t / 2, t, arm, lit(arm_up), t * 0.3f);
+    p.fill(x + c - t / 2, y + c + t / 2, t, arm, lit(arm_down), t * 0.3f);
+    p.fill(x + c - arm - t / 2, y + c - t / 2, arm, t, lit(arm_left), t * 0.3f);
+    p.fill(x + c + t / 2, y + c - t / 2, arm, t, lit(arm_right), t * 0.3f);
+}
+
 // A key as the hint bar draws it, its top left at x, y; returns its width.
 float key_chip(Paint& p, const Hint& h, float x, float y, bool draw) {
     constexpr float size = 28;
@@ -221,15 +314,7 @@ float key_chip(Paint& p, const Hint& h, float x, float y, bool draw) {
     }
     if (h.arms) { // the D-pad: a cross, its acting arms lit
         const float dx = x + w + (w > 0 ? 4 : 0);
-        if (draw) {
-            p.fill(dx, y, size, size, fill, 7);
-            const float c = size / 2, arm = 6.5f, t = 5;
-            auto lit = [&](uint8_t a) { return (h.arms & a) ? ink : colour::dim; };
-            p.fill(dx + c - t / 2, y + c - arm - t / 2, t, arm, lit(arm_up), 1.5f);
-            p.fill(dx + c - t / 2, y + c + t / 2, t, arm, lit(arm_down), 1.5f);
-            p.fill(dx + c - arm - t / 2, y + c - t / 2, arm, t, lit(arm_left), 1.5f);
-            p.fill(dx + c + t / 2, y + c - t / 2, arm, t, lit(arm_right), 1.5f);
-        }
+        if (draw) dpad_icon(p, dx, y, size, h.arms, ink, fill);
         w += (w > 0 ? 4 : 0) + size;
     }
     return w;
@@ -249,6 +334,7 @@ void hint_bar(Paint& p, const DisplayCanvas& canvas, float top, const Snapshot& 
         total += widths[k];
     }
     const float room = float(canvas.width) - 2 * 16 - lead;
+    while (count > 1 && total + 14 * float(count - 1) > room) total -= widths[--count]; // the last ones that do not fit
     const float gap = count > 1 ? std::clamp((room - total) / float(count - 1), 14.0f, 56.0f) : 0;
     float x = 16 + lead + std::max(0.0f, (room - total - gap * float(count ? count - 1 : 0)) / 2);
     if (v.layer == Layer::Live) { // the layer, first: LIVE in the track's colour
@@ -317,6 +403,112 @@ void actions_sheet(Paint& p, const Snapshot& s, const View& v) {
     }
 }
 
+SoftRow row_of(const ControlsSeen& seen) {
+    SoftRow row;
+    row.drawn = seen.keys_drawn;
+    row.active = seen.active;
+    row.dots = seen.dots;
+    row.dot_at = seen.dot_at;
+    row.toggles = seen.toggles;
+    for (size_t k = 0; k < 3; ++k) {
+        row.labelled[k] = seen.keys[k].isNotEmpty();
+        seen.keys[k].copyToUTF8(row.labels[k].data(), row.labels[k].size() - 1);
+    }
+    row.cells_drawn = seen.cells_drawn;
+    for (size_t n = 0; n < 16; ++n) {
+        const auto r = seen.cells[n].toNearestInt();
+        row.cells[n] = {int16_t(r.getX()), int16_t(r.getY()), int16_t(r.getWidth()), int16_t(r.getHeight())};
+    }
+    return row;
+}
+
+// A hint's keys at x, y in a row `h` high: the key's name, then the D-pad with its acting arms lit.
+void hint_keys(Paint& p, const Hint& hint, float x, float y, float h, juce::Colour ink) {
+    float w = 0;
+    if (hint.keys.isNotEmpty()) {
+        const auto style = caps_text(ink, type::small);
+        w = p.width(hint.keys, style) + 3;
+        p.text(hint.keys, x, y, w + 1, h, style);
+    }
+    if (hint.arms) dpad_icon(p, x + w, y + 2, h - 4, hint.arms, ink, colour::raised);
+}
+
+// L3: the page's whole map over it, at 320 x 240: what each key does on what has focus, and with Select held, then
+// the keys that act on every page.
+void help_sheet(Paint& p, const Snapshot& s, const View& v, const ControlsSeen& seen) {
+    const auto accent = track_colour(s.ui.track);
+    constexpr float x = 6, y = 24, w = zone::width - 12, head = 20, row = 17;
+    p.fill(0, zone::header_y, zone::width, zone::height - zone::header_y, colour::bg);
+    p.fill(x, y, w, zone::height - y - 6, colour::surf, 4);
+    p.text("CONTROLS", x + 8, y, 120, head, caps_text(colour::sec));
+    const SoftRow soft = row_of(seen);
+    View plain_view = v, shift_view = v;
+    plain_view.help = shift_view.help = false;
+    plain_view.select = false;
+    shift_view.select = true;
+    std::array<Hint, hint_max> list {};
+    const auto key_style = caps_text(accent, type::small);
+    const auto verb_style = plain(colour::text, type::small);
+    auto column = [&](float cx, const char* title, const View& view) {
+        p.text(title, cx, y + head, 140, row, caps_text(colour::mid, type::small));
+        const unsigned n = hints(s, view, soft, seen.keys, seen.knobs, list);
+        for (unsigned k = 0; k < n; ++k) {
+            const float ry = y + head + row * float(k + 1);
+            hint_keys(p, list[k], cx, ry, row, accent);
+            p.text(list[k].verb, cx + 56, ry, 86, row, p.fit(list[k].verb, verb_style, 86, type::floor));
+        }
+    };
+    column(x + 8, "NOW", plain_view);
+    column(x + w / 2 + 4, "SELECT +", shift_view);
+    // Everywhere, in both layers.
+    static const char* const always[][2] {
+        {"F1", "Play, stop"}, {"F2", "Record"}, {"START", "Live"}, {"MENU", "Places"}, {"X", "Actions"}, {"L3", "This map"},
+    };
+    const float fy = zone::height - 6 - 2 * row - 4;
+    p.fill(x + 6, fy - 3, w - 12, 1, colour::dim);
+    for (size_t k = 0; k < std::size(always); ++k) {
+        const float cx = x + 8 + float(k % 3) * (w - 16) / 3, ry = fy + float(k / 3) * row;
+        p.text(always[k][0], cx, ry, 40, row, key_style);
+        p.text(always[k][1], cx + 42, ry, (w - 16) / 3 - 44, row, verb_style);
+    }
+}
+
+// The Name sheet's keyboard over its pads (pages/name_sheet.cpp draws them from y 86 to 187): ten keys a row, the
+// one in focus lit in the track's colour, the letters in the case in force.
+void name_keyboard(Paint& p, const Snapshot& s, const View& v) {
+    const auto accent = track_colour(s.ui.track);
+    constexpr float top = 84, bottom = 188, x0 = 6, w = zone::width - 12;
+    p.fill(0, top, zone::width, bottom - top, colour::bg);
+    const float kw = w / float(name_cols), kh = (bottom - top - 4) / float(name_rows);
+    const bool small = s.ui.name.lower && !s.ui.name.caps_only;
+    for (unsigned k = 0; k < name_cols * name_rows; ++k) {
+        const float x = x0 + float(k % name_cols) * kw, y = top + 2 + float(k / name_cols) * kh;
+        const bool lit = k == v.key_at % (name_cols * name_rows);
+        p.fill(x + 1, y + 1, kw - 2, kh - 2, lit ? accent : colour::surf, 3);
+        char ch = name_keys[k];
+        if (small) ch = NameEntry::lower_of(ch);
+        const juce::String label = ch == ' ' ? juce::String("SPC") : juce::String::charToString(juce::juce_wchar(ch));
+        p.text(label, x, y, kw, kh, plain(lit ? colour::bg : colour::text, ch == ' ' ? type::small : type::list, Weight::Medium), juce::Justification::centred);
+    }
+}
+
+// L1 / R1 held on Stage: its pages, the one in focus lit; let go, it opens.
+void tabs_sheet(Paint& p, const Snapshot& s, const View& v) {
+    const auto accent = track_colour(s.ui.track);
+    constexpr float x = 70, y = 24, w = zone::width - 140, head = 20, row = 18;
+    constexpr int rows = 9;
+    const int top = std::clamp(int(v.tab_at) - rows / 2, 0, std::max(0, int(v.tab_count) - rows));
+    p.fill(x, y, w, head + rows * row + 4, colour::surf, 4);
+    p.text("STAGE", x + 8, y, 120, head, caps_text(colour::sec));
+    for (int r = 0; r < rows && top + r < int(v.tab_count); ++r) {
+        const int at = top + r;
+        const float ry = y + head + float(r) * row;
+        const bool lit = at == int(v.tab_at);
+        if (lit) p.fill(x + 3, ry + 1, w - 6, row - 2, accent, 3);
+        p.text(juce::String::fromUTF8(v.tab_names[size_t(at)].data()), x + 10, ry, w - 20, row, caps_text(lit ? colour::bg : colour::text, type::list));
+    }
+}
+
 // The cell of a grid of pads in hand before the cursor has moved: the pattern the track plays, the sequence in hand.
 int cell_in_hand(const Snapshot& s) {
     if (s.ui.page == PageId::Scenes) return int(s.project.scene % 16);
@@ -339,17 +531,44 @@ void focus(Paint& p, const Snapshot& s, const View& v, const ControlsSeen& seen)
         p.ring(v.soft * column + 4, 1, column - 8, float(zone::soft_h) - 2, accent, 4, 1.2f);
     }
     // The card in hand (the right stick's): ringed in the track's colour, more strongly while the focus is on the cards.
+    if (v.card > 2) return; // the fader: named in the hint bar
     const float x = card_x(v.card % 3);
     if (v.zone == Zone::Cards) p.ring(x - 1, card_top - 1, card_w + 2, card_h + 2, accent, 4, 1.4f);
     else if (cards[v.card % 3].isNotEmpty()) p.ring(x - 0.5f, card_top - 0.5f, card_w + 1, card_h + 1, accent.withAlpha(0.7f), 3.5f, 0.8f);
 }
 
+// LIVE over the cards (the sticks hold no card there): the eight pads the keys play, each key's glyph on its pad,
+// lit while it is held, its pad's number, and the punch the right stick holds.
+void live_pads(Paint& p, const Snapshot& s, const View& v) {
+    const auto accent = track_colour(s.ui.track);
+    constexpr float top = zone::knobs_y, h = zone::height - zone::knobs_y;
+    p.fill(0, top, zone::width, h, colour::bg);
+    static const char* const glyphs[] {"", "", "", "", "Y", "B", "X", "A"};
+    static constexpr uint8_t arms[] {arm_left, arm_down, arm_up, arm_right};
+    const float w = (zone::width - 12) / 8.0f;
+    for (unsigned k = 0; k < 8; ++k) {
+        const unsigned pad = k + (v.half ? 8 : 0);
+        const bool down = (v.live_down >> pad) & 1;
+        const float x = 6 + float(k) * w, y = top + 4;
+        p.fill(x + 2, y, w - 4, h - 10, down ? accent : colour::surf, 4);
+        const auto ink = down ? colour::bg : colour::text;
+        if (k < 4) dpad_icon(p, x + w / 2 - 10, y + 4, 20, arms[k], ink, down ? accent.darker(0.3f) : colour::raised);
+        else p.text(glyphs[k], x, y + 2, w, 24, plain(ink, 18, Weight::SemiBold), juce::Justification::centred);
+        p.text(juce::String(pad + 1), x, y + 24, w, 16, plain(down ? colour::bg : colour::mid, type::small), juce::Justification::centred);
+    }
+    if (v.punch >= 0) p.text("PAD FX " + juce::String(v.punch + 1), 6, top - 16, zone::width - 12, 14, caps_text(accent, type::small), juce::Justification::centredRight);
+}
+
 // The console's own marks over the page, at 320 x 240: Actions, or the focus.
 void overlays(juce::Graphics& g, const Snapshot& s, const View& v, const ControlsSeen& seen) {
-    if (!v.used || v.layer != Layer::Nav) return;
+    if (!v.used) return;
     Paint p(g);
+    if (v.layer == Layer::Live) { live_pads(p, s, v); return; }
     if (v.grid) draw_track_overlay(p, s); // L2 / R2 held: the sixteen tracks (their cells reported as drawn)
-    if (v.actions) actions_sheet(p, s, v);
+    if (s.ui.name.open() && s.ui.ask == UiState::Ask::None && !s.ui.menu && !v.help) name_keyboard(p, s, v);
+    if (v.tabs) tabs_sheet(p, s, v);
+    else if (v.help) help_sheet(p, s, v, seen);
+    else if (v.actions) actions_sheet(p, s, v);
     else focus(p, s, v, seen);
 }
 
@@ -422,25 +641,11 @@ SoftRow Frame::draw(juce::Graphics& g, const DisplayCanvas& canvas, const Snapsh
         for (int y = 0; y < zone::height; ++y) std::memcpy(to.getLinePointer(y), from.getLinePointer(y), size_t(zone::width) * 4);
     }
     valid = paged;
-    SoftRow row;
-    row.drawn = seen.keys_drawn;
-    row.active = seen.active;
-    row.dots = seen.dots;
-    row.dot_at = seen.dot_at;
-    row.toggles = seen.toggles;
-    for (size_t k = 0; k < 3; ++k) {
-        row.labelled[k] = seen.keys[k].isNotEmpty();
-        seen.keys[k].copyToUTF8(row.labels[k].data(), row.labels[k].size() - 1);
-    }
-    row.cells_drawn = seen.cells_drawn;
-    for (size_t n = 0; n < 16; ++n) {
-        const auto r = seen.cells[n].toNearestInt();
-        row.cells[n] = {int16_t(r.getX()), int16_t(r.getY()), int16_t(r.getWidth()), int16_t(r.getHeight())};
-    }
+    const SoftRow row = row_of(seen);
     margins(p, canvas, bottom, s, levels);
-    if (float(canvas.height) - bottom >= 32) { // the hint bar, when its hints change
+    if (float(canvas.height) - bottom >= 32) { // the hint bar, when its hints change (Settings' Hint bar: off, empty)
         std::array<Hint, hint_max> list {};
-        const unsigned count = v.used ? hints(s, v, row, seen.keys, seen.knobs, list) : 0;
+        const unsigned count = v.used && s.ui.settings.hint_bar ? hints(s, v, row, seen.keys, seen.knobs, list) : 0;
         const bool live = v.layer == Layer::Live;
         const uint32_t accent = track_colour(s.ui.track).getARGB();
         if (count != hints_count || live != live_shown || (live && accent != accent_shown) || !same_hints(list, hints_shown, count)) {

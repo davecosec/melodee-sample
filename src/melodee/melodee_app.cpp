@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 #include "melodee/melodee_app.h"
 #include "melodee/console/frame.h"
+#include "melodee/console/words.h"
 #include "melodee/crash_log.h"
 #include "drivers/card_share.h"
 #include "drivers/direct_monitor.h"
@@ -502,6 +503,10 @@ void MelodeeApp::draw(juce::Graphics& g) {
     console_presented = presented;
     const uint32_t now = now_ms();
     const Shows shows = prepare_screen(now);
+    if (shows == Shows::Page && frame->ui.notice[0]) { // the notice in the console's keys (console/words.h)
+        const std::string words = melodee::console::brick_words(frame->ui.notice);
+        std::snprintf(frame->ui.notice, sizeof(frame->ui.notice), "%s", words.c_str());
+    }
     const auto master = host.strip_meter(melodee::master_chain);
     auto view = console.view();
     view.used = true; // the hint bar from the first frame

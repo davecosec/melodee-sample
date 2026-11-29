@@ -7,6 +7,7 @@
 #include <array>
 #include <atomic>
 #include <cstdint>
+#include <functional>
 #include <mutex>
 
 // The console layer: Melodee driven by a game controller (the TrimUI Brick's
@@ -27,9 +28,12 @@
 // gamepad() and tick() run on the MIDI thread and go to the shell; view()
 // and soft_row() on the screen thread, which draws the console's frame from
 // them (console/frame.h).
+struct SurfaceEvent;
+
 namespace melodee {
 
 class Shell;
+enum class PageId : uint8_t;
 
 namespace console {
 
@@ -65,7 +69,7 @@ struct View {
     Layer layer = Layer::Nav;
     Zone zone = Zone::Picture;
     uint8_t soft = 0;  // the soft key in focus
-    uint8_t card = 0;  // the card in hand, K1-K3
+    uint8_t card = 0;  // the card in hand, K1-K3, 3 the fader
     bool select = false, a_held = false;
     uint8_t half = 0;  // LIVE: pads 1-8 (0) or 9-16 (1)
     bool repeat = false, mute = false; // LIVE: Note Repeat and mute held
@@ -75,12 +79,24 @@ struct View {
     ActionList list;
     Gesture gesture = Gesture::Circle;
     bool turning = false;              // the right stick turns the card now
+    int8_t punch = -1;                 // LIVE: the punch the right stick holds (its Punch pad), -1 none
     uint32_t turned_ms = 0;
     int8_t cell = -1;                  // the cursor over a grid of pads (Patterns, Sequences, the tracks), the pad
     bool clip = false;                 // Step Edit: a step copied (Select + A), the next A pastes it
     bool grid = false;                 // L2 / R2 held: the sixteen tracks, the cursor picks one as they are let go
     bool marking = false;              // Roll: Y held, the D-pad marks notes
+    bool help = false;                 // L3: the page's whole map, over it
+    uint8_t key_at = 0;                // the Name sheet's keyboard: the key in focus (name_keys)
+    // L1 / R1 held on Stage: the track's Stage pages as a list, the one in focus; let go, it opens.
+    bool tabs = false;
+    uint8_t tab_at = 0, tab_count = 0;
+    std::array<std::array<char, 16>, 16> tab_names {};
+    std::array<uint8_t, 16> tab_group {}, tab_sub {};
 };
+
+// The Name sheet's keyboard (D-pad and A, drawn over its pads): ten keys a row, four rows.
+constexpr unsigned name_cols = 10, name_rows = 4;
+constexpr const char* name_keys = "ABCDEFGHIJ" "KLMNOPQRST" "UVWXYZ-_. " "0123456789";
 
 class Console {
 public:
@@ -93,16 +109,25 @@ public:
     // pass until 15 seconds after the start or the card's project loading (it opens Stage), or until a key is
     // pressed. True then.
     bool home(uint32_t now_ms);
-    // Any thread: the right stick's gesture (D4), circling by default.
+    // Any thread: the right stick's gesture (D4), circling by default: Settings' CONTROLLER > Right stick, set.
     void set_gesture(Gesture g);
     // Screen thread.
     View view() const;
     void soft_row(const SoftRow& row); // what the frame just drawn showed on its soft row
+    // The jobs walk (tools.cpp, --melodee-console-jobs): every surface event the console makes goes to `record`
+    // too, and to the shell only while `deliver`.
+    std::function<void(const SurfaceEvent&)> record;
+    bool deliver = true;
+    // The jobs walk: the focus put straight on a zone (its soft key or card), the cursor on a grid's cell.
+    void set_focus(Zone zone, uint8_t index);
+    void set_cell(int8_t cell, uint32_t now);
 
 private:
+    void send(const SurfaceEvent& event, uint32_t now);
     struct Held { bool down = false; uint32_t since = 0, next = 0; };
     void key(GamepadKey k, bool down, uint32_t now);
     void stick(GamepadStick s, float x, float y, uint32_t now);
+    void live_stick(GamepadStick s, float x, float y, uint32_t now); // LIVE: bend, and Pad FX where the right one points
     void nav_key(GamepadKey k, uint32_t now);
     void live_key(GamepadKey k, bool down, uint32_t now);
     void move(GamepadKey k, uint32_t now); // the D-pad, once (a press or a repeat)
@@ -119,6 +144,7 @@ private:
     void next_card(int way);
     void turn_card(double turns, uint32_t now);
     void step_card(int way, uint32_t now);
+    bool erase_card(uint32_t now); // Select + B on the cards: Erase + the card in hand's pot, where that resets it
     void pad(unsigned index, bool down, uint32_t now);
     void leave_live(uint32_t now);
     void publish();
@@ -127,6 +153,11 @@ private:
     bool step_edit_key(GamepadKey k, bool down, uint32_t now);
     bool roll_key(GamepadKey k, bool down, uint32_t now);
     bool cells_key(GamepadKey k, bool down, uint32_t now);
+    bool list_key(GamepadKey k, bool down, uint32_t now);
+    bool name_key(GamepadKey k, bool down, uint32_t now);
+    bool page_key(PageId page, GamepadKey k, bool down, uint32_t now); // the mixer, Song, Chop, the Looper
+    bool grid_key_press(GamepadKey k, bool down, uint32_t now);
+    void erase_pad(unsigned index, uint32_t now); // Erase held round the pad's hit, Shift up
     void step_lane(int way, uint32_t now);
     void hear(bool down, uint32_t now);
     void grid_start(uint32_t now);
@@ -153,8 +184,18 @@ private:
     GamepadKey grid_key = GamepadKey::Count; // L2 / R2 held, waiting to become the track grid
     uint32_t grid_at = 0;
     bool y_moved = false;      // Roll: the D-pad marked while Y was held
+    bool l2_held = false, l2_erasing = false; // LIVE: L2 down; a pad played under it, Erase held for it
+    GamepadKey tab_key = GamepadKey::Count; // L1 / R1 down on Stage, waiting to become its list of pages
+    uint32_t tab_at_ms = 0;
+    void tabs_open(uint32_t now);
+    int bend_sent = 0;         // LIVE: the left stick's bend last applied, -64..63
+    int punch_held = -1;       // LIVE: the punch the right stick holds, its pad on the Punch page; -1 none
+    bool select_alone = false; // Select down with no other key yet: let go, on the Name sheet, the case
+    bool b_long = false;       // B held past its hold on the Name sheet: cancelled, the release does nothing
     uint8_t cell_page = 255;   // the page the cell cursor is on
-    std::atomic<uint8_t> gesture_now {uint8_t(Gesture::Circle)};
+    std::atomic<uint8_t> gesture_asked {255}; // set_gesture()'s, for Settings' row on the MIDI thread; 255 none
+    uint8_t repeat_speed = 1;                 // Settings' Key repeat: 0 slow, 1 normal, 2 fast
+    void prefs(uint32_t now);                 // Settings' CONTROLLER rows, read (and set_gesture()'s written)
     mutable std::mutex lock; // `shown` and `seen`
     View shown;
     SoftRow seen;

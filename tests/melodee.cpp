@@ -2001,6 +2001,19 @@ void button_remap() {
         off.reset_factory();
         CHECK(off.mute_quantize);
     }
+    { // CONTROL (a game controller, melodee/console/): the right stick's gesture, the key repeat, the hint bar, kept
+        Settings fresh;
+        CHECK(fresh.stick_gesture == 0 && fresh.key_repeat == 1 && fresh.hint_bar && fresh.value_text(Settings::StickGesture) == "Circle"
+              && fresh.value_text(Settings::KeyRepeat) == "Normal" && fresh.choices(Settings::KeyRepeat) == 3 && fresh.choices(Settings::HintBar) == 2
+              && std::string(Settings::row_name(Settings::HintBar)) == "Hint bar");
+        Settings set = fresh;
+        set.step(Settings::StickGesture, 1);
+        set.step(Settings::KeyRepeat, 1);
+        set.step(Settings::HintBar, 1);
+        Settings back; back.read(set.text());
+        CHECK(back.stick_gesture == 1 && back.key_repeat == 2 && !back.hint_bar && back.value_text(Settings::StickGesture) == "Push, hold"
+              && back.value_text(Settings::KeyRepeat) == "Fast" && back.choice(Settings::KeyRepeat) == 2);
+    }
     // Settings > SEQ > Note preview (shell/note_preview.h): On unless the file says Off; how long a note sounds and
     // which of a list are heard.
     {

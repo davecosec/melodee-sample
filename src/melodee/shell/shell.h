@@ -65,7 +65,7 @@ public:
     bool console_wheel(int delta, uint32_t now_ms);
     // Runs `inputs` (surface() calls, not under the lock); false when they changed nothing.
     bool console_changes(const std::function<void()>& inputs);
-    // Card n (K1-K3) of the page in view, or its Shift card: what it holds now, and turned by `steps` of its value
+    // Card n (K1-K3, 3 the fader's job, shell/fader_job.h) of the page in view, or its Shift card: what it holds now, and turned by `steps` of its value
     // as a pot's turn lands (Seq Record writes its lane); `fine`: Context::fine_edit's step instead (A held + up or
     // down, Trim's handles by the view). The knob's own position is let go: it picks the value up again.
     Binding console_card(unsigned n, bool shift);

@@ -1,19 +1,27 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 #include "melodee/console/console.h"
+#include "melodee/shell/bindings.h"
 #include "melodee/shell/menu.h"
 #include "melodee/shell/shell.h"
+#include "melodee/shell/project_store.h"
+#include "melodee/shell/features.h"
+#include "melodee/shell/stage_map.h"
 #include "surface/controls.h"
 #include "surface/pads.h"
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
+#include <utility>
 
 namespace melodee::console {
 namespace {
 
 using B = SurfaceButton;
 using K = GamepadKey;
-constexpr uint32_t repeat_delay_ms = 380, repeat_every_ms = 70, repeat_fast_ms = 35, fast_after_ms = 1200;
+// A held key's repeat, slow, normal and fast (Settings' Key repeat): the wait, the pace, the pace after fast_after_ms.
+constexpr uint32_t repeat_delay[] {520, 380, 260}, repeat_every[] {110, 70, 45}, repeat_fast[] {60, 35, 22};
+constexpr uint32_t fast_after_ms = 1200;
 constexpr float dial_engage = 0.5f, dial_release = 0.35f; // the right stick turns its card out past the one, stops under the other
 constexpr float stick_dead = 0.3f;                 // the left stick scrolls past it; the hold gesture turns past it
 constexpr uint8_t live_velocity = 100;             // LIVE's pads play at one velocity (no pressure on the keys)
@@ -85,7 +93,22 @@ bool Console::home(uint32_t now) {
     return int32_t(now - home_since) >= 15000;
 }
 
-void Console::set_gesture(Gesture g) { gesture_now.store(uint8_t(g), std::memory_order_relaxed); }
+void Console::set_gesture(Gesture g) { gesture_asked.store(uint8_t(g), std::memory_order_relaxed); }
+
+void Console::prefs(uint32_t now) {
+    const uint8_t asked = gesture_asked.exchange(255, std::memory_order_relaxed);
+    const auto got = shell.console(now, [&](Context& c) {
+        c.ui.console = true; // Settings shows CONTROLLER in MIDI's door
+        auto& set = c.ui.settings;
+        if (asked != 255 && set.stick_gesture != asked) {
+            set.stick_gesture = asked;
+            if (c.store) c.store->save_settings(set.text());
+        }
+        return std::pair<uint8_t, uint8_t> {set.stick_gesture, set.key_repeat};
+    });
+    state.gesture = got.first ? Gesture::Hold : Gesture::Circle;
+    repeat_speed = uint8_t(got.second % 3);
+}
 
 View Console::view() const {
     std::lock_guard<std::mutex> guard(lock);
@@ -98,17 +121,21 @@ void Console::soft_row(const SoftRow& row) {
 }
 
 void Console::publish() {
-    state.gesture = Gesture(gesture_now.load(std::memory_order_relaxed));
     std::lock_guard<std::mutex> guard(lock);
     shown = state;
 }
 
 void Console::gamepad(const GamepadEvent& event, uint32_t now) {
     state.used = true;
-    state.gesture = Gesture(gesture_now.load(std::memory_order_relaxed));
+    prefs(now);
     if (event.kind == GamepadEvent::Kind::Key) key(event.key, event.down, now);
     else stick(event.stick, event.x, event.y, now);
     publish();
+}
+
+void Console::send(const SurfaceEvent& event, uint32_t now) {
+    if (record) record(event);
+    if (deliver) shell.surface(event, now);
 }
 
 void Console::button(int b, bool down, uint32_t now) {
@@ -116,7 +143,7 @@ void Console::button(int b, bool down, uint32_t now) {
     event.input.kind = SurfaceInput::Kind::Button;
     event.input.index = uint8_t(b);
     event.input.pressed = down;
-    shell.surface(event, now);
+    send(event, now);
 }
 
 void Console::tap(int b, uint32_t now) {
@@ -135,14 +162,14 @@ void Console::wheel(int delta, uint32_t now) {
     event.input.kind = SurfaceInput::Kind::Control;
     event.input.index = uint8_t(SurfaceControl::Wheel);
     event.input.delta = delta;
-    shell.surface(event, now);
+    send(event, now);
 }
 
 void Console::pad(unsigned index, bool down, uint32_t now) {
     SurfaceEvent event;
     event.pad = int(index % 16);
     event.midi = {uint8_t(down ? 0x99 : 0x89), surface_pad_notes[index % 16], uint8_t(down ? live_velocity : 0)};
-    shell.surface(event, now);
+    send(event, now);
     if (down) state.live_down |= uint16_t(1u << (index % 16));
     else state.live_down &= uint16_t(~(1u << (index % 16)));
 }
@@ -153,18 +180,22 @@ void Console::key(GamepadKey k, bool down, uint32_t now) {
     if (down == h.down) return; // a repeat the driver sent, or a release of a key never seen down
     h.down = down;
     h.since = now;
-    h.next = now + repeat_delay_ms;
+    h.next = now + repeat_delay[repeat_speed % 3];
+    if (down && k != K::Select) select_alone = false;
     // Both layers: Select is Shift, F1 / F2 the transport, Start the layer, Menu the places.
     switch (k) {
     case K::Select:
         state.select = down;
         button(int(B::Shift), down, now);
+        if (down) select_alone = true;
+        else if (select_alone && state.layer == Layer::Nav && shell.console(now, [](Context& c) { return c.ui.name.open() && c.ui.ask == UiState::Ask::None; }))
+            tap(int(B::TopMiddle), now); // a tap on the Name sheet: B2, Aa
         return;
     case K::Start:
         if (down && state.grid) grid_end(now);
         if (down) {
             if (state.layer == Layer::Live) leave_live(now);
-            else { state.layer = Layer::Live; state.actions = false; }
+            else { state.layer = Layer::Live; state.actions = false; state.help = false; }
         }
         return;
     case K::F1:
@@ -189,6 +220,27 @@ void Console::key(GamepadKey k, bool down, uint32_t now) {
     default: break;
     }
     if (state.layer == Layer::Live) { live_key(k, down, now); return; }
+    if (state.help && down) { // the map: L3 or B closes it, any other key closes it and does its job
+        state.help = false;
+        if (k == K::L3 || k == K::B) return;
+    } else if (k == K::L3 && down && !state.actions) {
+        state.help = true;
+        return;
+    }
+    if ((k == K::L1 || k == K::R1) && !down && k == tab_key) { // Stage's list: let go, the page in focus opens
+        tab_key = K::Count;
+        if (state.tabs) {
+            state.tabs = false;
+            const uint8_t g = state.tab_group[state.tab_at % 16], sub = state.tab_sub[state.tab_at % 16];
+            shell.console(now, [&](Context& c) { if (c.ui.page == PageId::Stage) stage_go(c.ui, g, sub); });
+        }
+        return;
+    }
+    if (state.tabs) { // the list: up and down
+        if (down && (k == K::Up || k == K::Down))
+            state.tab_at = uint8_t(std::clamp(int(state.tab_at) + (k == K::Up ? -1 : 1), 0, std::max(0, int(state.tab_count) - 1)));
+        return;
+    }
     if (k == K::A) state.a_held = down;
     if (profile_key(k, down, now)) return; // the page's own (console/profiles.cpp)
     if (down) nav_key(k, now);
@@ -199,19 +251,46 @@ void Console::leave_live(uint32_t now) {
         if (live_pad[k]) { pad(unsigned(live_pad[k] - 1), false, now); live_pad[k] = 0; }
     if (state.repeat) { button(int(B::NoteRepeat), false, now); state.repeat = false; }
     if (state.mute) { button(int(B::Mute), false, now); state.mute = false; }
+    if (l2_erasing) button(int(B::Erase), false, now);
+    l2_held = l2_erasing = false;
+    if (punch_held >= 0 || bend_sent) { // the sticks let go with the layer
+        shell.console(now, [&](Context& c) {
+            if (punch_held >= 0) c.punch_pad(unsigned(punch_held), false);
+            const auto& t = c.track();
+            if (bend_sent && (t.engine == EngineKind::Plugin || t.engine == EngineKind::Keygroup || t.sampled()))
+                c.apply(Binding {Binding::Kind::PitchBend, 0, -64, 63, t.bend}, 0);
+        });
+        punch_held = -1; bend_sent = 0; state.punch = -1;
+    }
     state.layer = Layer::Nav;
 }
 
 void Console::live_key(GamepadKey k, bool down, uint32_t now) {
     const int index = live_pad_of(k, state.half);
     if (index >= 0 || live_pad[size_t(k)]) {
+        if (down && l2_held && !l2_erasing) { // L2 held: Erase + the pads
+            if (state.select) button(int(B::Shift), false, now);
+            button(int(B::Erase), true, now);
+            l2_erasing = true;
+        }
         if (down) { live_pad[size_t(k)] = int8_t(index + 1); pad(unsigned(index), true, now); }
         else if (live_pad[size_t(k)]) { pad(unsigned(live_pad[size_t(k)] - 1), false, now); live_pad[size_t(k)] = 0; }
         return;
     }
     switch (k) {
     case K::L1: if (down) state.half ^= 1u; return;  // pads 1-8 or 9-16; a pad held keeps its own until let go
-    case K::L2: if (down) tap(int(B::PadBank), now); return; // the next bank (Select: Shift + Pad Bank)
+    case K::L2: // a tap: the next bank (Select: Shift + Pad Bank); held, the pads played erase (Erase + pad)
+        if (down) { l2_held = true; l2_erasing = false; return; }
+        if (!l2_held) return;
+        l2_held = false;
+        if (l2_erasing) {
+            button(int(B::Erase), false, now);
+            if (state.select) button(int(B::Shift), true, now);
+            l2_erasing = false;
+        } else {
+            tap(int(B::PadBank), now);
+        }
+        return;
     case K::R1: button(int(B::NoteRepeat), down, now); state.repeat = down; return; // held, or a tap that latches
     case K::R2: button(int(B::Mute), down, now); state.mute = down; return;         // held: the pads mute
     default: return;
@@ -222,8 +301,9 @@ void Console::nav_key(GamepadKey k, uint32_t now) {
     if (dpad(k)) { move(k, now); return; }
     switch (k) {
     case K::A: {
-        if (state.select) { tap(int(B::Erase), now); return; } // Shift + Erase: copy what has focus
         if (state.actions) { run_action(now); return; }
+        if (state.select && state.zone == Zone::Soft && !facts_of(shell, now).sheet) { tap(soft_button(state.soft), now); return; } // Shift + B: the row's Shift layer, as drawn
+        if (state.select) { tap(int(B::Erase), now); return; } // Shift + Erase: copy what has focus
         const Facts f = facts_of(shell, now);
         if (f.sheet) { tap(int(B::WheelPush), now); return; } // the sheet's lit choice
         if (state.zone == Zone::Soft) { tap(soft_button(state.soft), now); return; }
@@ -232,11 +312,13 @@ void Console::nav_key(GamepadKey k, uint32_t now) {
         return;
     }
     case K::B:
+        if (state.select && state.zone == Zone::Cards && erase_card(now)) return;
         if (state.select) { tap_unshifted(int(B::Erase), now); return; } // Erase: what has focus goes (asked where the MPC asks)
         if (state.actions) { state.actions = false; return; }
         back(now);
         return;
     case K::X:
+        if (state.select) { if (!state.actions && facts_of(shell, now).name) open_actions(now); return; } // the Name sheet's X saves
         if (state.select) return;
         if (state.actions) { state.actions = false; return; }
         open_actions(now);
@@ -245,13 +327,14 @@ void Console::nav_key(GamepadKey k, uint32_t now) {
         if (state.actions || state.select) return;
         if (facts_of(shell, now).menu) { tap(int(k == K::L1 ? B::TopMiddle : B::TopRight), now); return; } // HERE, GO
         tab(k == K::L1 ? -1 : 1, now);
+        if (facts_of(shell, now).page == PageId::Stage) { tab_key = k; tab_at_ms = now; } // held: the list (tick)
         return;
     case K::L2: case K::R2:
         state.actions = false;
         track(k == K::L2 ? -1 : 1, now);
         return;
     case K::R3: next_card(state.select ? -1 : 1); return;
-    default: return; // Y (hear) and L3 (help) wait for their profiles
+    default: return; // Y hears on the pages whose profile has a sound (console/profiles.cpp)
     }
 }
 
@@ -302,7 +385,7 @@ void Console::move(GamepadKey k, uint32_t now) {
         if (k == K::Up) { state.zone = Zone::Picture; return; }
         if (!vertical) {
             const int was = state.card;
-            state.card = uint8_t(std::clamp(int(state.card) + way, 0, 2));
+            state.card = uint8_t(std::clamp(int(std::min<uint8_t>(state.card, 2)) + way, 0, 2));
             if (state.card != was) carry = 0;
         }
         return;
@@ -386,7 +469,26 @@ void Console::run_action(uint32_t now) {
     state.actions = false;
     if (state.action >= state.list.count) return;
     const auto item = state.list.items[state.action];
-    if (item.kind == ActionItem::Kind::Button) { tap(item.index, now); return; } // Select held: its Shift job
+    if (item.kind == ActionItem::Kind::Button) { // as the row says; a plain row with Select held: its Shift job
+        if (item.shift && !state.select) { button(int(B::Shift), true, now); tap(item.index, now); button(int(B::Shift), false, now); }
+        else tap(item.index, now);
+        return;
+    }
+    if (item.kind == ActionItem::Kind::Chord) { // the one button held round the other, Shift up
+        if (state.select) button(int(B::Shift), false, now);
+        button(item.with, true, now);
+        tap(item.index, now);
+        button(item.with, false, now);
+        if (state.select) button(int(B::Shift), true, now);
+        return;
+    }
+    if (item.kind == ActionItem::Kind::ShiftPad) {
+        if (!state.select) button(int(B::Shift), true, now);
+        pad(item.index, true, now);
+        pad(item.index, false, now);
+        if (!state.select) button(int(B::Shift), false, now);
+        return;
+    }
     if (item.kind == ActionItem::Kind::Soft) { // B1-B3, Shift as the row says
         const int b = soft_button(item.index);
         if (item.shift && !state.select) { button(int(B::Shift), true, now); tap(b, now); button(int(B::Shift), false, now); }
@@ -403,9 +505,9 @@ void Console::run_action(uint32_t now) {
     });
 }
 
-void Console::next_card(int way) {
-    for (int i = 1; i <= 3; ++i) {
-        const int n = (int(state.card) + way * i + 9) % 3;
+void Console::next_card(int way) { // K1, K2, K3, then the fader where the page gives it a job
+    for (int i = 1; i <= 4; ++i) {
+        const int n = (int(state.card) + way * i + 16) % 4;
         if (shell.console_card(unsigned(n), state.select).bound()) {
             state.card = uint8_t(n);
             carry = 0;
@@ -426,6 +528,64 @@ void Console::turn_card(double turns, uint32_t now) {
     if (steps) shell.console_turn(state.card, state.select, steps, false, now);
 }
 
+void Console::tabs_open(uint32_t now) {
+    shell.console(now, [&](Context& c) {
+        state.tab_count = 0;
+        if (c.ui.page != PageId::Stage) return;
+        const auto& t = c.track();
+        const auto skip = stage_skip(c.project, c.ui, t);
+        const auto& groups = stage_groups(t.engine);
+        const StageAt at = stage_at(c.ui, t, skip);
+        for (unsigned g = 0; g < 3; ++g)
+            for (unsigned sub = 0; sub < groups.groups[g].count && state.tab_count < 16; ++sub) {
+                if (stage_skips(groups, g, sub, skip)) continue;
+                const unsigned i = state.tab_count++;
+                std::snprintf(state.tab_names[i].data(), state.tab_names[i].size(), "%s", stage_page_at(t, g, sub).key);
+                state.tab_group[i] = uint8_t(g);
+                state.tab_sub[i] = uint8_t(sub);
+                if (g == at.group && sub == at.sub) state.tab_at = uint8_t(i);
+            }
+    });
+    state.tabs = state.tab_count > 1;
+}
+
+void Console::set_focus(Zone zone, uint8_t index) {
+    state.used = true;
+    state.zone = zone;
+    if (zone == Zone::Soft) state.soft = uint8_t(index % 3);
+    if (zone == Zone::Cards) state.card = uint8_t(index % 3);
+}
+
+void Console::set_cell(int8_t cell, uint32_t now) {
+    cell_page = uint8_t(shell.console(now, [](Context& c) { return c.ui.page; }));
+    state.cell = cell;
+}
+
+bool Console::erase_card(uint32_t now) {
+    if (state.card > 2) return false; // the fader: Erase + fader clears its lane, through Motion
+    const unsigned n = state.card;
+    const int position = shell.console(now, [&](Context& c) {
+        const Binding b = page_bindings(c.project, c.ui, c.pattern(), false)[n];
+        using Kind = Binding::Kind;
+        const bool resets = b.bound() && (erase_resets(b) || c.ui.page == PageId::Motion || b.kind == Kind::StepSound || b.kind == Kind::StepSlice
+                                          || b.kind == Kind::StepPlay || b.kind == Kind::BrowseStart || b.kind == Kind::BrowseEnd);
+        if (!resets) return -1;
+        return c.ui.pots[n].position >= 0 ? int(c.ui.pots[n].position) : 64;
+    });
+    if (position < 0) return false;
+    // The shell's own Erase + pot (Shell::pot): every card it resets returns before the pot's value is used.
+    button(int(B::Shift), false, now);
+    button(int(B::Erase), true, now);
+    SurfaceEvent event;
+    event.input.kind = SurfaceInput::Kind::Control;
+    event.input.index = uint8_t(int(SurfaceControl::K1) + int(n));
+    event.input.value = uint8_t(position);
+    send(event, now);
+    button(int(B::Erase), false, now);
+    button(int(B::Shift), true, now);
+    return true;
+}
+
 void Console::step_card(int way, uint32_t now) {
     shell.console_turn(state.card, state.select, way, true, now);
     state.turned_ms = now;
@@ -433,8 +593,9 @@ void Console::step_card(int way, uint32_t now) {
 
 void Console::stick(GamepadStick s, float x, float y, uint32_t now) {
     if (s == GamepadStick::Left) { lx = x; ly = y; return; } // scrolls in tick()
+    if (state.layer == Layer::Live) { live_stick(s, x, y, now); return; }
     rx = x; ry = y;
-    if (state.layer != Layer::Nav || state.gesture != Gesture::Circle) return; // LIVE: Pad FX waits for its profile
+    if (state.gesture != Gesture::Circle) return;
     const float m = std::hypot(x, y);
     const float angle = std::atan2(y, x);
     if (!dial_on) {
@@ -449,19 +610,60 @@ void Console::stick(GamepadStick s, float x, float y, uint32_t now) {
     turn_card(-d / (2 * pi), now); // clockwise: up
 }
 
+// LIVE's sticks: the left one up and down bends the track (a kit's, a keygroup's, a plug-in's: the fader's Pitch
+// Bend, its lane too), back to the middle as it is let go; the right one pushed past halfway holds the punch of
+// Pad FX it points at (up first, clockwise; 9-16 with L1's pads), deeper the further it leans.
+void Console::live_stick(GamepadStick s, float x, float y, uint32_t now) {
+    if (s == GamepadStick::Left) {
+        const int bend = std::fabs(y) < 0.15f ? 0 : std::clamp(int(std::lround(y * 63.0f)), -64, 63); // up: up
+        if (bend == bend_sent) return;
+        bend_sent = bend;
+        shell.console(now, [&](Context& c) {
+            const auto& t = c.track();
+            if (!(t.engine == EngineKind::Plugin || t.engine == EngineKind::Keygroup || t.sampled())) return;
+            c.apply(Binding {Binding::Kind::PitchBend, 0, -64, 63, t.bend}, bend);
+        });
+        return;
+    }
+    const float m = std::hypot(x, y);
+    int want = -1;
+    if (m > 0.6f || (punch_held >= 0 && m > 0.4f)) {
+        const double from_up = pi / 2 - double(std::atan2(y, x)); // clockwise from up
+        const int sector = int(std::lround(from_up / (pi / 4))) & 7;
+        want = sector + (state.half ? 8 : 0);
+    }
+    shell.console(now, [&](Context& c) {
+        if (want != punch_held) {
+            if (punch_held >= 0) c.punch_pad(unsigned(punch_held), false);
+            if (want >= 0) c.punch_pad(unsigned(want), true);
+            punch_held = want;
+        }
+        if (punch_held >= 0) c.punch_pressure(unsigned(punch_held), uint8_t(std::clamp(int(m * 127.0f), 0, 127)));
+    });
+    state.punch = int8_t(punch_held);
+}
+
 void Console::tick(uint32_t now) {
     if (!state.used) return;
-    state.gesture = Gesture(gesture_now.load(std::memory_order_relaxed));
     bool changed = false;
+    if (gesture_asked.load(std::memory_order_relaxed) != 255) { prefs(now); changed = true; }
+    if (state.layer == Layer::Nav && held[size_t(K::B)].down && !b_long && now - held[size_t(K::B)].since >= 600) {
+        b_long = shell.console(now, [](Context& c) { return c.ui.name.open() && c.ui.ask == UiState::Ask::None; });
+        if (b_long) { tap(int(B::TopLeft), now); changed = true; } // B held on the Name sheet: B1, CANCEL
+    }
     if (state.layer == Layer::Nav)
         for (K k : {K::Up, K::Down, K::Left, K::Right}) {
             auto& h = held[size_t(k)];
             if (!h.down || int32_t(now - h.next) < 0) continue;
             if (!profile_key(k, true, now)) move(k, now);
-            h.next = now + (now - h.since > fast_after_ms ? repeat_fast_ms : repeat_every_ms);
+            h.next = now + (now - h.since > fast_after_ms ? repeat_fast[repeat_speed % 3] : repeat_every[repeat_speed % 3]);
             changed = true;
         }
     if (state.layer == Layer::Nav) { const bool was = state.grid; grid_tick(now); changed |= was != state.grid; }
+    if (state.layer == Layer::Nav && tab_key != K::Count && !state.tabs && held[size_t(tab_key)].down && now - tab_at_ms >= 450) {
+        tabs_open(now);
+        changed = true;
+    }
     // The left stick scrolls: the wheel, faster the further it leans (up and left: back).
     const float lean = std::max(std::fabs(lx), std::fabs(ly));
     if (state.layer == Layer::Nav && lean > stick_dead && int32_t(now - scroll_next) >= 0) {

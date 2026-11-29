@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 #include "melodee/shell/shell.h"
+#include "melodee/shell/fader_job.h"
 #include "melodee/shell/features.h"
 #include "melodee/crash_log.h"
 #include "melodee/shell/erase_copy.h"
@@ -287,6 +288,7 @@ bool Shell::console_wheel(int delta, uint32_t now) {
 
 Binding Shell::console_card(unsigned n, bool shift) {
     std::lock_guard<std::mutex> guard(lock);
+    if (n == 3) return fader_job(*project_, ui_).binding; // the fader, after the cards
     if (n > 2) return {};
     return page_bindings(*project_, ui_, context_.pattern(), shift)[n];
 }
@@ -297,8 +299,16 @@ void Shell::console_turn(unsigned n, bool shift, int steps, bool fine, uint32_t 
     ++context_.heavy_serial;
     context_.now = now;
     last_input_ = now;
-    if (n > 2 || !steps || ui_.loading || ui_.update.phase != 0 || card_owns_controls(ui_)) return;
+    if (n > 3 || !steps || ui_.loading || ui_.update.phase != 0 || card_owns_controls(ui_)) return;
     if (ui_.menu || ui_.history || ui_.ask != UiState::Ask::None) return; // a sheet over the cards: they wait
+    if (n == 3) { // the fader's job here (shell/fader_job.h), as fader_move() applies it, its position let go
+        const auto job = fader_job(*project_, ui_);
+        if (!job.binding.bound()) return;
+        ui_.fader_moved_at = now;
+        if (fine) context_.fine_edit(job.binding, steps);
+        else context_.apply(job.binding, std::clamp(job.binding.value + steps, job.binding.min, job.binding.max));
+        return;
+    }
     auto bindings = page_bindings(*project_, ui_, context_.pattern(), shift);
     if (!ui_.browse.up() && ui_.page == PageId::Samples
         && (bindings[n].kind == Binding::Kind::BrowseStart || bindings[n].kind == Binding::Kind::BrowseEnd || bindings[n].kind == Binding::Kind::BrowseZoom)
