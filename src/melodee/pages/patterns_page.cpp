@@ -45,6 +45,7 @@ unsigned scene_of(const Project& project, const UiState& ui) { return sequence_i
 void draw_cell(Paint& p, const Snapshot& s, unsigned k) {
     unsigned t = s.ui.track % track_count, n = s.ui.pad_pattern(k);
     float x = grid_x + (k % 4) * (cell_w + cell_gap), y = grid_y + (3 - k / 4) * (cell_h + cell_gap);
+    report_cell(k, x, y, cell_w, cell_h); // the console's cursor over the pads (melodee/console/)
     auto c = track_colour(t);
     const auto& track = s.project.tracks[t];
     const auto& sketch = s.sketches[t][n];

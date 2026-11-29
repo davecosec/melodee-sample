@@ -11,6 +11,8 @@
 #include "melodee/console/console.h"
 #include "melodee/console/frame.h"
 #include "melodee/shell/menu.h"
+#include "melodee/shell/roll.h"
+#include "melodee/shell/step_edit.h"
 #include "melodee/shell/track_colours.h"
 #include "melodee/shell/mixer_channels.h"
 #include "melodee/shell/history_list.h"
@@ -3212,9 +3214,16 @@ int preview(const std::string& folder, const std::vector<std::string>& names) {
         {"console-cards", "stepeditsteps", [](console::View& v, Snapshot&) { v.zone = console::Zone::Cards; v.card = 1; }},
         {"console-select", "stepeditsteps", [](console::View& v, Snapshot& s) { v.select = true; s.ui.shift = true; }},
         {"console-actions", "stepeditsteps", [](console::View& v, Snapshot& s) {
-             v.actions = true; v.list = console::actions_for(s.project, s.ui); v.action = 9; v.action_top = 4; }},
+             v.actions = true; v.list = console::actions_for(s.project, s.ui, {}); v.action = 9; v.action_top = 4; }},
         {"console-live", "stepeditsteps", [](console::View& v, Snapshot&) { v.layer = console::Layer::Live; v.half = 1; }},
         {"console-places", "menugo", [](console::View&, Snapshot&) {}},
+        // Phase 2's profiles: Step Edit's STEPS, a step held, a step copied; Roll; Patterns' cell cursor; the tracks.
+        {"console-steps", "stepeditsteps", [](console::View&, Snapshot&) {}},
+        {"console-steps-held", "stepeditsteps", [](console::View& v, Snapshot&) { v.a_held = true; }},
+        {"console-steps-copy", "stepeditsteps", [](console::View& v, Snapshot&) { v.clip = true; }},
+        {"console-roll", "roll", [](console::View&, Snapshot&) {}},
+        {"console-patterns", "patterns", [](console::View& v, Snapshot&) { v.cell = 6; }},
+        {"console-tracks", "stepeditsteps", [](console::View& v, Snapshot& s) { v.grid = true; v.cell = int8_t(s.ui.track); }},
     };
     for (const auto& state : console_states) {
         if (canvas.screen_only()) break;
@@ -4166,6 +4175,116 @@ int console_check() {
         std::printf("MELODEE_CONSOLE card=%u from=%d to=%d range=%d..%d turned=%s\n", card + 1, before.value, after.value, before.min,
                     before.max, turned ? "yes" : "NO");
         if (!turned) ++failures;
+    }
+    // Phase 2, step sequencing (console/profiles.cpp), each frame drawn so the console sees the soft row and cells.
+    const DisplayCanvas canvas = DisplayCanvas::fit(1024, 768);
+    juce::Image image(juce::Image::ARGB, canvas.width, canvas.height, true);
+    auto snapshot = std::make_unique<Snapshot>();
+    console::Frame frame;
+    auto draw_frame = [&] {
+        shell.snapshot(*snapshot, now);
+        juce::Graphics g(image);
+        auto v = con.view();
+        v.used = true;
+        con.soft_row(frame.draw(g, canvas, *snapshot, v, {}, [&](juce::Graphics& page) { draw(page, *snapshot); }, true, false));
+    };
+    auto key = [&](GamepadKey k) { press(k); draw_frame(); };
+    auto hold = [&](GamepadKey k, bool down) { con.gamepad(gamepad_key(k, down), now); settle(); draw_frame(); };
+    auto check = [&](bool ok, const char* what) { std::printf("MELODEE_CONSOLE step %-34s %s\n", what, ok ? "yes" : "NO"); if (!ok) ++failures; };
+    // Home on a kit with a sound on its first pads, Step Edit in STEPS.
+    for (unsigned n = 0; n < track_count && !(shell.context().track().engine == EngineKind::Sampler && shell.context().track().pads[0].used()
+                                               && shell.context().track().pads[1].used()); ++n)
+        shell.console(now, [](Context& c) { c.select_track((c.ui.track + 1) % track_count); });
+    shell.console(now, [](Context& c) {
+        c.ui.menu = menu_closed; c.open(PageId::StepEdit); c.ui.step_pads = true; c.ui.step_cursor = 0;
+        auto& t = c.track(); t.last_pad = 0; t.bank = 0; t.last_note = uint8_t(sampler_first_note);
+        c.edit_pattern(c.ui.track, t.pattern, "Clear", [&] { c.pattern().events.clear(); });
+        c.sync_pattern(c.ui.track, t.pattern);
+    });
+    draw_frame();
+    auto lane_on = [&](unsigned st, unsigned pad) { return step_velocity(shell.context().pattern(), st, int(sampler_first_note + pad)) > 0; };
+    key(GamepadKey::A);
+    check(lane_on(0, 0), "A sets step 1 (A01)");
+    key(GamepadKey::Right); key(GamepadKey::Right); key(GamepadKey::A);
+    check(lane_on(2, 0) && ui.step_cursor == 2, "right, right, A sets step 3");
+    key(GamepadKey::A);
+    check(!lane_on(2, 0), "A again clears it");
+    key(GamepadKey::Down);
+    const unsigned lane2 = shell.context().track().last_pad;
+    check(lane2 > 0, "down: the next pad with a sound");
+    key(GamepadKey::A);
+    check(lane_on(2, lane2) && !lane_on(2, 0), "A sets that lane alone");
+    hold(GamepadKey::Select, true); key(GamepadKey::A); hold(GamepadKey::Select, false);
+    check(con.view().clip, "Select + A copies the step");
+    key(GamepadKey::Right); key(GamepadKey::A);
+    check(lane_on(3, lane2), "A pastes it on step 4");
+    key(GamepadKey::B);
+    check(!con.view().clip && ui.page == PageId::StepEdit, "B lets the copy go, stays");
+    hold(GamepadKey::Select, true); key(GamepadKey::B); hold(GamepadKey::Select, false);
+    check(!lane_on(3, lane2), "Select + B clears step 4");
+    key(GamepadKey::Left);
+    { // A held + right: the held step's note longer
+        hold(GamepadKey::A, true);
+        const int before = selected_event(shell.context().pattern(), ui) >= 0 ? int(shell.context().pattern().events[size_t(selected_event(shell.context().pattern(), ui))].length) : -1;
+        press(GamepadKey::Right);
+        const int e = selected_event(shell.context().pattern(), ui);
+        const int after = e >= 0 ? int(shell.context().pattern().events[size_t(e)].length) : -1;
+        hold(GamepadKey::A, false);
+        check(before > 0 && after > before && lane_on(2, lane2), "A held + right: longer, kept");
+    }
+    { // A held + the right stick: the card's lane locked on that step (Melodee's held step)
+        const size_t locks = shell.context().pattern().motion.size();
+        hold(GamepadKey::A, true);
+        for (int step = 0; step <= 8; ++step) {
+            const double a = 3.14159265358979 / 2 - step * (3.14159265358979 / 2) / 8;
+            con.gamepad(gamepad_stick(GamepadStick::Right, float(std::cos(a)), float(std::sin(a))), now);
+            settle();
+        }
+        con.gamepad(gamepad_stick(GamepadStick::Right, 0, 0), now);
+        hold(GamepadKey::A, false);
+        check(shell.context().pattern().motion.size() > locks && lane_on(2, lane2), "A held + right stick: a lock, kept");
+    }
+    { // L1 / R1: the card sets (B1's cycle)
+        const unsigned sets = ui.step_cards;
+        key(GamepadKey::R1);
+        check(ui.step_cards != sets, "R1: the next card set");
+        key(GamepadKey::L1);
+        check(ui.step_cards == sets, "L1: back");
+    }
+    { // Roll: A writes a note at the cursor
+        shell.console(now, [](Context& c) { c.open(PageId::Roll); });
+        draw_frame();
+        const size_t notes = shell.context().pattern().events.size();
+        for (int n = 0; n < 32 && roll_focus(shell.context().pattern(), ui, roll_lane(shell.context().track())) >= 0; ++n) key(GamepadKey::Right);
+        key(GamepadKey::A);
+        check(shell.context().pattern().events.size() == notes + 1, "Roll: A writes a note");
+        key(GamepadKey::A);
+        check(ui.sheet_open, "Roll: A on it, its sheet");
+        key(GamepadKey::B);
+        check(!ui.sheet_open && ui.page == PageId::Roll, "Roll: B closes the sheet");
+    }
+    { // Patterns: the cursor over the cells, A launches
+        shell.console(now, [](Context& c) { c.open(PageId::Patterns); });
+        draw_frame();
+        key(GamepadKey::Right);
+        const int cell = con.view().cell;
+        check(cell >= 0, "Patterns: right moves the cell cursor");
+        key(GamepadKey::A);
+        check(cell >= 0 && shell.context().track().pattern == ui.pad_pattern(unsigned(cell)), "Patterns: A launches that pattern");
+    }
+    { // L2 held: the sixteen tracks; right, let go: the track after
+        shell.console(now, [](Context& c) { c.open(PageId::StepEdit); c.select_track(5); });
+        draw_frame();
+        con.gamepad(gamepad_key(GamepadKey::L2, true), now); // the track before at once, then held
+        for (int n = 0; n < 12; ++n) settle();
+        draw_frame();
+        const bool grid = con.view().grid;
+        const unsigned during = ui.track;
+        key(GamepadKey::Right);
+        const int cell = con.view().cell;
+        hold(GamepadKey::L2, false);
+        std::printf("MELODEE_CONSOLE grid=%d track_during=%u cell=%d track=%u pad_bank=%d\n", int(grid), during, cell, ui.track, int(ui.pad_bank));
+        check(grid && ui.track == 5 && !con.view().grid, "L2 held: track 5, 4, right, pick 5");
     }
     std::printf("MELODEE_CONSOLE places=%u failures=%u\n", reached, failures);
     return failures ? 1 : 0;

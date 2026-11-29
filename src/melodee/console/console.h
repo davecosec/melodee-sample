@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 #pragma once
 #include "melodee/console/actions.h"
+#include "melodee/model/pattern.h"
 #include "surface/gamepad.h"
 #include <array>
 #include <atomic>
@@ -43,6 +44,10 @@ struct SoftRow {
     std::array<uint8_t, 3> dots {}, dot_at {};
     uint8_t toggles = 0;
     std::array<bool, 3> labelled {};
+    std::array<std::array<char, 24>, 3> labels {}; // their names, for Actions
+    // A grid of the pads' cells (Patterns, Sequences, the tracks: ui::report_cell), at 320 x 240; a bit each drawn.
+    std::array<std::array<int16_t, 4>, 16> cells {};
+    uint16_t cells_drawn = 0;
     // The key whose presses step a cycle of pages or sets (its dots): the page's own key when it has one, else
     // the one key with dots (Step Edit's NOTE: its card sets); -1 none.
     int cycle_key() const {
@@ -71,6 +76,10 @@ struct View {
     Gesture gesture = Gesture::Circle;
     bool turning = false;              // the right stick turns the card now
     uint32_t turned_ms = 0;
+    int8_t cell = -1;                  // the cursor over a grid of pads (Patterns, Sequences, the tracks), the pad
+    bool clip = false;                 // Step Edit: a step copied (Select + A), the next A pastes it
+    bool grid = false;                 // L2 / R2 held: the sixteen tracks, the cursor picks one as they are let go
+    bool marking = false;              // Roll: Y held, the D-pad marks notes
 };
 
 class Console {
@@ -113,6 +122,17 @@ private:
     void pad(unsigned index, bool down, uint32_t now);
     void leave_live(uint32_t now);
     void publish();
+    // Page profiles (console/profiles.cpp): a key the page's own; true when it took it.
+    bool profile_key(GamepadKey k, bool down, uint32_t now);
+    bool step_edit_key(GamepadKey k, bool down, uint32_t now);
+    bool roll_key(GamepadKey k, bool down, uint32_t now);
+    bool cells_key(GamepadKey k, bool down, uint32_t now);
+    void step_lane(int way, uint32_t now);
+    void hear(bool down, uint32_t now);
+    void grid_start(uint32_t now);
+    void grid_tick(uint32_t now); // L2 / R2 held long enough: the tracks
+    void grid_end(uint32_t now);
+    SoftRow row_seen() const;
 
     Shell& shell;
     View state;              // MIDI thread's; published to `shown`
@@ -125,6 +145,15 @@ private:
     uint32_t scroll_next = 0, hold_next = 0;
     uint32_t home_since = 0;   // when the home was first asked for, or the card's project last seen loading
     bool home_started = false;
+    // Step Edit: the step copied (its lane's note on a kit, else the whole step), Y's sound held, A's pad held.
+    Step clip_step {};
+    int clip_lane = -1;
+    int hearing = -1;          // the key Y sounds now, -1 none
+    int a_pad = -1;            // the pad A holds down (a step on Step Edit, a cell of a grid), -1 none
+    GamepadKey grid_key = GamepadKey::Count; // L2 / R2 held, waiting to become the track grid
+    uint32_t grid_at = 0;
+    bool y_moved = false;      // Roll: the D-pad marked while Y was held
+    uint8_t cell_page = 255;   // the page the cell cursor is on
     std::atomic<uint8_t> gesture_now {uint8_t(Gesture::Circle)};
     mutable std::mutex lock; // `shown` and `seen`
     View shown;

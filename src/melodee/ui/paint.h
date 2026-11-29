@@ -75,9 +75,17 @@ struct ControlsSeen {
     int active = -1;
     std::array<uint8_t, 3> dots {}, dot_at {};
     uint8_t toggles = 0;
+    // A grid of cells laid out as the pads (Patterns, Sequences, the tracks), each pad's (0-15) at 320 x 240, for
+    // the console's cursor over them; a bit each drawn.
+    std::array<juce::Rectangle<float>, 16> cells {};
+    uint16_t cells_drawn = 0;
 };
 void audit_controls(ControlsSeen* sink);
 ControlsSeen* controls_sink();
+// A page's grid: pad `pad`'s cell where it is drawn (nothing unless a sink is set).
+inline void report_cell(unsigned pad, float x, float y, float w, float h) {
+    if (auto* seen = controls_sink()) { seen->cells[pad % 16] = {x, y, w, h}; seen->cells_drawn = uint16_t(seen->cells_drawn | 1u << (pad % 16)); }
+}
 
 // Style shorthands that match the boards.
 inline Paint::Text caps_text(juce::Colour c, float size = type::caps) { return {size, Weight::SemiBold, c, true}; }

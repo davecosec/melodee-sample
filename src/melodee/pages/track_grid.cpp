@@ -29,6 +29,7 @@ float meter_of(const Snapshot& s, unsigned t) {
 
 // One cell: number, the pattern it plays, the engine as a glyph, the level up its right edge; muted, a crossed speaker.
 void cell(Paint& p, const Snapshot& s, unsigned t, float x, float y, int copying) {
+    report_cell(t, x, y, cell_w, cell_h); // the console's cursor over the pads (melodee/console/)
     const auto& track = s.project.tracks[t];
     auto number = juce::String(t + 1);
     if (!track.used()) {

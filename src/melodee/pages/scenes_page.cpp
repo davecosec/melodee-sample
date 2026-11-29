@@ -81,6 +81,7 @@ void draw(Paint& p, const Snapshot& s) {
             waiting += n == hand && s.playing && !tr.off && tr.pattern == unsigned(target) && s.playing_patterns[t] != unsigned(target);
         }
         float x = gx + column * (cw + gap), y = gy + row * (ch + gap);
+        report_cell(k, x, y, cw, ch); // the console's cursor over the pads (melodee/console/)
         const auto& sc = s.project.scenes[n];
         const juce::Colour ink = sc.colour ? slot_colour(sc.colour - 1u) : colour::text; // its colour (issue 19), else white
         bool playing = kept && n == hand && !waiting; // only the sequence in hand lights

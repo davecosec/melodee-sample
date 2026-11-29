@@ -2,6 +2,8 @@
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 #include "melodee/console/frame.h"
 #include "melodee/shell/menu.h"
+#include "melodee/pages/page.h"
+#include "melodee/shell/roll.h"
 #include "melodee/ui/glyphs.h"
 #include "melodee/ui/paint.h"
 #include "runtime/screen.h"
@@ -53,11 +55,18 @@ unsigned hints(const Snapshot& s, const View& v, const SoftRow& row, const std::
         add(out, n, "B", 0, "Close");
         return n;
     }
+    if (v.grid) { // L2 / R2 held: the tracks
+        add(out, n, {}, arms_all, "Track");
+        add(out, n, "L2 R2", 0, "Let go: pick");
+        return n;
+    }
+    const bool steps_page = ui.page == PageId::StepEdit && ui.sounds_step < 0;
     if (v.select) {
         add(out, n, {}, arm_left | arm_right, "Undo redo");
-        add(out, n, {}, arm_up | arm_down, juce::String::fromUTF8("+ \xe2\x88\x92"));
-        add(out, n, "A", 0, "Copy");
-        add(out, n, "B", 0, "Erase");
+        add(out, n, {}, arm_up | arm_down, steps_page ? juce::String(s.track().engine == EngineKind::Sampler ? "Bank" : "Octave")
+                                                      : juce::String::fromUTF8("+ \xe2\x88\x92"));
+        add(out, n, "A", 0, steps_page ? "Copy step" : "Copy");
+        add(out, n, "B", 0, steps_page ? "Clear step" : "Erase");
         add(out, n, "L2 R2", 0, "Pattern");
         add(out, n, "F1", 0, "Continue");
         add(out, n, "F2", 0, "Sample rec");
@@ -98,6 +107,68 @@ unsigned hints(const Snapshot& s, const View& v, const SoftRow& row, const std::
         return n;
     }
     const juce::String card = tidy(cards[v.card % 3]);
+    if (steps_page) { // Step Edit (console/profiles.cpp)
+        const bool kit = s.track().engine == EngineKind::Sampler;
+        if (v.clip) {
+            add(out, n, {}, arm_left | arm_right, "Step");
+            add(out, n, "A", 0, "Paste");
+            add(out, n, "B", 0, "Cancel");
+            return n;
+        }
+        if (v.a_held) {
+            add(out, n, {}, arm_up | arm_down, kit ? "Pad" : "Pitch");
+            add(out, n, {}, arm_left | arm_right, "Length");
+            add(out, n, "R", 0, card.isEmpty() ? card : "Lock " + card);
+            return n;
+        }
+        add(out, n, {}, arm_left | arm_right, "Step");
+        add(out, n, {}, arm_up | arm_down, "Lane");
+        add(out, n, "A", 0, s.ui.step_pads ? "Step on/off" : "Write");
+        add(out, n, "Y", 0, "Hear");
+        add(out, n, "R", 0, card);
+        if (row.cycle_key() >= 0) add(out, n, "L1 R1", 0, "Sets");
+        add(out, n, "X", 0, "Actions");
+        add(out, n, "B", 0, "Back");
+        return n;
+    }
+    if (ui.page == PageId::Roll) {
+        if (ui.sheet_open) {
+            add(out, n, {}, arm_up | arm_down, "Pick");
+            add(out, n, "A", 0, "Do");
+            add(out, n, "B", 0, "Back");
+            return n;
+        }
+        if (v.marking) {
+            add(out, n, {}, arm_left | arm_right, "Mark");
+            add(out, n, "Y", 0, "Let go: done");
+            return n;
+        }
+        add(out, n, {}, arm_left | arm_right, "Step");
+        add(out, n, {}, arm_up | arm_down, "Pitch");
+        add(out, n, "A", 0, roll_focus(s.pattern, s.ui, roll_lane(s.track())) >= 0 ? "Note" : "Write");
+        add(out, n, "Y", 0, "Mark, hear");
+        add(out, n, "R", 0, card);
+        add(out, n, "X", 0, "Actions");
+        add(out, n, "L2 R2", 0, "Track");
+        add(out, n, "B", 0, "Back");
+        return n;
+    }
+    if ((ui.page == PageId::Patterns || ui.page == PageId::Scenes) && !ui.sheet_open && row.cells_drawn && v.clip) {
+        add(out, n, {}, arms_all, "Move");
+        add(out, n, "A", 0, "Paste here");
+        add(out, n, "B", 0, "Cancel");
+        return n;
+    }
+    if ((ui.page == PageId::Patterns || ui.page == PageId::Scenes) && !ui.sheet_open && row.cells_drawn) {
+        add(out, n, {}, arms_all, "Move");
+        add(out, n, "A", 0, "Launch");
+        add(out, n, "R", 0, card);
+        add(out, n, "L1 R1", 0, "Tabs");
+        add(out, n, "L2 R2", 0, "Track");
+        add(out, n, "X", 0, "Actions");
+        add(out, n, "B", 0, "Back");
+        return n;
+    }
     const bool tabs = row.cycle_key() >= 0 || (row.active >= 0 && (ui.page == PageId::Stage || ui.page == PageId::Scenes
                                                                     || ui.page == PageId::Patterns || ui.page == PageId::Mixer));
     switch (v.zone) {
@@ -240,14 +311,29 @@ void actions_sheet(Paint& p, const Snapshot& s, const View& v) {
         const juce::String key = juce::String::fromUTF8(item.key);
         const auto key_style = caps_text(key_colour, type::small);
         const float kw = key.isEmpty() ? 0 : p.width(key, key_style);
-        p.text(juce::String::fromUTF8(item.name), x + 10, ry, w - 30 - kw, row, p.fit(juce::String::fromUTF8(item.name), caps_text(name_colour, type::list), w - 30 - kw, type::floor));
+        const juce::String name = juce::String::fromUTF8(item.name.data());
+        p.text(name, x + 10, ry, w - 30 - kw, row, p.fit(name, caps_text(name_colour, type::list), w - 30 - kw, type::floor));
         if (kw > 0) p.text(key, x + w - 10 - kw, ry, kw + 1, row, key_style);
     }
 }
 
-void focus(Paint& p, const Snapshot& s, const View& v, const std::array<juce::String, 3>& cards) {
+// The cell of a grid of pads in hand before the cursor has moved: the pattern the track plays, the sequence in hand.
+int cell_in_hand(const Snapshot& s) {
+    if (s.ui.page == PageId::Scenes) return int(s.project.scene % 16);
+    if (s.ui.page == PageId::Patterns)
+        for (unsigned n = 0; n < 16; ++n) if (s.ui.pad_pattern(n) == s.track().pattern) return int(n);
+    return -1;
+}
+
+void focus(Paint& p, const Snapshot& s, const View& v, const ControlsSeen& seen) {
+    const auto& cards = seen.knobs;
     const auto accent = track_colour(s.ui.track);
     if (s.ui.menu || s.ui.ask != UiState::Ask::None || s.ui.name.open() || s.ui.exit_open || s.ui.history) return; // a sheet has its own
+    const int cell = v.cell >= 0 ? v.cell : cell_in_hand(s); // the cursor over a grid of pads
+    if (cell >= 0 && ((seen.cells_drawn >> cell) & 1)) {
+        const auto r = seen.cells[size_t(cell)].expanded(1.5f);
+        p.ring(r.getX(), r.getY(), r.getWidth(), r.getHeight(), v.grid ? colour::text : accent, 5, 1.5f);
+    }
     if (v.zone == Zone::Soft) {
         const float column = zone::width / 3.0f;
         p.ring(v.soft * column + 4, 1, column - 8, float(zone::soft_h) - 2, accent, 4, 1.2f);
@@ -259,11 +345,12 @@ void focus(Paint& p, const Snapshot& s, const View& v, const std::array<juce::St
 }
 
 // The console's own marks over the page, at 320 x 240: Actions, or the focus.
-void overlays(juce::Graphics& g, const Snapshot& s, const View& v, const std::array<juce::String, 3>& cards) {
+void overlays(juce::Graphics& g, const Snapshot& s, const View& v, const ControlsSeen& seen) {
     if (!v.used || v.layer != Layer::Nav) return;
     Paint p(g);
+    if (v.grid) draw_track_overlay(p, s); // L2 / R2 held: the sixteen tracks (their cells reported as drawn)
     if (v.actions) actions_sheet(p, s, v);
-    else focus(p, s, v, cards);
+    else focus(p, s, v, seen);
 }
 
 bool same_hints(const std::array<Hint, hint_max>& a, const std::array<Hint, hint_max>& b, unsigned n) {
@@ -293,9 +380,9 @@ SoftRow Frame::draw(juce::Graphics& g, const DisplayCanvas& canvas, const Snapsh
         juce::Graphics small_g(small);
         audit_controls(&seen);
         page(small_g);
+        if (paged) overlays(small_g, s, v, seen); // the tracks' cells, while they show, as the page's
         if (was) *was = seen; // the preview's own audit still sees what the page drew
         audit_controls(was);
-        if (paged) overlays(small_g, s, v, seen.knobs);
     }
     // What changed since the last frame, at 320 x 240, a pixel round it for the edges' smoothing at the panel's scale.
     juce::Rectangle<int> dirty;
@@ -323,7 +410,7 @@ SoftRow Frame::draw(juce::Graphics& g, const DisplayCanvas& canvas, const Snapsh
         if (paged) {
             g.addTransform(place);
             page(g);
-            overlays(g, s, v, seen.knobs);
+            overlays(g, s, v, seen);
         } else { // the boot animation, the screensaver: as drawn at 320 x 240, scaled
             g.setImageResamplingQuality(juce::Graphics::lowResamplingQuality);
             g.drawImageTransformed(small, place);
@@ -341,7 +428,15 @@ SoftRow Frame::draw(juce::Graphics& g, const DisplayCanvas& canvas, const Snapsh
     row.dots = seen.dots;
     row.dot_at = seen.dot_at;
     row.toggles = seen.toggles;
-    for (size_t k = 0; k < 3; ++k) row.labelled[k] = seen.keys[k].isNotEmpty();
+    for (size_t k = 0; k < 3; ++k) {
+        row.labelled[k] = seen.keys[k].isNotEmpty();
+        seen.keys[k].copyToUTF8(row.labels[k].data(), row.labels[k].size() - 1);
+    }
+    row.cells_drawn = seen.cells_drawn;
+    for (size_t n = 0; n < 16; ++n) {
+        const auto r = seen.cells[n].toNearestInt();
+        row.cells[n] = {int16_t(r.getX()), int16_t(r.getY()), int16_t(r.getWidth()), int16_t(r.getHeight())};
+    }
     margins(p, canvas, bottom, s, levels);
     if (float(canvas.height) - bottom >= 32) { // the hint bar, when its hints change
         std::array<Hint, hint_max> list {};

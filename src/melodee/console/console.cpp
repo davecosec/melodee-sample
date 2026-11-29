@@ -75,7 +75,10 @@ bool Console::home(uint32_t now) {
     if (state.used) return true; // the hand has taken over
     if (!home_started) { home_started = true; home_since = now; }
     const bool loading = shell.console(now, [](Context& c) {
-        if (!c.ui.loading && !c.ui.menu && c.ui.ask == UiState::Ask::None && c.ui.page != PageId::StepEdit) c.open(PageId::StepEdit);
+        if (!c.ui.loading && !c.ui.menu && c.ui.ask == UiState::Ask::None && c.ui.page != PageId::StepEdit) {
+            c.open(PageId::StepEdit);
+            c.ui.step_pads = true; // STEPS: the pads (A on the caret) are the bar's steps
+        }
         return c.ui.loading;
     });
     if (loading) home_since = now; // the card's project loads over it: kept until it has been in a while
@@ -158,6 +161,7 @@ void Console::key(GamepadKey k, bool down, uint32_t now) {
         button(int(B::Shift), down, now);
         return;
     case K::Start:
+        if (down && state.grid) grid_end(now);
         if (down) {
             if (state.layer == Layer::Live) leave_live(now);
             else { state.layer = Layer::Live; state.actions = false; }
@@ -185,11 +189,8 @@ void Console::key(GamepadKey k, bool down, uint32_t now) {
     default: break;
     }
     if (state.layer == Layer::Live) { live_key(k, down, now); return; }
-    if (k == K::A) {
-        state.a_held = down;
-        if (down) nav_key(k, now);
-        return;
-    }
+    if (k == K::A) state.a_held = down;
+    if (profile_key(k, down, now)) return; // the page's own (console/profiles.cpp)
     if (down) nav_key(k, now);
 }
 
@@ -372,9 +373,10 @@ void Console::places(uint32_t now) {
 }
 
 void Console::open_actions(uint32_t now) {
-    state.list = shell.console(now, [](Context& c) {
+    const auto labels = row_seen().labels;
+    state.list = shell.console(now, [&](Context& c) {
         if (c.ui.menu) c.ui.menu = menu_closed;
-        return actions_for(c.project, c.ui);
+        return actions_for(c.project, c.ui, labels);
     });
     state.actions = state.list.count > 0;
     state.action = state.action_top = 0;
@@ -385,6 +387,13 @@ void Console::run_action(uint32_t now) {
     if (state.action >= state.list.count) return;
     const auto item = state.list.items[state.action];
     if (item.kind == ActionItem::Kind::Button) { tap(item.index, now); return; } // Select held: its Shift job
+    if (item.kind == ActionItem::Kind::Soft) { // B1-B3, Shift as the row says
+        const int b = soft_button(item.index);
+        if (item.shift && !state.select) { button(int(B::Shift), true, now); tap(b, now); button(int(B::Shift), false, now); }
+        else if (!item.shift && state.select) tap_unshifted(b, now);
+        else tap(b, now);
+        return;
+    }
     shell.console(now, [&](Context& c) { // HERE's job, as the MENU runs it
         menu_open(c);
         if (!c.ui.menu) return;
@@ -448,10 +457,11 @@ void Console::tick(uint32_t now) {
         for (K k : {K::Up, K::Down, K::Left, K::Right}) {
             auto& h = held[size_t(k)];
             if (!h.down || int32_t(now - h.next) < 0) continue;
-            move(k, now);
+            if (!profile_key(k, true, now)) move(k, now);
             h.next = now + (now - h.since > fast_after_ms ? repeat_fast_ms : repeat_every_ms);
             changed = true;
         }
+    if (state.layer == Layer::Nav) { const bool was = state.grid; grid_tick(now); changed |= was != state.grid; }
     // The left stick scrolls: the wheel, faster the further it leans (up and left: back).
     const float lean = std::max(std::fabs(lx), std::fabs(ly));
     if (state.layer == Layer::Nav && lean > stick_dead && int32_t(now - scroll_next) >= 0) {
