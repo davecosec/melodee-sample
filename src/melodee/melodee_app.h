@@ -3,6 +3,8 @@
 #pragma once
 #include "melodee/console/console.h"
 #include "melodee/console/frame.h"
+#include "melodee/move/move_layer.h"
+#include "melodee/move/move_screen.h"
 #include "melodee/engine/engine_host.h"
 #include "melodee/shell/input_route.h"
 #include "melodee/shell/project_store.h"
@@ -41,6 +43,7 @@ public:
     const AudioBlock* usb_mix() const override { return usb_full ? &usb_block : nullptr; } // audio thread: Settings' USB volume
     void surface(const SurfaceEvent& event) override;                   // MIDI thread
     void gamepad(const GamepadEvent& event) override;                   // MIDI thread: the console layer (melodee/console/)
+    void move_input(const MoveInput& event) override;                  // MIDI thread: the Move layer (melodee/move/)
     void lights(SurfaceLights& lights, Clock::time_point now) override; // MIDI thread
     void midi(const MidiPortInfo& port, const MidiPacket& packet) override; // MIDI thread: external MIDI in (parity phase 9)
     void midi_lost() override;                                             // MIDI thread
@@ -64,6 +67,7 @@ private:
     bool usb_full = false;   // audio thread: usb_block written this block
     melodee::Shell shell;
     melodee::console::Console console {shell}; // a game controller's NAV and LIVE (melodee/console/), on the shell
+    melodee::move::MoveLayer move_layer {shell}; // Ableton Move's controls (melodee/move/), on the shell
     std::atomic<bool> console_home {false};    // the screen found a panel with room: the MIDI thread opens the home once
     bool console_homed = false;                // screen thread: asked already
     melodee::SampleLibrary library; // service thread: files on the card
@@ -98,6 +102,7 @@ private:
     Shows prepare_screen(uint32_t now);
     void paint_screen(juce::Graphics& g, Shows shows, uint32_t now);
     melodee::console::Frame console_frame; // screen thread: the console's frame on a larger panel
+    melodee::move::MoveScreen move_screen; // screen thread: Ableton Move's 128 x 64 (melodee/move/move_screen.h)
     uint64_t console_presented = 0;        // screen thread: the frames presented when it last drew
     std::unique_ptr<melodee::Snapshot> frame; // screen thread
     melodee::ui::BootAnimation boot;          // screen thread: the logo, then the app

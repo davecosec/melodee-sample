@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 #include "melodee/melodee_app.h"
+#include "melodee/shell/card_paths.h"
 #include "melodee/console/frame.h"
 #include "melodee/console/words.h"
 #include "melodee/crash_log.h"
@@ -169,6 +170,16 @@ void MelodeeApp::gamepad(const GamepadEvent& event) {
     if (event.kind == GamepadEvent::Kind::Key && event.down) boot_skip.store(true, std::memory_order_relaxed);
     touched.store(now_ms(), std::memory_order_relaxed); // the screensaver goes, or waits
     console.gamepad(event, now_ms());
+}
+
+void MelodeeApp::move_input(const MoveInput& event) {
+    // As gamepad(): a remote tool's prompt owns the controls, a press fades the boot animation out.
+    const bool press = event.down && (event.kind == MoveInput::Kind::Pad || event.kind == MoveInput::Kind::Button ||
+                                      event.kind == MoveInput::Kind::Step);
+    if (session().prompting.load() && (press || event.kind == MoveInput::Kind::Button)) return;
+    if (press) boot_skip.store(true, std::memory_order_relaxed);
+    touched.store(now_ms(), std::memory_order_relaxed); // the screensaver goes, or waits
+    move_layer.input(event, now_ms());
 }
 
 void MelodeeApp::midi(const MidiPortInfo& port, const MidiPacket& packet) {
@@ -494,6 +505,12 @@ std::string MelodeeApp::command(const std::string& action, const std::string& ar
 void MelodeeApp::draw(juce::Graphics& g) {
     const DisplayCanvas& canvas = session().canvas;
     if (canvas.screen_only()) { draw_screen(g); return; } // the MPC
+    if (canvas.smaller()) { // Ableton Move's 128 x 64 (melodee/move/move_screen.h)
+        const uint32_t now = now_ms();
+        const Shows shows = prepare_screen(now);
+        move_screen.draw(g, canvas, [&](juce::Graphics& page) { paint_screen(page, shows, now); });
+        return;
+    }
     // A larger panel (the Brick): the screen at its place, the console's hint bar and margins round it, redrawn at
     // the panel's scale only where the frame changed (console/frame.h). The runtime keeps the image between frames;
     // another frame presented since this one's last (the remote prompt) needs the whole of it again.
@@ -608,7 +625,7 @@ void MelodeeApp::read_machine(Hardware& hardware) {
     card_at = now ? now : 1;
     const StorageSpace* card = nullptr; // the first card among the mounts, as ProjectStore picks it
     auto storage = hardware.platform.storage();
-    for (const auto& space : storage) if (space.path.rfind("/media/", 0) == 0) { card = &space; break; }
+    for (const auto& space : storage) if (melodee::card_mount(space.path)) { card = &space; break; }
     machine.card.store(card != nullptr, std::memory_order_relaxed);
     machine.card_free.store(card ? card->free_bytes : 0, std::memory_order_relaxed);
     machine.card_total.store(card ? card->total_bytes : 0, std::memory_order_relaxed);
@@ -663,7 +680,7 @@ bool MelodeeApp::warm_card(Hardware& hardware) {
         card_looked_at = now ? now : 1;
         std::string card;
         for (const auto& space : hardware.platform.storage())
-            if (space.path.rfind("/media/", 0) == 0) { card = space.path; break; }
+            if (melodee::card_mount(space.path)) { card = space.path; break; }
         if (card != card_warmed) { // a card found, another one, or the same one back
             card_warmed = card;
             card_warm_at = now;
@@ -816,7 +833,7 @@ void MelodeeApp::card_update(Hardware& hardware) {
     std::string card = update_override;
     if (card.empty())
         for (const auto& space : hardware.platform.storage())
-            if (space.path.rfind("/media/", 0) == 0) { card = space.path; break; }
+            if (melodee::card_mount(space.path)) { card = space.path; break; }
     const uint64_t returns = hardware.card.status().returns;
     if (card == update_card && returns == update_returns && !update_rescan) return;
     if (returns != update_returns) update_skip.clear(); // card returned from a computer: offer skipped zips again
@@ -868,7 +885,7 @@ void MelodeeApp::web_service(Hardware& hardware) {
         web_card.clear();
         if (hardware.card.status().state == CardShareState::Home)
             for (const auto& space : hardware.platform.storage())
-                if (space.path.rfind("/media/", 0) == 0) { web_card = space.path; break; }
+                if (melodee::card_mount(space.path)) { web_card = space.path; break; }
     }
     auto& link = shell.updates();
     melodee::web::Facts facts;
