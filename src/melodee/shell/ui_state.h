@@ -201,6 +201,9 @@ struct UiState {
     // pads 0-15 stay the kit (a device with 32 pads).
     bool pitches = false;
     int8_t pitches_octave = 0;
+    // A device's track buttons (Ableton Move's four): the bank of four tracks they pick from, and Session's grid
+    // over it, eight patterns a page (shell/session_grid.h).
+    uint8_t track_bank = 0, session_page = 0;
     int16_t step_cursor = 0, held_step = -1;
     int16_t spare_step = -1; // Step Edit: the caret past the last step, where a step makes the pattern longer (shell/spare_bar.h)
     // Settings > SEQ > Follow (shell/step_edit.cpp seq_follow): the bar (Page) or step (Step) the caret last went to; -1 none.
