@@ -3333,6 +3333,24 @@ const MovePreview move_previews[] {
     {"move-step-held", "stage", [](Shell&, Snapshot& s) { s.ui.held_step = 4; }},
     {"move-step-trig", "stage", [](Shell&, Snapshot& s) { s.ui.held_step = 4; s.ui.held_trig = true; }},
     {"move-device-fx", "stagekitmix", [](Shell&, Snapshot& s) { s.ui.device_focus = 2; }},
+    // The Set Overview: the project open picked, a folder, an empty pad, Delete asking.
+    {"move-overview", "projectlist", [](Shell&, Snapshot& s) {
+         s.ui.page = PageId::Overview;
+         for (unsigned n = 0; n < s.projects.entries.size(); ++n) s.projects.entries[n].pad = int(n);
+         s.ui.overview_pick = s.projects.entries.size() > 1 ? 1 : 0;
+     }},
+    {"move-overview-empty", "projectlist", [](Shell&, Snapshot& s) { s.ui.page = PageId::Overview; s.ui.overview_pick = 30; }},
+    {"move-overview-folder", "projectlist", [](Shell&, Snapshot& s) {
+         s.ui.page = PageId::Overview;
+         for (unsigned n = 0; n < s.projects.entries.size(); ++n) s.projects.entries[n].pad = int(n);
+         for (unsigned n = 0; n < s.projects.entries.size(); ++n)
+             if (s.projects.entries[n].kind == ProjectEntry::Kind::Folder) { s.ui.overview_pick = int16_t(n); break; }
+     }},
+    {"move-overview-delete", "projectlist", [](Shell&, Snapshot& s) {
+         s.ui.page = PageId::Overview;
+         for (unsigned n = 0; n < s.projects.entries.size(); ++n) s.projects.entries[n].pad = int(n);
+         s.ui.overview_pick = 2; s.ui.overview_asks = 2;
+     }},
 };
 
 // --melodee-move-preview DIR [NAME...]: every preview state (the MPC's previews' and move_previews') as the Move

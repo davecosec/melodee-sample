@@ -12,5 +12,8 @@ void draw_session(Screen& s, const Snapshot& snap);    // Patterns: Session's gr
 void draw_loop(Screen& s, const Snapshot& snap);       // Loop Mode over Stage
 void draw_held_step(Screen& s, const Snapshot& snap);  // a step held, on any page but Step Edit
 void draw_step_edit(Screen& s, const Snapshot& snap);
+void draw_overview(Screen& s, const Snapshot& snap);   // the Set Overview (page_set.cpp)
+void draw_song(Screen& s, const Snapshot& snap);
+void draw_mixer(Screen& s, const Snapshot& snap);
 
 } // namespace melodee::move_screens

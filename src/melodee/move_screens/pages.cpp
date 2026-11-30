@@ -11,6 +11,9 @@ PageDraw page_draw(PageId page) {
     case PageId::Stage: case PageId::Trim: return draw_stage;
     case PageId::Patterns: return draw_session;
     case PageId::StepEdit: return draw_step_edit;
+    case PageId::Overview: return draw_overview;
+    case PageId::Song: return draw_song;
+    case PageId::Mixer: case PageId::Tracks: case PageId::Sends: return draw_mixer;
     default: return nullptr;
     }
 }
