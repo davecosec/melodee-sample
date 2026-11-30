@@ -62,8 +62,10 @@ void list(Screen& s, int x, int y, int w, int h, const std::vector<Row>& rows, i
         const bool ink = !chosen;
         int left = x + 1;
         if (row.mark) { s.fill(left, top + 3, 2, 3, ink); left += 4; }
-        const int rw = row.right.empty() ? 0 : std::min(text_width(row.right, Face::Narrow), inner / 2);
-        if (rw) s.label(x + inner - 1 - rw, top + 1, rw, row.right, Align::Right, ink);
+        // The label on the right takes what the name leaves, at least half (a long value ends in a dot).
+        const int spare = std::max(inner / 2, inner - 8 - std::min(text_width(row.text, Face::Narrow), inner));
+        const int rw = row.right.empty() ? 0 : std::min(text_width(row.right) <= spare ? text_width(row.right) : text_width(row.right, Face::Narrow), spare);
+        if (rw) s.name(x + inner - 1 - rw, top + 1, rw, row.right, Align::Right, ink);
         int room = inner - (left - x) - 1 - (rw ? rw + 3 : 0) - (row.folder ? 5 : 0);
         std::string text = row.text;
         s.name(left, top + 1, room, text, Align::Left, ink);

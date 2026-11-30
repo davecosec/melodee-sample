@@ -3346,6 +3346,7 @@ const MovePreview move_previews[] {
          for (unsigned n = 0; n < s.projects.entries.size(); ++n)
              if (s.projects.entries[n].kind == ProjectEntry::Kind::Folder) { s.ui.overview_pick = int16_t(n); break; }
      }},
+    {"move-workflow", "stage", [](Shell&, Snapshot& s) { s.ui.page = PageId::Workflow; s.ui.workflow_row = 2; }},
     {"move-overview-delete", "projectlist", [](Shell&, Snapshot& s) {
          s.ui.page = PageId::Overview;
          for (unsigned n = 0; n < s.projects.entries.size(); ++n) s.projects.entries[n].pad = int(n);

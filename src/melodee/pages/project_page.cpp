@@ -22,6 +22,7 @@
 // the card, or the internal one (the stock app's projects, its Autosave and
 // the factory Demos and Kits, read only: Load and Load kit).
 #include "melodee/pages/common.h"
+#include "melodee/pages/project_sheet.h"
 #include "melodee/pages/pages.h"
 #include "melodee/shell/key_pick.h"
 #include "melodee/shell/project_store.h"
@@ -176,7 +177,6 @@ void draw(Paint& p, const Snapshot& s) {
     bool sheet = s.ui.sheet_open;
     unsigned count = project_rows(v.entries.size()), cursor = std::min<unsigned>(s.ui.project_cursor, std::max(count, 1u) - 1);
     const auto* in_hand = entry_at(v, cursor);
-    bool open_one = in_hand && in_hand->path == s.project_path, mpc = in_hand && in_hand->mpc();
     if (s.ui.move_open) frame(p, s, {{"BACK", "", "MOVE"}, 2, colour::text, {KeyIcon::Back, KeyIcon::None, KeyIcon::Check}}, h);
     else if (sheet) frame(p, s, {{"BACK", "", ""}, -1, colour::text, {KeyIcon::Back, KeyIcon::None, KeyIcon::None}}, h); // the cards
     else frame(p, s, {{"BACK", inside ? "CARD" : "INTERNAL", "OPEN"}, 2, colour::text, {KeyIcon::Back, KeyIcon::None, KeyIcon::Check}}, h); // B2: the other drive
@@ -220,35 +220,8 @@ void draw(Paint& p, const Snapshot& s) {
         p.text(v.message, zone::pad, zone::picture_y + 132, zone::width - 2 * zone::pad, 12, caps_text(colour::rec), juce::Justification::centredRight);
 
     if (sheet) {
-        const auto* e = in_hand;
-        if (!e || e->kind != ProjectEntry::Kind::Project) return;
-        std::array<Action, 9> list {};
-        unsigned n = actions(open_one, list, mpc, can_revert(s.dirty, s.project_path));
         CardSheet m;
-        m.chip = open_one ? "OPEN" : "PROJECT"; m.title = e->name;
-        if (open_one && s.dirty) { m.detail = "UNSAVED"; m.detail_colour = amber; }
-        else if (mpc) { m.detail = "OPENS AS A COPY"; m.detail_colour = colour::mid; }
-        for (unsigned k = 0; k < n; ++k) {
-            bool start = v.start == e->path;
-            switch (list[k]) {
-            case Load: // Autosave Off (issue 18): the open project's changes are left behind, so it asks once more
-                m.items[k] = card_item(Icon::Folder, "LOAD", !s.ui.settings.autosave && s.dirty
-                                       ? (s.ui.delete_armed && k == s.ui.sheet_row ? "PRESS AGAIN" : "CHANGES LOST") : "");
-                break;
-            case Revert: m.items[k] = card_item(Icon::Undo, "REVERT", s.ui.delete_armed && k == s.ui.sheet_row ? "PRESS AGAIN" : "TO SAVED"); break;
-            case LoadKit: m.items[k] = card_item(Icon::Pads, "LOAD KIT", "NO PATTERNS"); break;
-            case Save: m.items[k] = card_item(Icon::Save, "SAVE"); break;
-            case SaveAsNew: m.items[k] = card_item(Icon::File, "SAVE AS NEW"); break;
-            case Rename: m.items[k] = card_item(Icon::Keyboard, "RENAME"); break;
-            case Duplicate: m.items[k] = card_item(Icon::Copy, "DUPLICATE"); break;
-            case MoveTo: m.items[k] = card_item(Icon::ArrowRight, "MOVE TO FOLDER"); break;
-            case NewFolder: m.items[k] = card_item(Icon::Plus, "NEW FOLDER HERE"); break;
-            case OpenAtStart: m.items[k] = card_item(Icon::Flag, "OPEN AT START", start ? "ON" : "OFF", start); break;
-            case Delete: m.items[k] = card_item(Icon::Trash, "DELETE", s.ui.delete_armed && k == s.ui.sheet_row ? "PRESS AGAIN" : "", false, true); break;
-            }
-        }
-        m.count = n; m.current = s.ui.sheet_row % n;
-        card_sheet(p, m);
+        if (project_sheet(s, m)) card_sheet(p, m);
     }
 }
 
@@ -476,5 +449,54 @@ bool project_copy(Context& c) {
 }
 
 const PageSpec project_page {draw, play_pad, wheel, push, soft, wheel}; // Minus / Plus move the list
+
+
+ProjectStore::View sorted_projects(const Snapshot& s) {
+    auto v = s.projects;
+    sort_view(v, s.ui.project_sort);
+    return v;
+}
+
+bool project_sheet(const Snapshot& s, ui::CardSheet& m) {
+    using namespace ui;
+    const auto v = sorted_projects(s);
+    unsigned count = project_rows(v.entries.size()), cursor = std::min<unsigned>(s.ui.project_cursor, std::max(count, 1u) - 1);
+    const auto* e = entry_at(v, cursor);
+    if (!s.ui.sheet_open || !e || e->kind != ProjectEntry::Kind::Project) return false;
+    const bool open_one = e->path == s.project_path, mpc = e->mpc();
+    std::array<Action, 9> list {};
+    unsigned n = actions(open_one, list, mpc, can_revert(s.dirty, s.project_path));
+    m.chip = open_one ? "OPEN" : "PROJECT"; m.title = e->name;
+    if (open_one && s.dirty) { m.detail = "UNSAVED"; m.detail_colour = amber; }
+    else if (mpc) { m.detail = "OPENS AS A COPY"; m.detail_colour = colour::mid; }
+    for (unsigned k = 0; k < n; ++k) {
+        bool start = v.start == e->path;
+        switch (list[k]) {
+        case Load: // Autosave Off (issue 18): the open project's changes are left behind, so it asks once more
+            m.items[k] = card_item(Icon::Folder, "LOAD", !s.ui.settings.autosave && s.dirty
+                                   ? (s.ui.delete_armed && k == s.ui.sheet_row ? "PRESS AGAIN" : "CHANGES LOST") : "");
+            break;
+        case Revert: m.items[k] = card_item(Icon::Undo, "REVERT", s.ui.delete_armed && k == s.ui.sheet_row ? "PRESS AGAIN" : "TO SAVED"); break;
+        case LoadKit: m.items[k] = card_item(Icon::Pads, "LOAD KIT", "NO PATTERNS"); break;
+        case Save: m.items[k] = card_item(Icon::Save, "SAVE"); break;
+        case SaveAsNew: m.items[k] = card_item(Icon::File, "SAVE AS NEW"); break;
+        case Rename: m.items[k] = card_item(Icon::Keyboard, "RENAME"); break;
+        case Duplicate: m.items[k] = card_item(Icon::Copy, "DUPLICATE"); break;
+        case MoveTo: m.items[k] = card_item(Icon::ArrowRight, "MOVE TO FOLDER"); break;
+        case NewFolder: m.items[k] = card_item(Icon::Plus, "NEW FOLDER HERE"); break;
+        case OpenAtStart: m.items[k] = card_item(Icon::Flag, "OPEN AT START", start ? "ON" : "OFF", start); break;
+        case Delete: m.items[k] = card_item(Icon::Trash, "DELETE", s.ui.delete_armed && k == s.ui.sheet_row ? "PRESS AGAIN" : "", false, true); break;
+        }
+    }
+    m.count = n; m.current = s.ui.sheet_row % n;
+    return true;
+}
+
+std::vector<std::string> project_destinations(const Snapshot& s) {
+    const auto v = sorted_projects(s);
+    unsigned count = project_rows(v.entries.size()), cursor = std::min<unsigned>(s.ui.project_cursor, std::max(count, 1u) - 1);
+    const auto* e = entry_at(v, cursor);
+    return e ? destinations(v, e->path) : std::vector<std::string> {};
+}
 
 } // namespace melodee

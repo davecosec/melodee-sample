@@ -18,6 +18,13 @@ PageDraw page_draw(PageId page) {
     case PageId::Punch: return draw_punch;
     case PageId::FlexBeat: return draw_flex;
     case PageId::Rack: case PageId::Bus: case PageId::Master: case PageId::PadFx: return draw_chain;
+    case PageId::Samples: return draw_samples;
+    case PageId::Sounds: return draw_sounds;
+    case PageId::Plugins: return draw_plugins;
+    case PageId::PluginPresets: return draw_plugin_presets;
+    case PageId::Project: return draw_projects;
+    case PageId::SettingsPage: return draw_settings;
+    case PageId::Workflow: return draw_workflow;
     default: return nullptr;
     }
 }

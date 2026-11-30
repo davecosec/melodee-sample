@@ -35,6 +35,7 @@
 #include "melodee/engine/effect_info.h"
 #include "melodee/engine/punch.h"
 #include "melodee/pages/common.h"
+#include "melodee/pages/settings_rows.h"
 #include "melodee/pages/pages.h"
 #include "melodee/shell/update.h"
 #include "melodee/ui/widgets.h"
@@ -395,5 +396,16 @@ const PageSpec about_page {about_draw, play_pad, no_wheel, no_push, [](Context& 
     if (key == 0) c.back();
     else if (key == 2) c.ui.about_view = uint8_t((c.ui.about_view + 1) % 2);
 }, [](Context&, int) {}};
+
+unsigned settings_doors() { return unsigned(doors.size()); }
+const char* settings_door_name(const UiState& ui, unsigned door) { return door_at(ui, door).name; }
+std::vector<uint8_t> settings_door_rows(const UiState& ui, unsigned door) {
+    std::vector<uint8_t> out;
+    for (auto row : door_at(ui, door).rows) {
+        if (row == none) break;
+        out.push_back(uint8_t(row));
+    }
+    return out;
+}
 
 } // namespace melodee

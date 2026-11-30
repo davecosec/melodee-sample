@@ -19,5 +19,12 @@ void draw_knob_fx(Screen& s, const Snapshot& snap);    // the effects (page_fx.c
 void draw_punch(Screen& s, const Snapshot& snap);
 void draw_flex(Screen& s, const Snapshot& snap);
 void draw_chain(Screen& s, const Snapshot& snap);
+void draw_samples(Screen& s, const Snapshot& snap);    // the browsers and lists (page_lists.cpp)
+void draw_sounds(Screen& s, const Snapshot& snap);
+void draw_plugins(Screen& s, const Snapshot& snap);
+void draw_plugin_presets(Screen& s, const Snapshot& snap);
+void draw_projects(Screen& s, const Snapshot& snap);
+void draw_settings(Screen& s, const Snapshot& snap);
+void draw_workflow(Screen& s, const Snapshot& snap);
 
 } // namespace melodee::move_screens
