@@ -196,6 +196,11 @@ struct UiState {
     // (shell/bar_jobs.h); the Play page's steps are that bar's.
     bool loop_mode = false;
     uint8_t loop_bar = 0;
+    // 16 Pitches (Ableton Move's Shift + Step 8, melodee/move/): on a kit, pads 16-31 play the last pad up the
+    // project's key from its root, the sample counting as its own note, `pitches_octave` octaves up or down;
+    // pads 0-15 stay the kit (a device with 32 pads).
+    bool pitches = false;
+    int8_t pitches_octave = 0;
     int16_t step_cursor = 0, held_step = -1;
     int16_t spare_step = -1; // Step Edit: the caret past the last step, where a step makes the pattern longer (shell/spare_bar.h)
     // Settings > SEQ > Follow (shell/step_edit.cpp seq_follow): the bar (Page) or step (Step) the caret last went to; -1 none.

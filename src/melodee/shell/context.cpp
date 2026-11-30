@@ -452,6 +452,18 @@ void Context::release_pad(unsigned pad) {
     ui.track = selected;
 }
 
+namespace {
+// 16 Pitches (UiState::pitches, a device with 32 pads): pitch pad n (0-15) of the kit's pad `pad`, in semitones
+// from its sample, up the key from the key's root, the sample its own note (as 16 Levels' Scale, kit_root_shift()).
+int pitch_pad_semitones(const Project& project, const Track& track, unsigned pad, unsigned n, int octave) {
+    const auto& sound = track.pads[pad % sampler_pads];
+    const int own = sound.used() ? root_shift(project, sound.sample) : 0;
+    int root = ((int(project.root) + track.transpose - own) % 12 + 12) % 12;
+    if (root > 6) root -= 12;
+    return root + level_scale_step(project, n % 16) + 12 * octave;
+}
+} // namespace
+
 void Context::play_pad(unsigned pad, uint8_t velocity, bool down) {
     pad %= surface_pads;
     release_pad(pad);
@@ -490,6 +502,12 @@ void Context::play_pad(unsigned pad, uint8_t velocity, bool down) {
             send(c);
             follow_zone(t.levels_pad, level.semitones, v);
             record(pad_keys[pad][0], v, level.cutoff); // with its cutoff (roadmap P3)
+            return;
+        }
+        if (ui.pitches && pad >= 16) { // 16 Pitches: the last pad up the key (a 32-pad device's right 16)
+            const int semitones = std::clamp(pitch_pad_semitones(project, t, t.last_pad, pad - 16, ui.pitches_octave), -64, 63);
+            pad_keys[pad][0] = pad_note(int(sampler_first_note + t.last_pad % sampler_pads), semitones);
+            key(pad_keys[pad][0], velocity, true);
             return;
         }
         unsigned kit = (t.bank % sampler_banks * 16 + pad) % (sampler_banks * 16); // past 15: the next bank (the Move's right 16)
