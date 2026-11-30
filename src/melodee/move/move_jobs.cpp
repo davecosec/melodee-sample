@@ -273,7 +273,6 @@ bool MoveLayer::wheel_job(Job job, const Use& u, const Where& w, uint32_t now) {
         if (!shift_down) button(int(B::Shift), false, now);
         return true;
     case J::BrowsePush: case J::ListPush: case J::ToPadsPlace: case J::KnobFxLoad: case J::LaunchScene: case J::SongPush:
-    case J::LoopSheet:
         tap_unshifted(int(B::WheelPush), now);
         return true;
     case J::StarFile: // the MPC's Shift + B3 on Samples

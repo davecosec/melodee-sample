@@ -124,6 +124,13 @@ void MoveLayer::input(const MoveInput& e, uint32_t now) {
         shift_down = e.down;
         button(int(B::Shift), e.down, now);
     }
+    // The first pad held (Session's chain: a pad held + another).
+    if (e.kind == MoveInput::Kind::Pad) {
+        if (e.down && held_pad < 0) held_pad = e.index;
+        else if (!e.down && held_pad == e.index) held_pad = -1;
+    }
+    // Copy let go: no copy waits for its target any more.
+    if (e.kind == MoveInput::Kind::Button && e.button() == move_surface::Button::Copy && !e.down) copy_from = copy_step = -1;
     // A pad let go ends what it started, whatever the table says now.
     if (e.kind == MoveInput::Kind::Pad && !e.down && e.index < sounding.size() && sounding[e.index]) {
         const unsigned pad = unsigned(sounding[e.index] - 1);
@@ -163,7 +170,7 @@ void MoveLayer::use(const Use& u, uint32_t now) {
 
 bool MoveLayer::run(Job job, const Use& u, const Where& w, uint32_t now) {
     return pad_job(job, u, w, now) || step_job(job, u, w, now) || door_job(job, u, w, now) || track_job(job, u, w, now)
-        || knob_job(job, u, w, now) || wheel_job(job, u, w, now) || key_job(job, u, w, now);
+        || knob_job(job, u, w, now) || wheel_job(job, u, w, now) || key_job(job, u, w, now) || more_job(job, u, w, now);
 }
 
 std::string MoveLayer::last_job() const { return job_name(Job(last_done.load(std::memory_order_relaxed))); }

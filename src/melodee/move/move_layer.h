@@ -78,6 +78,7 @@ private:
     bool knob_job(bindings::Job job, const bindings::Use& u, const bindings::Where& w, uint32_t now);
     bool wheel_job(bindings::Job job, const bindings::Use& u, const bindings::Where& w, uint32_t now);
     bool key_job(bindings::Job job, const bindings::Use& u, const bindings::Where& w, uint32_t now);
+    bool more_job(bindings::Job job, const bindings::Use& u, const bindings::Where& w, uint32_t now); // move_jobs_more.cpp
     // A shell job under its lock as one undo step (Shell::console(), shell/undo_scope.h's PageEdit).
     void edit(uint32_t now, const std::function<void(Context&)>& job);
     void look(uint32_t now, const std::function<void(Context&)>& job); // the same, nothing kept for undo
@@ -91,6 +92,10 @@ private:
     bool peeking = false;      // Note/Session held: the other one shown until let go
     int copy_from = -1;        // Copy held: the pad copied from, until the next pad
     int held_track = -1;       // the track button held (0-3), -1 none
+    int held_pad = -1;         // the Move pad held first (Session's chain), -1 none
+    int copy_step = -1;        // Copy held: the step copied from, until the next step
+    unsigned song_page = 0;    // Song: the eight bars on the pads
+    unsigned print_choice = 0; // PRINT's wheel: FREEZE, DEEP FREEZE, ALL, NONE, UNFREEZE
     bool filling = false;      // Loop held while playing: Fill until it is let go
     int volume_position = 100; // the Volume knob as the MPC's absolute main volume, 0-127
     int fader_position = 64;   // knob 7 as the MPC's absolute fader, 0-127
