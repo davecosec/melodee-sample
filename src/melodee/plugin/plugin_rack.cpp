@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 #include "melodee/plugin/plugin_rack.h"
+#include "melodee/plugin/plugin_kinds.h"
 #include "melodee/engine/dsp.h"
 #include "melodee/engine/engine_host.h"
 #include "melodee/plugin/clap_instance.h"
@@ -424,6 +425,19 @@ bool under(const fs::path& folder, const fs::path& inside) {
     if (folder.empty()) return false;
     auto rel = inside.lexically_normal().lexically_relative(folder.lexically_normal());
     return !rel.empty() && *rel.begin() != "..";
+}
+
+// A device's own plug-in folders (plugin/plugin_kinds.h) that are there, {path, name as listed}.
+std::vector<std::pair<std::string, std::string>> device_folders() {
+    std::vector<std::pair<std::string, std::string>> out;
+    for (const auto& kind : plugin_kinds()) {
+        if (!kind.folders) continue;
+        for (auto& folder : kind.folders()) {
+            std::error_code e;
+            if (fs::is_directory(folder.first, e)) out.push_back(std::move(folder));
+        }
+    }
+    return out;
 }
 
 } // namespace
@@ -1356,7 +1370,9 @@ void PluginRack::list(const std::string& at, const std::string& row, int32_t row
         auto canonical_card = fs::weakly_canonical(card, e), canonical_top = fs::weakly_canonical(top, e),
              canonical_at = fs::weakly_canonical(at.empty() ? top : at, e);
         bool there = fs::exists(canonical_at, e); // deleted from the web page while it was listed
-        v.folder = (there && under(canonical_card, canonical_at) ? canonical_at : canonical_top).string();
+        bool device_folder = false;                // in a device's own plug-in folder (plugin/plugin_kinds.h)
+        for (const auto& [path, name] : device_folders()) device_folder = device_folder || under(fs::weakly_canonical(path, e), canonical_at);
+        v.folder = (there && (under(canonical_card, canonical_at) || device_folder) ? canonical_at : canonical_top).string();
         v.top = v.folder == canonical_card.string();
         v.home = v.folder == canonical_top.string();
         auto here = describe_plugin(v.folder);
@@ -1385,6 +1401,12 @@ void PluginRack::list(const std::string& at, const std::string& row, int32_t row
             bool plugins_here = under(canonical_top, v.folder);
             if (plugins_here) unzip_plugins(v.folder);
             v.files = list_plugins(v.folder, plugins_here);
+            if (v.home) // a device's own plug-in folders (Schwung's modules on the Move), first
+                for (const auto& [path, name] : device_folders()) {
+                    PluginFile f;
+                    f.path = path; f.name = name; f.folder = true;
+                    v.files.insert(v.files.begin(), f);
+                }
             if (v.top) // what starts the app and the base's own files: no plug-ins, and libraries not to open
                 v.files.erase(std::remove_if(v.files.begin(), v.files.end(), [](const PluginFile& f) {
                     auto name = fs::path(f.path).filename().string();
@@ -1513,12 +1535,19 @@ void PluginRack::load(const Job& job) {
     std::error_code missing;
     if (!fs::exists(path, missing)) { fail("Not on the card"); return; }
     if (!file.loadable()) { fail(file.folder ? "Not a plug-in" : file.why); return; }
-    if (!ensure_plugin_support()) { fail("Plug-in support missing"); return; }
+    std::unique_ptr<juce::AudioPluginInstance> device_made; // a device's own kind (plugin/plugin_kinds.h): opened where it is
+    if (file.format == PluginFormat::Device) {
+        const PluginKind* kind = plugin_kind(file.kind);
+        std::string why;
+        if (kind && kind->open) device_made = kind->open(file, job.rate > 0 ? job.rate : 44100.0, int(EngineHost::block), why);
+        if (!device_made) { fail(why.empty() ? "Could not open it" : why); return; }
+    }
+    if (!device_made && !ensure_plugin_support()) { fail("Plug-in support missing"); return; }
     std::string home = use_plugin_home();
     fs::path stage = stage_root() / (stage_tag + "e" + std::to_string(job.entry) + "-" + std::to_string(++stage_count));
     std::string error;
-    if (!stage_copy(file, stage, error)) { std::error_code e; fs::remove_all(stage, e); fail(error); return; }
-    std::string library = staged_library(file, stage);
+    if (!device_made && !stage_copy(file, stage, error)) { std::error_code e; fs::remove_all(stage, e); fail(error); return; }
+    std::string library = device_made ? file.library : staged_library(file, stage);
 
     std::unique_ptr<juce::AudioPluginInstance> instance;
     juce::String why;
@@ -1526,7 +1555,9 @@ void PluginRack::load(const Job& job) {
     double rate = file.fixed_rate ? double(file.fixed_rate) : device_rate; // what the plug-in itself runs at
     int block = int(EngineHost::block);
     bool nam = false;      // Neural Amp Modeler: its folders made (plugin/nam.h); its pages are the library's (page_library.h)
-    if (juce_hosted(file.format)) {
+    if (device_made) {
+        instance = std::move(device_made);
+    } else if (juce_hosted(file.format)) {
         juce::OwnedArray<juce::PluginDescription> types;
         auto host = juce_types(file.format, staged_path(file, stage), types);
         const juce::PluginDescription* chosen = types.isEmpty() ? nullptr : types[0];

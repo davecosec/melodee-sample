@@ -11,6 +11,9 @@
 #include "melodee/console/console.h"
 #include "melodee/console/frame.h"
 #include "melodee/move/move_layer.h"
+#include "melodee/plugin/plugin_files.h"
+#include "melodee/plugin/plugin_kinds.h"
+#include <juce_audio_processors_headless/juce_audio_processors_headless.h>
 #include "melodee/shell/zoom_view.h"
 #include "melodee/shell/device_view.h"
 #include "melodee/shell/workflow.h"
@@ -4291,6 +4294,40 @@ int test_project(const std::string& path, const std::string& dir) {
     return 0;
 }
 
+// --melodee-plugin-open PATH: a plug-in of a device's own kind (plugin/plugin_kinds.h) opened as the rack opens one,
+// a note played into it (an effect: a tone through it) for a while: its name, its kind's tag, instrument or effect,
+// its parameters and the peak it made. For the device's checks (melodee-move's tools/check-one.sh: a Schwung module
+// on the simulated Move). Fails where it is no such plug-in, does not open, or stays silent.
+int plugin_open(const std::string& path) {
+    auto file = describe_plugin(path);
+    if (file.format != PluginFormat::Device) { std::printf("MELODEE_PLUGIN error=not a device's plug-in: %s\n", path.c_str()); return 1; }
+    const PluginKind* kind = plugin_kind(file.kind);
+    std::string why;
+    constexpr int block = int(EngineHost::block);
+    auto instance = kind && kind->open ? kind->open(file, 44100.0, block, why) : nullptr;
+    if (!instance) { std::printf("MELODEE_PLUGIN error=%s\n", why.c_str()); return 1; }
+    instance->prepareToPlay(44100.0, block);
+    juce::AudioBuffer<float> buffer(2, block);
+    juce::MidiBuffer midi;
+    float peak = 0;
+    double phase = 0;
+    for (int n = 0; n < 200; ++n) {
+        buffer.clear();
+        midi.clear();
+        if (n == 2) midi.addEvent(juce::MidiMessage::noteOn(1, 60, juce::uint8(100)), 0);
+        if (n == 150) midi.addEvent(juce::MidiMessage::noteOff(1, 60), 0);
+        if (file.instrument == 0)
+            for (int f = 0; f < block; ++f, phase += 2 * 3.14159265358979 * 440 / 44100.0)
+                buffer.setSample(0, f, float(0.3 * std::sin(phase))), buffer.setSample(1, f, float(0.3 * std::sin(phase)));
+        instance->processBlock(buffer, midi);
+        peak = std::max({peak, buffer.getMagnitude(0, 0, block), buffer.getMagnitude(1, 0, block)});
+    }
+    instance->releaseResources();
+    std::printf("MELODEE_PLUGIN name=%s kind=%s instrument=%d params=%d peak=%.4f\n", file.name.c_str(), file.kind.c_str(), int(file.instrument),
+                int(instance->getParameters().size()), double(peak));
+    return peak > 0 ? 0 : 1;
+}
+
 // A Move pad straight to its sound (melodee/move/direct_pads.cpp): on the Device View a kit pad read in the audio
 // cycle sounds in the block rendered right after it (EngineHost::hand_note()), and the shell's own NoteOn for the same
 // press, once the MIDI thread has it, is dropped: one note, not two. With Shift held the pad has other jobs: nothing
@@ -5333,6 +5370,7 @@ std::optional<int> run_tool(int argc, char** argv) {
     if (argc == 2 && !std::strcmp(argv[1], "--melodee-console-check")) return console_check();
     if (argc == 2 && !std::strcmp(argv[1], "--melodee-console-jobs")) return console_jobs();
     if (argc == 2 && !std::strcmp(argv[1], "--melodee-move-jobs")) return move_jobs();
+    if (argc == 3 && !std::strcmp(argv[1], "--melodee-plugin-open")) return plugin_open(argv[2]);
     if (argc == 4 && !std::strcmp(argv[1], "--melodee-test-project")) return test_project(argv[2], argv[3]);
     if (argc >= 2 && !std::strcmp(argv[1], "--melodee-dsp-bench")) return dsp_bench(argc, argv);
     if (argc >= 2 && !std::strcmp(argv[1], "--melodee-print-spike")) return print_spike(argc, argv);
