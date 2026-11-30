@@ -3,6 +3,7 @@
 #pragma once
 #include "melodee/move/bindings.h"
 #include "melodee/move/pad_layout.h"
+#include "surface/move_lights.h"
 #include "surface/move_surface.h"
 #include <array>
 #include <atomic>
@@ -39,9 +40,12 @@ public:
     explicit MoveLayer(Shell& shell) : shell(shell) {}
     void input(const MoveInput& event, uint32_t now_ms);
     void tick(uint32_t now_ms); // every pass of the lights: holds that came due
+    // The Move's own lights (melodee/move/move_lights.h), every pass of the lights after Shell::lights().
+    void lights(MoveLights& out, uint32_t now_ms);
 
     // Where the app is, as the table reads it.
     bindings::Where where(uint32_t now_ms);
+    bindings::Where where_in(const Context& c); // the same, under the shell's lock already
 
     // The jobs walk and the tests: every surface event the layer makes goes to `record` too, and to the shell
     // only while `deliver`.

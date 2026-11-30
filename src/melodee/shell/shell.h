@@ -61,6 +61,14 @@ public:
         last_input_ = now_ms;
         return job(context_);
     }
+    // MIDI thread: `job` reads the shell under its lock and changes nothing, counted as no input (a device's own
+    // lights, melodee/move/move_lights.h).
+    template <class Job> auto view(Job&& job) {
+        std::lock_guard<std::mutex> guard(lock);
+        return job(static_cast<const Context&>(context_));
+    }
+    // MIDI thread, under the lock (view()): the sixteen pads as the last lights() lit them, for a device that shows them.
+    const std::array<Rgb, 16>& pads_lit() const { return pads_lit_; }
     // The wheel turned by hand (surface()); false when that changed nothing, as a cursor at its end.
     bool console_wheel(int delta, uint32_t now_ms);
     // Runs `inputs` (surface() calls, not under the lock); false when they changed nothing.
@@ -182,6 +190,7 @@ private:
     UiState ui_;
     Context context_;
     std::mutex lock; // MIDI thread while it changes state; screen thread while it copies
+    std::array<Rgb, 16> pads_lit_ {}; // the pads as lights() last lit them (pads_lit())
     std::atomic<bool> preview_editable_ {false};
     std::atomic<unsigned> stale_ {0};  // snapshot_stale()
     // Presses the Loading sheet took (ui.loading): their releases are taken too, even after it has gone.

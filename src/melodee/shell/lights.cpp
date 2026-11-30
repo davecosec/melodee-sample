@@ -562,6 +562,7 @@ void Shell::lights(SurfaceLights& lights, uint32_t now) {
         uint64_t rungs = 0, hues = 0;
         for (unsigned pad = 0; pad < 16; ++pad) {
             lights.pad(pad, looks[pad].rgb);
+            pads_lit_[pad] = looks[pad].rgb;
             if (!looks[pad].lit()) continue;
             rungs |= uint64_t(pad_light::rung(looks[pad].level)) << (4 * pad);
             hues |= uint64_t(looks[pad].hue) << (4 * pad);

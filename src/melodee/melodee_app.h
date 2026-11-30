@@ -45,6 +45,7 @@ public:
     void gamepad(const GamepadEvent& event) override;                   // MIDI thread: the console layer (melodee/console/)
     void move_input(const MoveInput& event) override;                  // MIDI thread: the Move layer (melodee/move/)
     void lights(SurfaceLights& lights, Clock::time_point now) override; // MIDI thread
+    void move_lights(MoveLights& lights, Clock::time_point now) override; // MIDI thread: the Move's own (melodee/move/move_lights.h)
     void midi(const MidiPortInfo& port, const MidiPacket& packet) override; // MIDI thread: external MIDI in (parity phase 9)
     void midi_lost() override;                                             // MIDI thread
     void midi_output(MidiOutput& out, Clock::time_point now) override;   // MIDI thread: MIDI out and the sync jack, timed

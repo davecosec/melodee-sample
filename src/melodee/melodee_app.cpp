@@ -285,6 +285,8 @@ void MelodeeApp::lights(SurfaceLights& lights, Clock::time_point) {
     shell.lights(lights, now_ms());
 }
 
+void MelodeeApp::move_lights(MoveLights& lights, Clock::time_point) { move_layer.lights(lights, now_ms()); }
+
 std::string MelodeeApp::command(const std::string& action, const std::string& argument, Hardware&) {
     // USB-C in now, as UsbAudioInput::json(), and the round trip from a Note On played by hand to its sound back on it.
     if (action == "melodee-console") { // the right stick's gesture (D4): circling, or pushed and held

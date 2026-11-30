@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 #include "melodee/move/move_layer.h"
+#include "melodee/move/move_lights.h"
 #include "melodee/shell/context.h"
 #include "melodee/shell/shell.h"
 #include "melodee/shell/undo_scope.h"
@@ -82,9 +83,15 @@ void MoveLayer::look(uint32_t now, const std::function<void(Context&)>& job) {
 Where MoveLayer::where(uint32_t now) {
     Where w;
     if (!deliver) return w;
-    shell.console(now, [&](Context& c) {
+    shell.console(now, [&](Context& c) { w = where_in(c); });
+    return w;
+}
+
+Where MoveLayer::where_in(const Context& c) {
+    Where w;
+    [&] {
         const auto& ui = c.ui;
-        const auto& t = c.track();
+        const auto& t = c.project.tracks[ui.track % track_count];
         track_bank = ui.track_bank;
         bank_seen.store(ui.track_bank, std::memory_order_relaxed);
         w.track = t.engine == EngineKind::Sampler ? (ui.pitches ? Track::Pitches : Track::Kit)
@@ -117,7 +124,7 @@ Where MoveLayer::where(uint32_t now) {
         default: break;
         }
         w.screen = ui.tracks_shown == UiState::TracksShown::Latched ? Screen::Tracks : ui.loop_mode ? Screen::Loop : Screen::Play;
-    });
+    }();
     return w;
 }
 
@@ -195,6 +202,17 @@ bool MoveLayer::run(Job job, const Use& u, const Where& w, uint32_t now) {
         || rest_job(job, u, w, now);
 }
 
+void MoveLayer::lights(MoveLights& out, uint32_t now) {
+    if (!deliver) return;
+    shell.view([&](const Context& c) {
+        LightScene scene {c, where_in(c)};
+        scene.held = gestures.held();
+        scene.held_track = held_track;
+        scene.shift = shift_down || gestures.shift_locked();
+        scene.now = now;
+        scene.sounding = &sounding;
+        scene.mpc_pads = &shell.pads_lit();
+        move_lights(scene, out);
 std::string MoveLayer::last_job() const { return job_name(Job(last_done.load(std::memory_order_relaxed))); }
 std::string MoveLayer::last_missing() const { return job_name(Job(last_absent.load(std::memory_order_relaxed))); }
 
