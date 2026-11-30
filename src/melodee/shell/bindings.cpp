@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 #include "melodee/shell/bindings.h"
+#include "melodee/shell/workflow.h"
 #include "melodee/shell/song_range.h"
 #include "melodee/shell/free_length.h"
 #include "melodee/shell/step_sounds.h"
@@ -966,6 +967,7 @@ std::array<Binding, 3> base_bindings(const Project& project, const UiState& ui, 
         return {Binding {Kind::LoopPick, 0, 0, int(loop_tracks) - 1, int(l)}, length, level};
     }
     switch (ui.page) {
+    case PageId::Workflow: return {workflow_card(project, ui, pattern, ui.workflow_row), Binding {}, Binding {}}; // shell/workflow.h
     case PageId::Keys:
         if (prog_pads(track)) // the progression's key and voicing (the wheel picks the progression)
             return {Binding {Kind::ProgKey, 0, 0, 11, int(prog_key(track))}, Binding {Kind::ProgVoicing, 0, 0, int(ProgVoicing::Count) - 1, track.prog_voicing},

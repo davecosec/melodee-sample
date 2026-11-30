@@ -86,6 +86,8 @@ void Context::send(const Command& command) {
 
 void Context::save_project_to(const std::string& path) {
     if (!store || path.empty()) return;
+    const int new_pad = project_path.empty() ? ui.overview_new : -1; // the Set Overview's empty pad, at its first save
+    if (project_path.empty()) ui.overview_new = -1;
     auto name = std::filesystem::path(path).stem().string();
     std::snprintf(project.name, sizeof(project.name), "%s", name.c_str());
     save_loop_files(*this, path); // the loops' lengths into the project, their audio beside it (docs/LOOPER.md)
@@ -98,6 +100,7 @@ void Context::save_project_to(const std::string& path) {
     auto bytes = melodee::save_project(project, patterns, &states, &prints);
     write_jams(bytes, jams); // jam capture: the jams kept (a JAMS section)
     store->save(path, bytes, from);
+    if (new_pad >= 0) store->claim_pad(path, new_pad);
     if (project_path.empty() && !audio_staging_from.empty()) audio_sent_path = path; // its takes play on from where they are
     project_path = path;
     dirty = false;

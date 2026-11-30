@@ -20,6 +20,8 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <set>
+#include <map>
 #include <functional>
 #include <iterator>
 
@@ -169,7 +171,8 @@ void ProjectStore::start_export(Request& r) {
         export_busy.store(false, std::memory_order_release);
     });
 }
-void ProjectStore::duplicate(const std::string& path) { push(new Request {Request::Kind::Duplicate, path, {}}); }
+void ProjectStore::duplicate(const std::string& path, int pad) { push(new Request {Request::Kind::Duplicate, path, {}, {}, pad}); }
+void ProjectStore::claim_pad(const std::string& path, int pad) { push(new Request {Request::Kind::Pad, path, {}, {}, pad}); }
 void ProjectStore::remove(const std::string& path) { push(new Request {Request::Kind::Remove, path, {}}); }
 void ProjectStore::new_folder() { push(new Request {Request::Kind::NewFolder, {}, {}}); }
 void ProjectStore::open_at_start(const std::string& path) { push(new Request {Request::Kind::OpenAtStart, path, {}}); }
@@ -342,6 +345,51 @@ bool is_loops_folder(const fs::path& dir, const char* extension) {
 }
 // A dot file or folder (.Trashes, a Mac's ._ copies): never listed.
 bool dot_name(const fs::path& path) { auto name = path.filename().string(); return name.empty() || name[0] == '.'; }
+
+// The Set Overview's pads (shell/set_overview.h): a folder's `.move-pads`, a line a file, "pad<TAB>file" (as
+// melodee-move's own app kept them, so a Move's pads carry over), written whole or not at all.
+constexpr const char* pads_file = ".move-pads";
+std::map<std::string, int> read_pads(const fs::path& dir) {
+    std::map<std::string, int> out;
+    std::ifstream file(dir / pads_file);
+    std::string line;
+    while (std::getline(file, line)) {
+        const auto tab = line.find('\t');
+        if (tab == std::string::npos || tab == 0) continue;
+        const int pad = std::atoi(line.substr(0, tab).c_str());
+        if (pad >= 0 && pad < 100000) out[line.substr(tab + 1)] = pad;
+    }
+    return out;
+}
+void write_pads(const fs::path& dir, const std::map<std::string, int>& pads) {
+    std::error_code error;
+    const auto path = dir / pads_file, temporary = dir / (std::string(pads_file) + ".new");
+    {
+        std::ofstream file(temporary, std::ios::binary | std::ios::trunc);
+        for (const auto& [name, pad] : pads) file << pad << '\t' << name << '\n';
+        if (!file) { fs::remove(temporary, error); return; }
+    }
+    fs::rename(temporary, path, error);
+}
+int free_pad_of(const std::map<std::string, int>& pads) {
+    std::set<int> taken;
+    for (const auto& kept : pads) taken.insert(kept.second);
+    int pad = 0;
+    while (taken.count(pad)) ++pad;
+    return pad;
+}
+// A file's pad changed in its folder's file: `pad` -1 lets it go; a pad another file holds is not taken.
+void keep_pad(const fs::path& file, int pad, bool any_free = false) {
+    const auto dir = file.parent_path();
+    auto pads = read_pads(dir);
+    const auto name = file.filename().string();
+    if (pad < 0 && !any_free) { if (pads.erase(name)) write_pads(dir, pads); return; }
+    pads.erase(name);
+    bool held = false;
+    for (const auto& kept : pads) held |= kept.second == pad;
+    pads[name] = pad < 0 || held ? free_pad_of(pads) : pad;
+    write_pads(dir, pads);
+}
 // An MPC project's samples, beside its .xpj: not a folder of projects.
 bool is_hidden_folder(const fs::path& dir, const char* extension) {
     const std::string tail = "_[ProjectData]", name = dir.filename().string();
@@ -463,9 +511,14 @@ void ProjectStore::run(Request& r) {
         auto base = fs::path(r.path).stem().string();
         auto target = free_path(base);
         if (!target.empty()) { fs::copy_file(r.path, target, error); carry_loops(r.path, target, true); }
+        if (!target.empty() && r.pad >= 0) keep_pad(target, r.pad, true); // onto the pad asked for, if free
         break;
     }
+    case Request::Kind::Pad:
+        keep_pad(r.path, r.pad, true);
+        break;
     case Request::Kind::Remove:
+        keep_pad(r.path, -1);
         fs::remove(r.path, error);
         for (const char* tail : project_folders) fs::remove_all(folder_of(r.path, tail), error);
         break;
@@ -493,6 +546,11 @@ void ProjectStore::run(Request& r) {
         if (fs::exists(target, error)) { publish_message("A project has that name"); return; }
         fs::rename(r.path, target, error);
         if (error) { publish_message("Could not rename"); return; }
+        if (const auto pads = read_pads(fs::path(r.path).parent_path()); pads.count(fs::path(r.path).filename().string())) { // its pad kept
+            const int pad = pads.at(fs::path(r.path).filename().string());
+            keep_pad(r.path, -1);
+            keep_pad(target, pad, true);
+        }
         carry_loops(r.path, target, false);
         if (start == r.path) { start = target.string(); write_settings(error); }
         if (last == r.path) remember(target.string());
@@ -509,6 +567,7 @@ void ProjectStore::run(Request& r) {
         }
         fs::rename(r.path, target, error);
         if (error) { publish_message("Could not move"); return; }
+        keep_pad(r.path, -1); // the folder it went to gives it a pad as it is listed
         carry_loops(r.path, target, false);
         if (start == r.path) { start = target.string(); write_settings(error); }
         if (last == r.path) remember(target.string());
@@ -621,6 +680,24 @@ void ProjectStore::scan() {
             if (a.kind != b.kind) return a.kind == ProjectEntry::Kind::Folder;
             return a.kind == ProjectEntry::Kind::Folder ? a.name < b.name : a.modified > b.modified;
         });
+        // The Set Overview's pads: each entry keeps its own; one new to the folder takes the first free pad, oldest
+        // first, and the file is written again (not in the stock app's folders, read only: there in memory alone).
+        auto pads = read_pads(dir);
+        bool changed = false;
+        for (auto& e : entries) if (auto at = pads.find(fs::path(e.path).filename().string()); at != pads.end()) e.pad = at->second;
+        for (auto at = pads.begin(); at != pads.end();) { // files gone from the folder let their pads go
+            bool there = false;
+            for (const auto& e : entries) there |= fs::path(e.path).filename().string() == at->first;
+            if (there) ++at; else { at = pads.erase(at); changed = true; }
+        }
+        for (size_t n = entries.size(); n-- > 0;) {
+            auto& e = entries[n];
+            if (e.pad >= 0) continue;
+            e.pad = free_pad_of(pads);
+            pads[fs::path(e.path).filename().string()] = e.pad;
+            changed = true;
+        }
+        if (changed && !in_stock(folder) && !on_internal(folder) && !on_card_top(folder)) write_pads(dir, pads);
     }
     // Every folder under the root, for Move to folder (four deep at most).
     std::vector<std::string> folders;

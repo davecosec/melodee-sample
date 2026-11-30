@@ -36,6 +36,8 @@ enum class PageId : uint8_t { Stage, Keys, Sounds, Edit, Roll, Motion, Patterns,
                             AutoSample,                        // the AUTO SAMPLE sheet: Resample (Shift + Pad 11) on a plug-in track
                             Stems,                             // the STEMS sheet: Shift + B3 on a kit pad's TRIM (shell/stems_jobs.cpp)
                             Mixer,                             // the mixer (docs/MIXER_PLAN.md): Pad FX + Knob FX
+                            Overview,                          // the Set Overview: a folder's projects on 32 pads, each keeping its pad (shell/set_overview.h)
+                            Workflow,                          // the patterns' workflow settings in one list (shell/workflow.h)
                             Count };
 
 // Takeover (shell/takeover.h): a pot or the fader drives its value once it has
@@ -584,6 +586,21 @@ struct UiState {
     // length), and whether the wheel turns its value (gain and start, after a push) instead of moving.
     uint8_t input_row = 0;
     bool input_turning = false;
+    // The Set Overview (shell/set_overview.h): the page of 32 pads in view, the pad picked (page * 32 + pad; -1 none),
+    // the one Delete asks about (-1 none), the empty pad a new project takes at its first save (-1 none), and a
+    // project opened by Play to be played once it is in.
+    uint16_t overview_page = 0;
+    int16_t overview_pick = -1, overview_asks = -1, overview_new = -1;
+    bool overview_play = false;
+    // Workflow (shell/workflow.h): the row in hand.
+    uint8_t workflow_row = 0;
+    // The Device View (shell/device_view.h): the item of the selected track in focus (the track, ARP, CHORD, its
+    // sound, its effects and the plus after them).
+    uint8_t device_focus = 0;
+    // An effect copied there (Copy held + the wheel's push), pasted by the next push while Copy is held: its chain
+    // (model/project.h numbers) and slot; -1 none.
+    int32_t fx_copied_chain = -1;
+    uint8_t fx_copied_slot = 0;
     // The AUTO SAMPLE sheet (shell/auto_sample.h): the plug-in track it samples, how, which row of cards is on
     // K1-K3 (0 KEYS: low, high, step; 1 NOTE: layers, hold, tail; 2 SOUND: tap, loop, level), and whether it runs.
     struct AutoSheet {

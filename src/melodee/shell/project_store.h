@@ -29,6 +29,9 @@ struct ProjectEntry {
     std::string name, path;
     unsigned tracks = 0, tempo = 0, projects = 0; // a project's tracks and tempo (tenths); a folder's projects
     int64_t modified = 0;
+    // Its pad in the Set Overview (shell/set_overview.h): page * 32 + pad, kept in the folder's `.move-pads` as a
+    // Set keeps its slot (Ableton Move's); a file new to the folder takes the first free one. -1 none yet.
+    int pad = -1;
     bool mpc() const { return kind == Kind::Project && path.size() > 4 && !path.compare(path.size() - 4, 4, ".xpj"); } // the MPC's own (shell/mpc_project.h)
 };
 
@@ -71,7 +74,8 @@ public:
     // Any thread: how many loads have been asked for. The app reads the card's folders ahead before it serves each
     // (shell/card_warm.h), so a project's plug-ins and samples never meet folders that have gone from memory.
     unsigned loads_asked() const { return load_count.load(std::memory_order_acquire); }
-    void duplicate(const std::string& path);
+    void duplicate(const std::string& path, int pad = -1); // `pad`: the copy's in the Set Overview (-1 the first free)
+    void claim_pad(const std::string& path, int pad);      // a project's pad in its folder's Set Overview, if free
     void remove(const std::string& path);
     void new_folder();
     void open_at_start(const std::string& path);
@@ -129,10 +133,11 @@ public:
 
 private:
     struct Request {
-        enum class Kind : uint8_t { List, Save, SaveCopy, Load, Duplicate, Remove, NewFolder, OpenAtStart, Opened, Settings, Rename, SaveSound, Move, ExportMpc3, Usage, ExportLive } kind;
+        enum class Kind : uint8_t { List, Save, SaveCopy, Pad, Load, Duplicate, Remove, NewFolder, OpenAtStart, Opened, Settings, Rename, SaveSound, Move, ExportMpc3, Usage, ExportLive } kind;
         std::string path;
         std::vector<uint8_t> bytes;
         std::string from = {}; // Save: the project's file before (Save As), whose prints come along; ExportMpc3, ExportLive: its file
+        int pad = -1;          // Duplicate, Pad: the Set Overview's pad (shell/set_overview.h)
     };
     void push(Request* request);
     void run(Request& request);

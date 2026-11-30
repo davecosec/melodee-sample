@@ -4,6 +4,7 @@
 // 5 ms; the runtime sends only what changed). Colours come from the track
 // palette; button light values from surface/leds.h.
 #include "melodee/engine/engine_host.h"
+#include "melodee/shell/set_overview.h"
 #include "melodee/shell/step_sounds.h"
 #include "melodee/shell/history_jobs.h"
 #include "melodee/shell/lesson_jobs.h"
@@ -280,6 +281,7 @@ void Shell::lights(SurfaceLights& lights, uint32_t now) {
     }
     context_.now = now;
     context_.reload_tick(); // a project parked for: built once the audio thread is still; the Loading sheet till it is in
+    overview_tick(context_);  // the Set Overview's Play: the project it opened played once it is in
     if (ui_.exit_saved && now - off_saved_at >= 1000) power_off.store(true); // a second to read that it is saved
     context_.song_tick();
     context_.jam_tick();      // jam capture: the bar playing outside Song (shell/jam_jobs.cpp)
