@@ -14,6 +14,7 @@
 #include "melodee/shell/mute_mode.h"
 #include "melodee/shell/new_track.h"
 #include "melodee/shell/shell.h"
+#include "melodee/shell/session_grid.h"
 #include "melodee/shell/shift_pads.h"
 #include "melodee/shell/step_edit.h"
 #include "melodee/shell/track_colours.h"
@@ -51,7 +52,11 @@ bool MoveLayer::pad_job(Job job, const Use& u, const Where& w, uint32_t now) {
     const unsigned pad = shell_pad(u.index);
     const uint8_t velocity = uint8_t(std::clamp(u.delta > 0 ? u.delta : 100, 1, 127));
     switch (job) {
-    case J::PlayPad: case J::PlayNote: case J::PlayPitch: case J::PlaySlice: case J::RecordPad: case J::LaunchPattern: case J::KnobFxPad:
+    case J::LaunchPattern: // Session's grid: the bank's four tracks over eight patterns
+        if (u.gesture != Gesture::Press) return true;
+        look(now, [&](Context& c) { session_launch(c, 3u - unsigned(u.index) / move_surface::pad_columns, unsigned(u.index) % move_surface::pad_columns); });
+        return true;
+    case J::PlayPad: case J::PlayNote: case J::PlayPitch: case J::PlaySlice: case J::RecordPad: case J::KnobFxPad:
     case J::Punch: case J::FlexPad: case J::SelectProject:
         if (u.gesture != Gesture::Press) return true; // its let-go: input() ended it
         if (pad < 16) mpc_pad(pad, true, velocity, now); // the page's own pad: lights, modifiers, Seq Record
@@ -193,7 +198,7 @@ bool MoveLayer::door_job(Job job, const Use& u, const Where& w, uint32_t now) {
 bool MoveLayer::track_job(Job job, const Use& u, const Where& w, uint32_t now) {
     if (u.control != Control::TrackButton) {
         // Plus and Minus on Session: the bank of four tracks.
-        if (job == J::TrackBank) { track_bank = (track_bank + 4 + (u.control == Control::Plus ? 1 : -1)) % 4; return true; }
+        if (job == J::TrackBank) { look(now, [&](Context& c) { track_bank_step(c, u.control == Control::Plus ? 1 : -1); }); return true; }
         return false;
     }
     const unsigned t = bank_track(track_bank, u.index);
@@ -378,6 +383,7 @@ bool MoveLayer::key_job(Job job, const Use& u, const Where& w, uint32_t now) {
     case J::PitchesOctave:
         look(now, [&](Context& c) { c.ui.pitches_octave = int8_t(std::clamp(c.ui.pitches_octave + (u.control == Control::Minus ? -1 : 1), -3, 3)); });
         return true;
+    case J::PatternPage: look(now, [&](Context& c) { session_page_step(c, u.control == Control::Left ? -1 : 1); }); return true;
     case J::Bar: case J::Bar16: {
         const int way = u.control == Control::Left ? -1 : 1;
         look(now, [&](Context& c) { step_move(c, way * int(bar_steps) * (job == J::Bar16 ? 16 : 1)); });

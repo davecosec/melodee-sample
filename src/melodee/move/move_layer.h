@@ -53,7 +53,7 @@ public:
     std::string last_job() const;
     unsigned jobs_missing() const { return missing.load(std::memory_order_relaxed); }
     std::string last_missing() const;
-    unsigned bank() const { return track_bank; }
+    unsigned bank() const { return bank_seen.load(std::memory_order_relaxed); }
 
 private:
     using Clock = bindings::Gestures::Clock;
@@ -85,7 +85,8 @@ private:
     Shell& shell;
     bindings::Gestures gestures;
     bool shift_down = false;
-    unsigned track_bank = 0;   // the bank of four tracks the track buttons pick from (0-3)
+    unsigned track_bank = 0;   // the shell's UiState::track_bank, as where() last read it
+    std::atomic<unsigned> bank_seen {0};
     bool tracks_latched = false;
     bool peeking = false;      // Note/Session held: the other one shown until let go
     int copy_from = -1;        // Copy held: the pad copied from, until the next pad

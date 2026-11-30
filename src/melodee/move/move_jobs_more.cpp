@@ -10,6 +10,7 @@
 #include "melodee/shell/looper_jobs.h"
 #include "melodee/shell/note_copy.h"
 #include "melodee/shell/shell.h"
+#include "melodee/shell/session_grid.h"
 #include "melodee/shell/step_lane.h"
 #include "melodee/model/sampler.h"
 #include "melodee/model/scales.h"
@@ -166,23 +167,25 @@ bool MoveLayer::more_job(Job job, const Use& u, const Where& w, uint32_t now) {
     // ------------------------------------------------ Session: the track's patterns
     case J::CopyPattern:
         if (copy_from < 0) { copy_from = u.index; return true; }
-        edit(now, [&](Context& c) {
-            const unsigned t = c.ui.track, from = c.ui.pad_pattern(kit_pad(uint8_t(copy_from))), to = c.ui.pad_pattern(kit_pad(uint8_t(u.index)));
-            c.edit_pattern(t, to, "Copy pattern", [&] { c.copy_pattern(t, from, to); });
+        edit(now, [&](Context& c) { // Session's cells: another track's pattern too
+            const unsigned ft = session_track(c.ui, row_from_top(copy_from)), fp = session_pattern(c.ui, column_of(copy_from));
+            const unsigned tt = session_track(c.ui, row_from_top(u.index)), tp = session_pattern(c.ui, column_of(u.index));
+            c.edit_pattern(tt, tp, "Copy pattern", [&] { c.copy_pattern(tt, fp, tp, int(ft)); });
         });
         copy_from = -1;
         return true;
     case J::DeletePattern:
         edit(now, [&](Context& c) {
-            const unsigned t = c.ui.track, p = c.ui.pad_pattern(kit_pad(uint8_t(u.index)));
+            const unsigned t = session_track(c.ui, row_from_top(u.index)), p = session_pattern(c.ui, column_of(u.index));
             c.edit_pattern(t, p, "Clear pattern", [&] { c.clear_pattern(t, p); });
         });
         return true;
     case J::ChainPattern: // a pad held + another: the held one's pattern, then the next ones, in turn
         edit(now, [&](Context& c) {
-            if (held_pad < 0) return;
-            c.chain_start(c.ui.pad_pattern(kit_pad(uint8_t(held_pad))));
-            c.chain_add(c.ui.pad_pattern(kit_pad(uint8_t(u.index))));
+            if (held_pad < 0 || row_from_top(held_pad) != row_from_top(u.index)) return; // a row's own patterns
+            c.select_track(session_track(c.ui, row_from_top(held_pad)));
+            c.chain_start(session_pattern(c.ui, column_of(held_pad)));
+            c.chain_add(session_pattern(c.ui, column_of(u.index)));
         });
         return true;
 

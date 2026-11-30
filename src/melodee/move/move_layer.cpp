@@ -85,6 +85,8 @@ Where MoveLayer::where(uint32_t now) {
     shell.console(now, [&](Context& c) {
         const auto& ui = c.ui;
         const auto& t = c.track();
+        track_bank = ui.track_bank;
+        bank_seen.store(ui.track_bank, std::memory_order_relaxed);
         w.track = t.engine == EngineKind::Sampler ? (ui.pitches ? Track::Pitches : Track::Kit)
                 : t.engine == EngineKind::Audio ? Track::Audio : Track::Synth;
         if (ui.name.open()) { w.screen = Screen::Typing; return; }

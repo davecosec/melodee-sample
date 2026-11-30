@@ -4188,6 +4188,13 @@ int move_jobs() {
     // Note/Session: the patterns, and back.
     press(M::Menu);
     check(ui().page == PageId::Patterns, "Note/Session opens the patterns");
+    // Session's grid: the top-left pad is track 1's first pattern; Plus the next four tracks.
+    check(project().tracks[0].pattern == 1, "track 1 starts on its second pattern");
+    pad(24, true); pad(24, false);
+    check(project().tracks[0].pattern == 0, "Session's top-left pad launches track 1's first pattern");
+    press(M::Up);
+    check(ui().track_bank == 1, "Plus on Session: the next four tracks");
+    press(M::Down);
     press(M::Menu);
     check(ui().page == PageId::Stage, "Note/Session again: Play");
     // Row 2: track 2 of the bank; Mute + Row 3 mutes track 3.
