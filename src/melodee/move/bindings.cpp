@@ -555,7 +555,8 @@ std::vector<Use> Gestures::feed(const MoveInput& input, Clock::time_point now) {
         use.gesture = gesture;
         use.held = held(mapped.control);
         use.held_step = held_step();
-        use.delta = input.delta;
+        // A pad's velocity or pressure rides in delta, as a knob's detents do.
+        use.delta = input.kind == MoveInput::Kind::Pad || input.kind == MoveInput::Kind::Pressure ? int(input.value) : input.delta;
         return use;
     };
     using Kind = MoveInput::Kind;
