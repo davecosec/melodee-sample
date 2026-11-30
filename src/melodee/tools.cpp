@@ -4330,8 +4330,8 @@ int test_project(const std::string& path, const std::string& dir) {
     return 0;
 }
 
-// A device's plug-in's own screen (plugin/screen_source.h), as the rack's screen thread uses it: drawn whole, then
-// the wheel and the push handed to it and drawn again, knob 1 turned where it takes the knobs, then Back until its
+// A device's plug-in's own screen (plugin/screen_source.h), as the rack's screen thread uses it: drawn whole, knob 1
+// turned where it takes the knobs, then the wheel and the push handed to it and drawn again, then Back until its
 // page says it is out (8 at most). "none" without one; else its size, the pixels lit, the inputs it used, whether
 // the picture moved, whether the knob moved a value, the Backs to leave.
 std::string plugin_screen_probe(juce::AudioPluginInstance& instance) {
@@ -4366,15 +4366,10 @@ std::string plugin_screen_probe(juce::AudioPluginInstance& instance) {
         return used;
     };
     draw(15); // its first ticks done
-    const auto first = pixels;
     unsigned lit = 0, used = 0;
     for (auto c : pixels) lit += c != 0;
-    used += input(ScreenKey::Wheel, 1);
-    draw(3);
-    used += input(ScreenKey::Push, 1);
-    draw(3);
-    const bool moved = pixels != first;
-    // Knob 1 turned on the page, where it takes the knobs: one of its values moved (its page set it).
+    // Knob 1 turned on its first page, where it takes the knobs: one of its values moved (its page set it). First,
+    // before the wheel takes it to another page (a module of one page has Schwung's Module page next).
     std::string knob = "none";
     if (source->screenKeys() & screen_key_knobs) {
         std::vector<float> before;
@@ -4383,13 +4378,19 @@ std::string plugin_screen_probe(juce::AudioPluginInstance& instance) {
         turn.key = ScreenKey::Knob;
         turn.index = 0;
         turn.value = 4;
-        bool used = false;
-        for (int tries = 0; tries < 100 && !source->screenEvent(turn, used); ++tries) std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        bool taken = false;
+        for (int tries = 0; tries < 100 && !source->screenEvent(turn, taken); ++tries) std::this_thread::sleep_for(std::chrono::milliseconds(2));
         draw(3);
         bool changed = false;
         for (int n = 0; n < instance.getParameters().size() && n < int(before.size()); ++n) changed = changed || instance.getParameters()[n]->getValue() != before[size_t(n)];
         knob = changed ? "moved" : "still";
     }
+    const auto first = pixels;
+    used += input(ScreenKey::Wheel, 1);
+    draw(3);
+    used += input(ScreenKey::Push, 1);
+    draw(3);
+    const bool moved = pixels != first;
     unsigned backs = 0;
     while (backs < 8 && !left) {
         if (!input(ScreenKey::Back, 1)) left = true;
@@ -4404,7 +4405,8 @@ std::string plugin_screen_probe(juce::AudioPluginInstance& instance) {
 // a note played into it (an effect: a tone through it) for a while: its name, its kind's tag, instrument or effect,
 // its parameters and the peak it made. Then what else the rack asks of it: its own screen (plugin_screen_probe()),
 // a preset picked and its name, and its state kept and given to a second one opened the same way, whose values must
-// read the same (a project saved and opened again). For the device's checks (melodee-move's tools/check-one.sh: a
+// read the same (a project saved and opened again), and what its kind reports of it (PluginKind::report: the play
+// head it got, 123 BPM and playing, what it sent out). For the device's checks (melodee-move's tools/check-one.sh: a
 // Schwung module on the simulated Move). Fails where it is no such plug-in, does not open, stays silent, or its
 // state does not come back.
 int plugin_open(const std::string& path) {
@@ -4418,9 +4420,25 @@ int plugin_open(const std::string& path) {
     instance->prepareToPlay(44100.0, block);
     juce::AudioBuffer<float> buffer(2, block);
     juce::MidiBuffer midi;
+    // The rack's play head as a song gives it: 123 BPM, 4/4, playing from the start, a block's beats on each block.
+    struct Head final : juce::AudioPlayHead {
+        double beats = 0;
+        juce::Optional<PositionInfo> getPosition() const override {
+            PositionInfo at;
+            at.setBpm(123.0);
+            at.setTimeSignature(TimeSignature {4, 4});
+            at.setIsPlaying(true);
+            at.setPpqPosition(beats);
+            return at;
+        }
+    } head;
+    instance->setPlayHead(&head);
     float peak = 0;
     double phase = 0;
-    for (int n = 0; n < 200; ++n) {
+    // Paced as the audio thread calls it, a block's time apart (a source renders ahead on its own thread meanwhile).
+    const auto began = std::chrono::steady_clock::now();
+    for (int n = 0; n < 200; ++n, head.beats += block * 123.0 / 60.0 / 44100.0) {
+        std::this_thread::sleep_until(began + std::chrono::microseconds(int64_t(n) * block * 1000000 / 44100));
         buffer.clear();
         midi.clear();
         if (n == 2) midi.addEvent(juce::MidiMessage::noteOn(1, 60, juce::uint8(100)), 0);
@@ -4454,9 +4472,11 @@ int plugin_open(const std::string& path) {
             same = params[n]->getText(params[n]->getValue(), 64) == again->getParameters()[n]->getText(again->getParameters()[n]->getValue(), 64);
         state = same ? "same" : "differs";
     }
+    const std::string report = kind->report ? kind->report(*instance) : std::string("none");
     instance->releaseResources();
-    std::printf("MELODEE_PLUGIN name=%s kind=%s instrument=%d params=%d peak=%.4f screen=%s program=%s state=%s\n", file.name.c_str(),
-                file.kind.c_str(), int(file.instrument), int(params.size()), double(peak), screen.c_str(), program.c_str(), state.c_str());
+    std::printf("MELODEE_PLUGIN name=%s kind=%s instrument=%d params=%d peak=%.4f screen=%s program=%s state=%s report=%s\n", file.name.c_str(),
+                file.kind.c_str(), int(file.instrument), int(params.size()), double(peak), screen.c_str(), program.c_str(), state.c_str(),
+                report.c_str());
     return peak > 0 && state == "same" ? 0 : 1;
 }
 
@@ -4891,6 +4911,31 @@ int move_jobs() {
         shell.console(now, [](Context& c) { c.open(PageId::Stage); stage_go(c.ui, EngineKind::Plugin, StageKind::PluginEdit); });
         key(M::Mute, true); press(M::WheelPush); key(M::Mute, false);
         check(layer.last_job() == "BypassEffect", "Mute + the push on the module: bypassed");
+        // Its page's own lights, as the rack puts them on its panel (a Schwung module's knob rings, its keyboard's
+        // keys on the pads while it has them): lit so on the Canvas, the pads it leaves dark off.
+        auto on_page = [](Context& c) { c.open(PageId::Stage); stage_go(c.ui, EngineKind::Plugin, StageKind::PluginScreen); };
+        shell.console(now, [&](Context& c) {
+            on_page(c);
+            auto& panel = c.ui.plugin_panel;
+            panel.page_lit = true;
+            panel.page_knobs.fill(ScreenLights::none);
+            panel.page_pads.fill(ScreenLights::none);
+            panel.page_knobs[1] = 0xff0000;
+            panel.page_pads[5] = 0x00ff00;
+            panel.screen_keys = screen_key_back | screen_key_knobs | screen_key_pads;
+        });
+        MoveLights page_lit;
+        layer.lights(page_lit, now);
+        check(page_lit.knob_at(1) == 0xff0000 && page_lit.pad_at(5) == 0x00ff00 && page_lit.pad_at(6) == 0,
+              "a module's page lights its knob rings, and its keyboard's keys on the pads");
+        // Its Module page's rows, as the shell does what it asks: Auto Sample opens the track's sheet; Remove Module
+        // takes it out (the track stays), one undo step.
+        shell.console(now, [&](Context& c) { ScreenAction a; a.kind = ScreenAction::Kind::Sample; c.plugin_page_action(0, a); });
+        check(ui().page == PageId::AutoSample, "its Module page's Auto Sample: the track's AUTO SAMPLE sheet");
+        shell.console(now, [&](Context& c) { on_page(c); ScreenAction a; a.kind = ScreenAction::Kind::Remove; c.plugin_page_action(0, a); });
+        check(project().tracks[6].engine == EngineKind::None, "its Module page's Remove Module: out, the track stays");
+        shell.console(now, [](Context& c) { c.undo(); });
+        check(project().tracks[6].engine == EngineKind::Plugin, "Remove Module undone: the module back");
         shell.console(now, [](Context& c) { c.load_sound(c.ui.track, EngineKind::None, 0); c.ui.plugin_panel = PluginPanel {}; c.select_track(10); });
     }
     // The Set Overview (Shift + Step 1): a pad picks, Plus and Minus page, Back with an empty pad picked makes a new
