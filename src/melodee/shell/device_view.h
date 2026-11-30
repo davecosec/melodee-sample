@@ -30,5 +30,13 @@ void device_page(Context& c, int delta);   // Shift + the wheel: Stage's next or
 bool device_push(Context& c);              // the push: on a plus, the picker (true); else nothing here (false)
 void device_remove(Context& c);            // Delete + the push
 void device_copy(Context& c);              // Copy + the push: kept, or (one kept) pasted onto the item in focus
+// A plug-in's own pages from the Device View (as Schwung's click on a chain box enters a module's): the push on a
+// PLUGIN track's sound, or on a plug-in effect of the track, whose plug-in draws its own screen opens it (Stage's
+// PANEL; the effect's full page on the track's chain, Back at its top returning here). False: the item has none.
+bool device_enter(Context& c);
+void device_bypass(Context& c);            // Mute + the push: ARP or CHORD off and on, an effect bypassed, a plug-in sound unheard
+// Shift + the push (Schwung's Shift + click on a box): the sound or the effect in focus swapped, through the plug-in
+// picker (a plug-in picked over one in use asks REPLACE first, shell/plugin_jobs.cpp); a kit's sound: its samples.
+void device_swap(Context& c);
 
 } // namespace melodee

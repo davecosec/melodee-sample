@@ -5,6 +5,7 @@
 // the page reads them (the page and its undo see the press they know); else the shell's jobs, under its lock.
 // A job that returns false is not done yet (the plan's phase 2): the layer counts it (jobs_missing()).
 #include "melodee/move/move_layer.h"
+#include "melodee/pages/page.h"
 #include "melodee/pages/pages.h"
 #include "melodee/model/sampler.h"
 #include "melodee/shell/bindings.h"
@@ -234,6 +235,11 @@ bool MoveLayer::knob_job(Job job, const Use& u, const Where& w, uint32_t now) {
     case J::TurnKnob: case J::TurnKnobFine: case J::StepMotion: {
         const bool fine = job == J::TurnKnobFine;
         const int n = u.index;
+        if (w.screen == Screen::Canvas && n < 6 && job != J::StepMotion) { // a module's page that moves its own values
+            bool handed = false;
+            look(now, [&](Context& c) { handed = c.plugin_screen_knob(unsigned(n), u.delta); });
+            if (handed) return true;
+        }
         if (n < 3) pot(unsigned(n), false, u.delta, fine, now);
         else if (n < 6) pot(unsigned(n - 3), true, u.delta, fine, now);
         else if (n == 6) { // the fader's job, as the MPC's absolute fader
@@ -278,7 +284,14 @@ bool MoveLayer::knob_job(Job job, const Use& u, const Where& w, uint32_t now) {
 
 bool MoveLayer::wheel_job(Job job, const Use& u, const Where& w, uint32_t now) {
     switch (job) {
-    case J::BrowseTurn: case J::ListTurn: case J::ToPadsChoose: case J::KnobFxChoose: case J::SongCursor: case J::PickLoop:
+    case J::BrowseTurn: { // a plug-in's presets load as the wheel turns, as the Move's browser does
+        wheel(u.delta, now);
+        bool presets = false;
+        look(now, [&](Context& c) { presets = c.ui.page == PageId::PluginPresets; });
+        if (presets) look(now, [](Context& c) { if (c.ui.page == PageId::PluginPresets) page_spec(c.ui.page).push(c); });
+        return true;
+    }
+    case J::ListTurn: case J::ToPadsChoose: case J::KnobFxChoose: case J::SongCursor: case J::PickLoop:
         wheel(u.delta, now);
         return true;
     case J::ListTurnFine: case J::JumpHit: case J::Playhead: // Shift + the wheel, as the MPC's
@@ -303,13 +316,15 @@ bool MoveLayer::wheel_job(Job job, const Use& u, const Where& w, uint32_t now) {
         return true;
     case J::BypassEffect:
         if (w.screen == Screen::KnobFx) { look(now, [](Context& c) { c.knob_fx_bypass(); }); return true; }
-        return false; // the Device View's effect in focus (phase 2's Device View)
+        edit(now, [](Context& c) { device_bypass(c); }); // the Device View's item in focus
+        return true;
     case J::PunchBank: tap_unshifted(int(u.delta < 0 || u.control == Control::Minus ? B::Minus : B::Plus), now); return true;
     case J::KeepPunches: tap_unshifted(int(B::TopRight), now); return true;
     case J::OpenChain: look(now, [](Context& c) { c.open_mixer_chain(false); }); return true;
     case J::OpenBrowser:
         look(now, [&](Context& c) {
             if (device_push(c)) return; // the Device View's plus: an effect picked
+            if (device_enter(c)) return; // a plug-in's own pages (a Schwung module's, as Schwung's click on its box)
             if (c.track().engine == EngineKind::Plugin) c.open_plugin_picker(UiState::PluginTarget::Instrument);
             else c.open(PageId::Samples);
         });

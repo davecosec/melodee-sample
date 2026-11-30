@@ -166,6 +166,16 @@ bool MoveLayer::rest_job(Job job, const Use& u, const Where& w, uint32_t now) {
         });
         return true;
     case J::RemoveEffect: edit(now, [](Context& c) { device_remove(c); }); return true;
+    case J::ModuleMenu: look(now, [](Context& c) { device_swap(c); }); return true; // the REPLACE question once picked
+
+    // ------------------------------------------------ a module's own pages (the Canvas)
+    // Schwung's jog, click and Back as its shim hands them to its pages; Shift (held or locked) goes with them, as
+    // the MPC's Shift the layer keeps down.
+    case J::CanvasTurn: look(now, [&](Context& c) { c.plugin_screen_input(ScreenKey::Wheel, u.delta); }); return true;
+    case J::CanvasPush: look(now, [](Context& c) { c.plugin_screen_input(ScreenKey::Push, 1); }); return true;
+    case J::CanvasBack: // up a layer at a time, then out to the Device View
+        look(now, [](Context& c) { if (!c.plugin_screen_back()) c.back(); });
+        return true;
     case J::CopyEffect: edit(now, [](Context& c) { device_copy(c); }); return true;
 
     // ------------------------------------------------ the rest

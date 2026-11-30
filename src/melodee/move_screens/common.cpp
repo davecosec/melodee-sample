@@ -173,4 +173,17 @@ bool knob_view(Screen& s, const Snapshot& snap, std::string_view bottom) {
     return true;
 }
 
+bool own_picture(Screen& s, const Snapshot& snap) {
+    if (!plugin_screen_shown(snap, 0)) return false;
+    const auto& picture = *snap.plugin_picture;
+    if (picture.width != width || picture.height != height || picture.pixels.size() < size_t(width) * height) return false;
+    s.clear();
+    for (int y = 0; y < height; ++y)
+        for (int x = 0; x < width; ++x) {
+            const uint32_t c = picture.pixels[size_t(y) * width + size_t(x)];
+            if (((c >> 16) & 0xff) + ((c >> 8) & 0xff) + (c & 0xff) >= 3 * 128) s.set(x, y);
+        }
+    return true;
+}
+
 } // namespace melodee::move_screens

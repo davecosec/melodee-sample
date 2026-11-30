@@ -3,6 +3,7 @@
 #include "melodee/move/move_layer.h"
 #include "melodee/move/move_lights.h"
 #include "melodee/shell/context.h"
+#include "melodee/shell/screen_view.h"
 #include "melodee/shell/shell.h"
 #include "melodee/shell/undo_scope.h"
 #include "runtime/app.h"
@@ -102,6 +103,8 @@ Where MoveLayer::where_in(const Context& c) {
             w.screen = Screen::List;
             return;
         }
+        // A plug-in's own page (a Schwung module's, entered from the Device View): its jog, click and Back.
+        if (const auto at = plugin_screen_place(c.project, ui); at.entry >= 0 && at.area == 0) { w.screen = Screen::Canvas; return; }
         switch (ui.page) {
         case PageId::Patterns: case PageId::Scenes: w.screen = Screen::Session; return;
         case PageId::Overview: w.screen = Screen::Overview; return;

@@ -78,6 +78,7 @@ void draw_flex(Screen& s, const Snapshot& snap) {
 // A chain (Pad FX, a track's FX, a bus's, the master's): its effects along the top as the Device View draws them,
 // the one in hand inverted, its name, its cells.
 void draw_chain(Screen& s, const Snapshot& snap) {
+    if (snap.ui.fx_panel && own_picture(s, snap)) return; // an effect's full page drawn for the Move (a Schwung effect's)
     const auto look = page_look(snap);
     const auto& ui = snap.ui;
     const auto& t = snap.track();

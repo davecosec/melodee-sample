@@ -3384,6 +3384,8 @@ const MovePreview move_previews[] {
              if (s.projects.entries[n].kind == ProjectEntry::Kind::Folder) { s.ui.overview_pick = int16_t(n); break; }
      }},
     {"move-workflow", "stage", [](Shell&, Snapshot& s) { s.ui.page = PageId::Workflow; s.ui.workflow_row = 2; }},
+    // A Schwung module's own pages (melodee-move's plug-in kind): its picture, the whole screen.
+    {"move-module-page", "stagemodulepanel", [](Shell&, Snapshot&) {}},
     {"move-overview-delete", "projectlist", [](Shell&, Snapshot& s) {
          s.ui.page = PageId::Overview;
          for (unsigned n = 0; n < s.projects.entries.size(); ++n) s.projects.entries[n].pad = int(n);
@@ -4831,6 +4833,49 @@ int move_jobs() {
         const auto sub = ui().stage_sub[2], group = ui().stage_group[2];
         shifted([&] { turn(MoveInput::Kind::Wheel, 0, -1); });
         check(ui().stage_sub[2] != sub || ui().stage_group[2] != group, "Shift + the wheel: Stage's page before");
+    }
+    // A module's own pages (the Canvas): a PLUGIN track whose plug-in draws its own screen, its panel set as the rack
+    // sets it (the walk has no rack), on Stage's PANEL as the push on the Device View's sound opens it. The jog, Shift
+    // + the jog, the click and Shift + the click go to its page; Back at its top (no rack to answer: at once) leaves
+    // for the Device View's sound (EDIT). There, Shift + the push swaps the module (the plug-in picker, REPLACE asked
+    // once one is picked) and Mute + the push bypasses it.
+    {
+        shell.console(now, [](Context& c) {
+            c.select_track(6);
+            auto& t = c.track();
+            t.engine = EngineKind::Plugin;
+            t.plugin = 0;
+            std::snprintf(c.project.plugins[0].path, plugin_path_length, "/data/UserData/schwung/modules/sound_generators/fake");
+            c.ui.settings.plugin_skins = true;
+            auto& panel = c.ui.plugin_panel;
+            panel.entry = 0;
+            panel.status = PluginStatus::Ready;
+            panel.has_screen = panel.screen = true;
+            c.open(PageId::Stage);
+            const auto items = device_items(c.project, c.ui);
+            for (size_t n = 0; n < items.size(); ++n) if (items[n].kind == DeviceItem::Kind::Sound) c.ui.device_focus = uint8_t(n);
+            stage_go(c.ui, EngineKind::Plugin, StageKind::PluginScreen);
+        });
+        check(layer.where(now).screen == move::bindings::Screen::Canvas, "a module's own page: the Canvas");
+        turn(MoveInput::Kind::Wheel, 0, 1);
+        check(layer.last_job() == "CanvasTurn", "the jog on a module's page: Schwung's jog");
+        shifted([&] { turn(MoveInput::Kind::Wheel, 0, -1); });
+        check(layer.last_job() == "CanvasTurn", "Shift + the jog: its next section");
+        press(M::WheelPush);
+        check(layer.last_job() == "CanvasPush", "the click on a module's page");
+        shifted([&] { press(M::WheelPush); });
+        check(layer.last_job() == "CanvasPush", "Shift + the click: its Sections picker");
+        press(M::Back);
+        check(layer.last_job() == "CanvasBack", "Back on a module's page");
+        const auto out = shell.console(now, [](Context& c) { return stage_page_now(c.ui, c.track(), stage_skip(c.project, c.ui, c.track())).kind; });
+        check(out == StageKind::PluginEdit, "Back at its top: out to the Device View's sound");
+        shifted([&] { press(M::WheelPush); });
+        check(layer.last_job() == "ModuleMenu", "Shift + the push on the module: swapped through the picker");
+        press(M::Back);
+        shell.console(now, [](Context& c) { c.open(PageId::Stage); stage_go(c.ui, EngineKind::Plugin, StageKind::PluginEdit); });
+        key(M::Mute, true); press(M::WheelPush); key(M::Mute, false);
+        check(layer.last_job() == "BypassEffect", "Mute + the push on the module: bypassed");
+        shell.console(now, [](Context& c) { c.load_sound(c.ui.track, EngineKind::None, 0); c.ui.plugin_panel = PluginPanel {}; c.select_track(10); });
     }
     // The Set Overview (Shift + Step 1): a pad picks, Plus and Minus page, Back with an empty pad picked makes a new
     // project there (last: the walk's project goes).

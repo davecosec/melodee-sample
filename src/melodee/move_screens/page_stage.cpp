@@ -158,6 +158,7 @@ void new_track(Screen& s, const Snapshot& snap) {
 void draw_stage(Screen& s, const Snapshot& snap) {
     const auto& t = snap.track();
     if (!t.used()) { new_track(s, snap); return; }
+    if (own_picture(s, snap)) return; // PANEL of a plug-in drawn for the Move (a Schwung module's pages)
     const auto& page = stage_page_now(snap.ui, t, stage_skip(snap.project, snap.ui, t));
     const bool kit = t.engine == EngineKind::Sampler;
     // Where the page sits in its key's cycle, as the MPC's dots under a soft key say it.

@@ -5,6 +5,8 @@
 #include "melodee/pages/page.h"
 #include "melodee/shell/context.h"
 #include "melodee/shell/features.h"
+#include "melodee/plugin/plugin_rack.h"
+#include "melodee/shell/screen_view.h"
 #include "melodee/shell/stage_map.h"
 #include <algorithm>
 
@@ -143,6 +145,70 @@ void device_copy(Context& c) {
     c.sync_chain(chain);
     c.dirty = true;
     c.notice("Pasted");
+}
+
+namespace {
+// Whether `entry`'s plug-in is open and draws its own screen, with plug-in screens on (Settings > SCREEN).
+bool draws_screen(const Context& c, unsigned entry) {
+    if (!c.plugins || entry >= max_plugins || !c.ui.settings.plugin_skins) return false;
+    PluginPanel panel;
+    c.plugins->panel(entry, 0, panel);
+    return panel.has_screen && panel.status == PluginStatus::Ready;
+}
+} // namespace
+
+bool device_enter(Context& c) {
+    std::vector<DeviceItem> items;
+    const DeviceItem item = in_focus(c, items);
+    const auto& t = c.track();
+    if (item.kind == Kind::Sound && t.engine == EngineKind::Plugin && draws_screen(c, t.plugin)
+        && stage_find(t.engine, StageKind::PluginScreen).found) {
+        if (c.ui.page != PageId::Stage) c.open(PageId::Stage);
+        stage_go(c.ui, t.engine, StageKind::PluginScreen);
+        return true;
+    }
+    if (item.kind != Kind::TrackFx || item.plus) return false;
+    const auto& slot = t.fx.slots[item.slot % max_slots];
+    if (slot.kind != plugin_effect_kind || slot.bypass || !draws_screen(c, unsigned(slot.params[0]))) return false;
+    c.ui.fx_loop = c.ui.fx_sub = -1; // the selected track's chain
+    c.open(PageId::Rack);
+    c.ui.fx_cursor[UiState::cursor_of(c.ui.track)] = item.slot;
+    c.ui.fx_panel = c.ui.fx_panel_device = true;
+    return true;
+}
+
+void device_bypass(Context& c) {
+    std::vector<DeviceItem> items;
+    const DeviceItem item = in_focus(c, items);
+    auto& t = c.track();
+    switch (item.kind) {
+    case Kind::Arp: c.set_arp(!t.arp); c.dirty = true; break;
+    case Kind::Chord: t.chord = !t.chord; c.dirty = true; break;
+    case Kind::Sound:
+        if (t.engine == EngineKind::Plugin && c.plugins && t.plugin < max_plugins) {
+            const bool off = !c.plugins->unheard(t.plugin);
+            c.plugins->set_unheard(t.plugin, off);
+            c.notice(off ? "Bypassed" : "Back on");
+        }
+        break;
+    case Kind::PadFx: case Kind::TrackFx:
+        if (item.plus) break;
+        c.toggle_bypass(item.kind == Kind::TrackFx ? c.ui.track : pad_chain(c.ui.track, t.last_pad % sampler_pads), item.slot);
+        break;
+    case Kind::Track: break;
+    }
+}
+
+void device_swap(Context& c) {
+    std::vector<DeviceItem> items;
+    const DeviceItem item = in_focus(c, items);
+    const auto& t = c.track();
+    if (item.kind == Kind::TrackFx && !item.plus && t.fx.slots[item.slot % max_slots].kind == plugin_effect_kind) {
+        c.open_plugin_picker(UiState::PluginTarget::Effect, c.ui.track, item.slot);
+        return;
+    }
+    if (t.engine == EngineKind::Sampler) { c.open(PageId::Samples); return; }
+    c.open_plugin_picker(UiState::PluginTarget::Instrument);
 }
 
 } // namespace melodee

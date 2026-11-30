@@ -39,5 +39,9 @@ constexpr uint32_t touched_ms = 1200;
 // number over `bottom`; its name, its value large, a gauge, its unit. False, drawing nothing, when none is touched.
 bool knob_view(Screen& s, const Snapshot& snap, std::string_view bottom);
 std::string card_value(const ui::KnobCard& c); // a card's value and its unit, as short as they read
+// A plug-in's own page drawn for the Move's screen (a Schwung module's: 128 x 64, plugin/plugin_screen.h), on Stage's
+// PANEL or an effect's full page: the whole screen is its, as Schwung shows a module's pages. False, drawing
+// nothing, when the page in view shows none (or one drawn for a larger screen: the cards then).
+bool own_picture(Screen& s, const Snapshot& snap);
 
 } // namespace melodee::move_screens
