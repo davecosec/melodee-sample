@@ -31,6 +31,8 @@ PageDraw page_draw(PageId page) {
     case PageId::Keys: return draw_keys;
     case PageId::Looper: return draw_looper;
     case PageId::Print: return draw_print;
+    case PageId::Pads: return draw_pads;
+    case PageId::Scenes: return draw_scenes;
     default: return nullptr;
     }
 }

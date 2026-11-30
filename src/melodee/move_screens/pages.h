@@ -32,5 +32,7 @@ void draw_tempo(Screen& s, const Snapshot& snap);
 void draw_keys(Screen& s, const Snapshot& snap);
 void draw_looper(Screen& s, const Snapshot& snap);
 void draw_print(Screen& s, const Snapshot& snap);
+void draw_pads(Screen& s, const Snapshot& snap);
+void draw_scenes(Screen& s, const Snapshot& snap);
 
 } // namespace melodee::move_screens

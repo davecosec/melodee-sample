@@ -3,6 +3,7 @@
 // Chop and To Pads, Record (sampling), Tempo, Keys and the scale, the Looper and PRINT on the Move, after
 // melodee-move's Rail screens (its docs/ui/rail.png, tracks.png, looper.png).
 #include "melodee/move_screens/common.h"
+#include "melodee/move_screens/move_screens.h"
 #include "melodee/move_screens/pages.h"
 #include "melodee/engine/looper.h"
 #include "melodee/engine/take_recorder.h"
@@ -194,6 +195,49 @@ void draw_print(Screen& s, const Snapshot& snap) {
     unsigned count = 0;
     for (unsigned p = 0; p < pattern_count; ++p) count += sheet.picked(p);
     detail(s, number(int(count)) + (count == 1 ? " pattern" : " patterns"), "PUSH");
+}
+
+} // namespace melodee::move_screens
+
+namespace melodee::move_screens {
+
+// Pads: the kit's bank in view as the pads sit, each its sample's name, the last pad hit inverted, an empty one a dot.
+void draw_pads(Screen& s, const Snapshot& snap) {
+    const auto& t = snap.track();
+    const unsigned bank = t.bank % sampler_banks;
+    rail(s, "PADS", pad_label(t.last_pad), std::string("BNK") + char('A' + bank));
+    if (knob_view(s, snap, "PADS")) return;
+    if (t.engine != EngineKind::Sampler) { draw_generic(s, snap); return; }
+    constexpr int cw = 25, ch = 12;
+    for (unsigned n = 0; n < 16; ++n) {
+        const unsigned kit = bank * 16 + n;
+        const int row = 3 - int(n) / 4, col = int(n) % 4, x = body_x + col * (cw + 1), y = row * (ch + 1);
+        const bool on = kit == t.last_pad % sampler_pads, used = t.pads[kit].used();
+        if (on) s.fill(x, y, cw, ch);
+        else if (used) s.frame(x, y, cw, ch);
+        if (!used) { s.set(x + cw / 2, y + ch / 2, !on); continue; }
+        const std::string name = name_case(melodee::pad_name(snap, kit, true)).toStdString();
+        s.name(x + 1, y + 3, cw - 2, name.empty() ? pad_label(kit) : name, Align::Centre, !on, Face::Narrow);
+    }
+    detail(s, pad_name(snap, t.last_pad), "");
+}
+
+// Sequences (Scenes): the sequences of the bank, each its name and tempo, the one playing marked, the one in hand lit.
+void draw_scenes(Screen& s, const Snapshot& snap) {
+    const unsigned in_hand = snap.project.scene % pattern_count;
+    rail(s, "SCNE", number(int(in_hand) + 1), "SEQ");
+    if (knob_view(s, snap, "SCNE")) return;
+    std::vector<Row> rows;
+    const unsigned first = in_hand / 16 * 16;
+    for (unsigned n = first; n < first + 16 && n < pattern_count; ++n) {
+        const auto& sc = snap.project.scenes[n];
+        Row r;
+        r.text = number(int(n) + 1) + (sc.name[0] ? " " + name_case(sc.name).toStdString() : "");
+        if (sc.tempo) r.right = bpm_text(sc.tempo);
+        r.mark = n == in_hand && snap.playing;
+        rows.push_back(r);
+    }
+    list(s, body_x, 0, body_w, 63, rows, int(in_hand - first));
 }
 
 } // namespace melodee::move_screens
