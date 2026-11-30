@@ -306,11 +306,24 @@ void buttons(const LightScene& s, MoveLights& out) {
 
 } // namespace
 
+// A module's own page (Canvas) lights what it lights itself, as Schwung's pages do: the knobs' rings, and the pads
+// while its keyboard has them (plugin/plugin_screen.h ScreenLights, through the plug-in's panel).
+static void page_lights(const LightScene& s, MoveLights& out) {
+    const auto& panel = s.c.ui.plugin_panel;
+    if (s.where.screen != Screen::Canvas || !panel.screen || !panel.page_lit) return;
+    for (unsigned n = 0; n < move_surface::knobs && n < panel.page_knobs.size(); ++n)
+        if (panel.page_knobs[n] != ScreenLights::none) out.knob(n, MoveRgb::of(panel.page_knobs[n]));
+    if (!(panel.screen_keys & screen_key_pads)) return;
+    for (unsigned n = 0; n < move_surface::pads && n < panel.page_pads.size(); ++n)
+        out.pad(n, panel.page_pads[n] == ScreenLights::none ? sh::off : MoveRgb::of(panel.page_pads[n]));
+}
+
 void move_lights(const LightScene& s, MoveLights& out) {
     out.pad_fade(s.c.ui.settings.fade_ms());
     pads(s, out);
     steps(s, out);
     buttons(s, out);
+    page_lights(s, out);
 }
 
 } // namespace melodee::move

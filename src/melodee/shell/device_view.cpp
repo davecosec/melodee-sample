@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 // The Device View (shell/device_view.h).
 #include "melodee/shell/device_view.h"
+#include "melodee/shell/track_copy.h"
 #include "melodee/pages/page.h"
 #include "melodee/shell/context.h"
 #include "melodee/shell/features.h"
@@ -112,7 +113,7 @@ void device_remove(Context& c) {
     auto& t = c.track();
     if (item.kind == Kind::Sound) {
         if (t.engine == EngineKind::Sampler) { if (t.pads[t.last_pad % sampler_pads].used()) c.delete_pad(t.last_pad % sampler_pads); }
-        else c.load_sound(c.ui.track, EngineKind::None, 0); // the module out, the track stays
+        else remove_sound(c, c.ui.track); // the module out, the track stays: one undo step
         return;
     }
     if ((item.kind != Kind::TrackFx && item.kind != Kind::PadFx) || item.plus) return;

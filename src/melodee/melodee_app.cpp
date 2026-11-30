@@ -14,6 +14,7 @@
 #include "drivers/sd_update.h"
 #include "melodee/shell/track_colours.h"
 #include "melodee/shell/update.h"
+#include "melodee/shell/screen_view.h"
 #include "melodee/shell/voice.h"
 #include "melodee/pages/page.h"
 #include "melodee/move_screens/common.h"
@@ -571,6 +572,10 @@ void MelodeeApp::speak(uint32_t now) {
     if (const auto knob = move_screens::touched(snap); knob.knob)
         view.knob = knob.card.label.toStdString() + ", " + knob.card.value.toStdString() + (knob.card.unit.isEmpty() ? "" : " " + knob.card.unit.toStdString());
     if (ui.notice[0] && now - ui.notice_at < 1500) view.message = ui.notice;
+    // A plug-in's own page that speaks for itself (a Schwung module's: Schwung's screen reader's words, as its pages
+    // say them): its latest words in the knob's place, said once still.
+    if (const auto at = plugin_screen_place(snap.project, ui); at.entry >= 0 && at.area == 0 && ui.plugin_panel.said_serial && ui.plugin_panel.said[0])
+        view.knob = ui.plugin_panel.said;
     if (auto text = reader.next(view, now, voice.quit_hint); !text.empty()) voice.say(text);
 }
 

@@ -134,6 +134,10 @@ Where MoveLayer::where_in(const Context& c) {
 // ---------------------------------------------------------------- input
 
 void MoveLayer::input(const MoveInput& e, uint32_t now) {
+    if (page_input(e, now)) {
+        processed_ns.store(e.timestamp_ns, std::memory_order_release);
+        return;
+    }
     // Shift is the MPC's Shift as it goes down and up (the table reads it held too; its lock is Gestures').
     if (e.kind == MoveInput::Kind::Button && e.button() == move_surface::Button::Shift) {
         shift_down = e.down;
@@ -181,6 +185,31 @@ void MoveLayer::input(const MoveInput& e, uint32_t now) {
     // What the pads do now, for the audio thread's next press; and this control taken.
     if (deliver) shell.view([&](const Context& c) { publish_direct(c, where_in(c)); return 0; });
     processed_ns.store(e.timestamp_ns, std::memory_order_release);
+}
+
+// A module's own page (Canvas: a Schwung module's, entered from the Device View), as Schwung's shim hands the Move to
+// its shadow UI: the knobs' touches to it (its knob overlay), the pads too, and while its keyboard has them
+// (screen_key_pads) to it alone, playing nothing; their pressure then too. True: the page took it alone. A press it
+// took alone has its let-go and pressure go to it alone, wherever the app is by then.
+bool MoveLayer::page_input(const MoveInput& e, uint32_t now) {
+    using Kind = MoveInput::Kind;
+    const bool knob_touch = e.kind == Kind::Touch && e.index < move_surface::knobs;
+    if (!deliver || !(knob_touch || e.kind == Kind::Pad || e.kind == Kind::Pressure)) return false;
+    const uint32_t bit = e.kind != Kind::Touch && e.index < move_surface::pads ? 1u << e.index : 0u;
+    bool taken = false;
+    look(now, [&](Context& c) {
+        if (where_in(c).screen != Screen::Canvas) return;
+        if (knob_touch) { c.plugin_screen_touch(e.index, e.down); return; }
+        const bool pressure = e.kind == Kind::Pressure;
+        const int value = pressure ? e.value : e.down ? std::max<int>(1, e.value) : 0;
+        taken = c.plugin_screen_pad(pressure, e.index, value);
+    });
+    if (e.kind == Kind::Pad && e.down && taken) page_pads |= bit;
+    if (bit && (page_pads & bit)) {
+        if (e.kind == Kind::Pad && !e.down) page_pads &= ~bit;
+        return true;
+    }
+    return taken;
 }
 
 void MoveLayer::tick(uint32_t now) {

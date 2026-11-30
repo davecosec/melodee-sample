@@ -15,6 +15,7 @@
 #include "melodee/shell/context.h"
 #include "melodee/shell/ask.h"
 #include "melodee/shell/delete_jobs.h"
+#include "melodee/shell/device_view.h"
 #include "melodee/engine/effect_info.h"
 #include "melodee/engine/engine_host.h"
 #include "melodee/model/scales.h"
@@ -26,6 +27,7 @@
 #include "melodee/shell/screen_view.h"
 #include "melodee/shell/stage_map.h"
 #include "melodee/shell/track_copy.h"
+#include "melodee/shell/undo_scope.h"
 #include "melodee/ui/tokens.h"
 #include <algorithm>
 #include <utility>
@@ -382,6 +384,70 @@ bool Context::plugin_screen_knob(unsigned index, int delta) {
     return true;
 }
 
+bool Context::plugin_screen_touch(unsigned index, bool down) {
+    const auto at = plugin_screen_place(project, ui);
+    if (at.entry < 0 || at.area != 0 || !plugins || !ui.plugin_panel.screen || index >= 8) return false;
+    if (!(plugins->screen_keys(unsigned(at.entry)) & screen_key_knobs)) return false;
+    plugins->screen_input(unsigned(at.entry), {ScreenKey::Touch, down ? 1 : 0, ui.shift, uint8_t(index)});
+    return true;
+}
+
+bool Context::plugin_screen_pad(bool pressure, unsigned index, int value) {
+    const auto at = plugin_screen_place(project, ui);
+    if (at.entry < 0 || at.area != 0 || !plugins || !ui.plugin_panel.screen || index >= 32) return false;
+    const uint8_t keys = plugins->screen_keys(unsigned(at.entry));
+    if (!(keys & screen_key_knobs)) return false;
+    const bool taken = keys & screen_key_pads;
+    if (pressure && !taken) return false; // a pad pressed harder is the track's, unless the pads are the page's keys
+    plugins->screen_input(unsigned(at.entry), {pressure ? ScreenKey::Pressure : ScreenKey::Pad, int32_t(value), ui.shift, uint8_t(index)});
+    return taken;
+}
+
+// What a plug-in's own page asked of Melodee (a Schwung module's Module page), done to that plug-in while its page is
+// still the one in view: Swap loads the file in its place (no REPLACE asked: it was picked on its own page; one undo
+// step brings the old one back), Remove takes it out (one undo step), Sample opens the selected track's AUTO SAMPLE.
+void Context::plugin_page_action(unsigned entry, const ScreenAction& action) {
+    const auto at = plugin_screen_place(project, ui);
+    if (at.entry < 0 || unsigned(at.entry) != entry || at.area != 0) return;
+    const bool instrument = ui.page == PageId::Stage; // PANEL on its PLUGIN track; else an effect's full page
+    const unsigned chain = instrument ? 0u : page_chain(project, ui);
+    const unsigned slot = instrument ? 0u : ui.fx_cursor[UiState::cursor_of(chain)];
+    switch (action.kind) {
+    case ScreenAction::Kind::Swap: {
+        const PluginFile file = describe_plugin(action.path);
+        ui.plugin_target = instrument ? UiState::PluginTarget::Instrument : UiState::PluginTarget::Effect;
+        ui.plugin_chain = uint8_t(chain);
+        ui.plugin_slot = uint8_t(slot);
+        ui.plugin_back = instrument ? PageId::Stage : ui.page;
+        ui.plugin_replace = true;
+        const bool panel = ui.fx_panel, device = ui.fx_panel_device;
+        choose_plugin(file);
+        if (!instrument) { ui.fx_panel = panel; ui.fx_panel_device = device; } // the new one's full page, where its screen comes up
+        break;
+    }
+    case ScreenAction::Kind::Remove:
+        if (instrument) {
+            plugin_screen_leave();
+            remove_sound(*this, ui.track); // the plug-in out, the track stays: one undo step
+            break;
+        }
+        { // the chain's undo step, made on its page; the rest close up, then out to where its page was entered from
+            PageEdit step(*this, SurfaceButton::WheelPush, false);
+            set_effect(chain, slot, EffectKind::None);
+            step.finish();
+        }
+        plugin_screen_leave();
+        ui.device_focus = uint8_t(std::min<size_t>(ui.device_focus, device_items(project, ui).size() - 1));
+        break;
+    case ScreenAction::Kind::Sample:
+        if (!instrument) break;
+        plugin_screen_leave();
+        open_auto_sheet();
+        break;
+    case ScreenAction::Kind::None: break;
+    }
+}
+
 bool Context::plugin_screen_back() {
     const auto at = plugin_screen_place(project, ui);
     if (at.entry < 0 || at.area != 0) return false;
@@ -457,6 +523,10 @@ void Context::plugins_tick(uint32_t at) {
         // Back at the top of the page in view (plugin_screen_back()): out of it, if it is still the one in view.
         if (const uint32_t left = plugins->take_screens_left(); view.entry < max_plugins && (left >> view.entry) & 1u && view.area == 0)
             plugin_screen_leave();
+        static std::vector<std::pair<unsigned, ScreenAction>> actions; // the MIDI thread's, its room kept
+        actions.clear();
+        plugins->take_screen_actions(actions);
+        for (const auto& [entry, action] : actions) plugin_page_action(entry, action);
     }
     companion_requests();
     // The cards' texts twenty times a second; at once for another plug-in in focus, so a track whose plug-in draws its

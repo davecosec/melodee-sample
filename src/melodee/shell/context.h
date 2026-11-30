@@ -410,6 +410,13 @@ public:
     // A knob turned on a plug-in's own page that takes the knobs (screen_key_knobs): `index` 0-2 K1-K3, 3-5 their
     // Shift cards, handed to it. False: the page in view takes none (the cards' own job then).
     bool plugin_screen_knob(unsigned index, int delta);
+    // A knob touched or let go, and a pad (pressed: `value` its velocity; let go: 0; `pressure`: pressed harder), on
+    // such a page: handed to it (Schwung's knob overlay, its keyboard on the pads). plugin_screen_pad() true: the
+    // page has the pads as its keys now (screen_key_pads), so the pad plays nothing; a pad pressed harder goes to the
+    // page only then.
+    bool plugin_screen_touch(unsigned index, bool down);
+    bool plugin_screen_pad(bool pressure, unsigned index, int value);
+    void plugin_page_action(unsigned entry, const ScreenAction& action); // a page's ask (plugins_tick())
     // Back on a plug-in's own page (its page under B1-B3, or an effect's full page): to the page where it takes Back
     // (screen_key_back), which goes up a level or, at its top, has the shell leave it (plugins_tick()); elsewhere the
     // page is left at once. False: no such page in view.

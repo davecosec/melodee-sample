@@ -67,6 +67,7 @@ public:
 private:
     using Clock = bindings::Gestures::Clock;
     void use(const bindings::Use& u, uint32_t now);
+    bool page_input(const MoveInput& e, uint32_t now); // a module's own page's knob touches and pads (Canvas)
     bool run(bindings::Job job, const bindings::Use& u, const bindings::Where& w, uint32_t now);
 
     // MPC surface events, to the shell.
@@ -112,6 +113,7 @@ private:
     int volume_position = 100; // the Volume knob as the MPC's absolute main volume, 0-127
     int fader_position = 64;   // knob 7 as the MPC's absolute fader, 0-127
     std::array<int8_t, move_surface::pads> sounding {}; // the shell pad (0-31) a Move pad holds down + 1, 0 none
+    uint32_t page_pads = 0;    // the Move pads (a bit each) whose press went to a module's page alone (its keyboard)
     std::array<std::atomic<uint32_t>, move_surface::pads> direct {}; // valid | track << 16 | key, 0 none (direct_pads.cpp)
     std::atomic<uint8_t> direct_response {1};
     std::atomic<uint64_t> processed_ns {0}; // the last control's stamp the MIDI thread has taken

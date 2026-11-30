@@ -149,4 +149,17 @@ void clear_track(Context& c, unsigned t) {
     c.edits.push(std::move(edit));
 }
 
+void remove_sound(Context& c, unsigned t) {
+    t %= track_count;
+    if (c.project.tracks[t].engine == EngineKind::None) return;
+    c.close_gesture();
+    std::string what = "Remove T" + std::to_string(t + 1) + " sound";
+    Edit edit = c.begin_edit(what.c_str(), t, -1, false);
+    edit.track_before = std::make_unique<TrackState>(track_state(c, t));
+    c.load_sound(t, EngineKind::None, 0);
+    edit.track_after = std::make_unique<TrackState>(track_state(c, t));
+    c.edits.push(std::move(edit));
+    c.dirty = true;
+}
+
 } // namespace melodee
