@@ -25,6 +25,12 @@ PageDraw page_draw(PageId page) {
     case PageId::Project: return draw_projects;
     case PageId::SettingsPage: return draw_settings;
     case PageId::Workflow: return draw_workflow;
+    case PageId::Chop: return draw_chop;
+    case PageId::Record: return draw_record;
+    case PageId::Tempo: return draw_tempo;
+    case PageId::Keys: return draw_keys;
+    case PageId::Looper: return draw_looper;
+    case PageId::Print: return draw_print;
     default: return nullptr;
     }
 }

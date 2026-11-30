@@ -26,5 +26,11 @@ void draw_plugin_presets(Screen& s, const Snapshot& snap);
 void draw_projects(Screen& s, const Snapshot& snap);
 void draw_settings(Screen& s, const Snapshot& snap);
 void draw_workflow(Screen& s, const Snapshot& snap);
+void draw_chop(Screen& s, const Snapshot& snap);       // sampling and the rest (page_sampler.cpp)
+void draw_record(Screen& s, const Snapshot& snap);
+void draw_tempo(Screen& s, const Snapshot& snap);
+void draw_keys(Screen& s, const Snapshot& snap);
+void draw_looper(Screen& s, const Snapshot& snap);
+void draw_print(Screen& s, const Snapshot& snap);
 
 } // namespace melodee::move_screens
