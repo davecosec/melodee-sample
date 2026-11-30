@@ -69,6 +69,12 @@ void meter(Screen& s, int x, int y, int w, int h, float left, float right, float
 // A black box with a frame over what is under it.
 void sheet(Screen& s, int x, int y, int w, int h);
 
+// Words broken at spaces into lines that each fit `w` (Regular, else Narrow), at most `most`; a word longer than a
+// line is cut. `face` says which face they fit in.
+std::vector<std::string> wrap(std::string_view text, int w, int most, Face* face = nullptr);
+// The same drawn from (x, y), `line_h` apart; returns the lines drawn.
+int paragraph(Screen& s, int x, int y, int w, std::string_view text, int most, int line_h = 9, bool ink = true);
+
 // Small signs, 5 x 7 (a triangle for play, a square for stop, the record dot, a folder, a star, a lock, an arrow).
 enum class Sign : uint8_t { Play, Stop, Rec, Folder, Star, Lock, Right, Left, Up, Down, Check, Speaker, Note, Loop, Plus };
 void sign(Screen& s, int x, int y, Sign sign, bool ink = true);

@@ -164,6 +164,41 @@ void sheet(Screen& s, int x, int y, int w, int h) {
     s.frame(x, y, w, h);
 }
 
+std::vector<std::string> wrap(std::string_view text, int w, int most, Face* used) {
+    for (Face face : {Face::Regular, Face::Narrow}) {
+        std::vector<std::string> lines;
+        std::string line;
+        bool fits = true;
+        size_t at = 0;
+        while (at < text.size()) {
+            size_t end = text.find(' ', at);
+            if (end == std::string_view::npos) end = text.size();
+            const std::string word(text.substr(at, end - at));
+            at = end + 1;
+            if (word.empty()) continue;
+            const std::string joined = line.empty() ? word : line + " " + word;
+            if (text_width(joined, face) <= w) { line = joined; continue; }
+            if (!line.empty()) lines.push_back(line);
+            line = word;
+            if (text_width(line, face) > w) { fits = false; line = std::string(fitting(line, w, face)); }
+        }
+        if (!line.empty()) lines.push_back(line);
+        if (int(lines.size()) > most) { fits = false; lines.resize(size_t(std::max(most, 0))); }
+        if (fits || face == Face::Narrow) {
+            if (used) *used = face;
+            return lines;
+        }
+    }
+    return {};
+}
+
+int paragraph(Screen& s, int x, int y, int w, std::string_view text, int most, int line_h, bool ink) {
+    Face face = Face::Regular;
+    const auto lines = wrap(text, w, most, &face);
+    for (size_t n = 0; n < lines.size(); ++n) s.text(x, y + int(n) * line_h, lines[n], face, 1, ink);
+    return int(lines.size());
+}
+
 void sign(Screen& s, int x, int y, Sign sign, bool ink) {
     static const char* const shapes[][7] {
         {"#....", "##...", "###..", "####.", "###..", "##...", "#...."}, // Play

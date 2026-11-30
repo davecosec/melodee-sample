@@ -15,7 +15,7 @@ struct PageLook {
     std::string tag, name;
 };
 PageLook page_look(const Snapshot& s);
-std::string engine_tag(const Track& t);                  // KIT, KEYS, MIDI, AUD, a synth's first letters; ---- empty
+std::string engine_tag(const Project& p, const Track& t); // KIT, KEYS, MIDI, AUD, a plug-in's or synth's first letters; ---- empty
 std::string track_name(const Snapshot& s, unsigned track); // its name in Title Case, "Empty"
 std::string pad_name(const Snapshot& s, unsigned pad);    // a kit pad: A05, and its sample's name after it where it has one
 std::string pad_label(unsigned pad);                      // A05

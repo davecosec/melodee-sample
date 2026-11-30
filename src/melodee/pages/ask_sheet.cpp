@@ -5,6 +5,7 @@
 // two short plain lines saying what goes and whether undo brings it back,
 // what it is about as a chip at the foot, and the undo keys when it can be
 // undone; B1 CANCEL, B3 the verb in REC.
+#include "melodee/pages/ask_words.h"
 #include "melodee/pages/common.h"
 #include "melodee/engine/engine_info.h"
 #include "melodee/shell/ask.h"
@@ -26,14 +27,17 @@ juce::String count_of(unsigned n, const char* one, const char* many) { return ju
 
 } // namespace
 
-void draw_ask_sheet(Paint& p, const Snapshot& s) {
+bool ask_words(const Snapshot& s, AskWords& words) {
     using Ask = UiState::Ask;
     const auto& t = s.track();
     unsigned track = s.ui.track % track_count, playing = t.pattern % pattern_count;
-    ConfirmSheet sheet;
-    juce::String verb = "ERASE", cancel = "CANCEL", middle; // middle: B2, a second way to do it (New project's KIT)
-    Icon verb_glyph = Icon::Trash;
-    juce::Colour accent = colour::rec; // the verb's: red for a loss
+    words = AskWords {};
+    ConfirmSheet& sheet = words.sheet;
+    juce::String& verb = words.verb;
+    juce::String& cancel = words.cancel;
+    juce::String& middle = words.middle; // B2, a second way to do it (New project's KIT)
+    Icon& verb_glyph = words.verb_glyph;
+    juce::Colour& accent = words.accent; // the verb's: red for a loss
     const juce::String undo_line = "Undo brings them back.";
     switch (s.ui.ask) {
     case Ask::EraseKeyEvents: { // Erase + a pad
@@ -197,9 +201,20 @@ void draw_ask_sheet(Paint& p, const Snapshot& s) {
         verb = "UNFREEZE"; verb_glyph = Icon::Snow; accent = colour::ice;
         break;
     }
-    default: return;
+    default: return false;
     }
+    return true;
+}
 
+void draw_ask_sheet(Paint& p, const Snapshot& s) {
+    AskWords words;
+    if (!ask_words(s, words)) return;
+    const auto& sheet = words.sheet;
+    const auto& verb = words.verb;
+    const auto& cancel = words.cancel;
+    const auto& middle = words.middle;
+    const auto verb_glyph = words.verb_glyph;
+    const auto accent = words.accent;
     p.fill(0, zone::soft_y, zone::width, zone::soft_h, colour::bg);
     { // the key the wheel is on, on a raised chip (Push presses it)
         float column = zone::width / 3.0f, x = (s.ui.ask_pick == 2 ? 2 : 0) * column;

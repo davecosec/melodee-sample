@@ -40,14 +40,17 @@ PageLook page_look(const Snapshot& s) {
     return look;
 }
 
-std::string engine_tag(const Track& t) {
+std::string engine_tag(const Project& p, const Track& t) {
     switch (t.engine) {
     case EngineKind::None: return "----";
     case EngineKind::Sampler: return "KIT";
     case EngineKind::Keygroup: return "KEYS";
     case EngineKind::Midi: return "MIDI";
     case EngineKind::Audio: return "AUD";
-    case EngineKind::Plugin: return "PLUG";
+    case EngineKind::Plugin: { // the plug-in by its name, as the picker named it
+        const auto& ref = p.plugins[t.plugin % max_plugins];
+        return ref.used() && ref.name[0] ? fit_label(ref.name, rail_w) : "PLUG";
+    }
     default: return shorten(engine_info(t.engine).name, 4);
     }
 }
@@ -79,7 +82,7 @@ std::string bpm_text(unsigned tenths) {
 std::string number(int n) { return std::to_string(n); }
 
 void track_rail(Screen& s, const Snapshot& snap, std::string_view top) {
-    rail(s, top, number(snap.ui.track % track_count + 1), engine_tag(snap.track()));
+    rail(s, top, number(snap.ui.track % track_count + 1), engine_tag(snap.project, snap.track()));
 }
 
 std::string card_value(const ui::KnobCard& c) {

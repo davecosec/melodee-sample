@@ -3316,6 +3316,16 @@ const MovePreview move_previews[] {
     {"move-knob", "stage", [](Shell&, Snapshot& s) { s.ui.turning = 0; s.ui.turned_at = s.now - 100; }},
     {"move-knob-shift", "stagekitmix", [](Shell&, Snapshot& s) { s.ui.turning = 1; s.ui.last_pot_shift = true; s.ui.turned_at = s.now - 100; }},
     {"move-fader", "stagekitmix", [](Shell&, Snapshot& s) { s.ui.fader_moved_at = s.now - 100; }},
+    // The overlays a Move opens (melodee/move/): a device's options sheets, the sixteen tracks latched, TRACK COLOUR,
+    // the typing strip part way through a name.
+    {"move-options-browser", "samples", [](Shell&, Snapshot& s) { s.ui.options = UiState::Options::Browser; s.ui.options_row = 1; }},
+    {"move-options-punch", "punch", [](Shell&, Snapshot& s) { s.ui.options = UiState::Options::Punch; s.ui.options_row = 2; }},
+    {"move-options-slice", "chop", [](Shell&, Snapshot& s) { s.ui.options = UiState::Options::Slice; }},
+    {"move-options-sample", "trim", [](Shell&, Snapshot& s) { s.ui.options = UiState::Options::Sample; s.ui.options_row = 3; }},
+    {"move-tracks", "stage", [](Shell&, Snapshot& s) { s.ui.tracks_shown = UiState::TracksShown::Latched; s.ui.track = 4; }},
+    {"move-colour", "stage", [](Shell&, Snapshot& s) { s.ui.colour_sheet = true; s.ui.colour_track = 2; s.ui.track = 2; }},
+    {"move-typing", "name", [](Shell&, Snapshot& s) { s.ui.name.strip = 7; }},
+    {"move-typing-ok", "name", [](Shell&, Snapshot& s) { s.ui.name.strip = uint8_t(NameEntry::strip_count - 1); }},
 };
 
 // --melodee-move-preview DIR [NAME...]: every preview state (the MPC's previews' and move_previews') as the Move
