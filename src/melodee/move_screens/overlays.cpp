@@ -9,6 +9,7 @@
 #include "melodee/pages/ask_words.h"
 #include "melodee/pages/common.h"
 #include "melodee/shell/history_list.h"
+#include "melodee/shell/mixer_channels.h"
 #include "melodee/shell/levels_keys.h"
 #include "melodee/shell/menu.h"
 #include "melodee/shell/mute_mode.h"
@@ -19,6 +20,8 @@
 #include "melodee/shell/update.h"
 #include "melodee/ui/shades.h"
 #include <algorithm>
+#include <cmath>
+#include <cstdio>
 #include <cstring>
 
 namespace melodee::move_screens {
@@ -367,6 +370,31 @@ void name_sheet(Screen& s, const Snapshot& snap) {
     detail(s, "PUSH TYPE", "BACK");
 }
 
+// The Volume knob touched, or turned or let go a moment ago (the Move's own shows its meter as it turns).
+bool main_meter_shown(const Snapshot& snap) {
+    return snap.ui.volume_touched || (snap.ui.volume_shown_at && snap.now - snap.ui.volume_shown_at < touched_ms);
+}
+
+// The main meter, as the Move's own: what goes out after the main volume, left and right, its peak in dB large,
+// marks at -24, -12, -6, -3 and 0 dB, and the volume along the foot.
+void main_meter(Screen& s, const Snapshot& snap) {
+    const auto& out = snap.strips[master_chain];
+    const float sides[2] {out.left * snap.main_volume, out.right * snap.main_volume};
+    const float loudest = std::max(sides[0], sides[1]);
+    auto fraction = [](float peak) { return peak <= 1e-5f ? 0.0f : std::clamp((20.0f * std::log10(peak) + 30.0f) / 30.0f, 0.0f, 1.0f); };
+    rail(s, "OUT", {}, "DB");
+    char text[16];
+    if (loudest <= 1e-5f) std::snprintf(text, sizeof text, "-INF");
+    else std::snprintf(text, sizeof text, "%.1f", double(20.0f * std::log10(loudest)));
+    s.label(body_x, 2, body_w, text, Align::Centre, true, 2);
+    const int w = body_w - 4;
+    meter(s, body_x + 2, 22, w, 16, fraction(sides[0]), fraction(sides[1]));
+    for (int db : {-24, -12, -6, -3, 0}) s.vline(body_x + 2 + (w - 1) * (db + 30) / 30, 39, 2);
+    // The knob's place, 0-100, as the volume's square taper (surface/controls.h) puts it.
+    const int place = int(std::lround(std::sqrt(std::max(snap.main_volume, 0.0f)) * 100.0f));
+    detail(s, "Volume", number(place));
+}
+
 } // namespace
 
 void draw_overlays(Screen& s, const Snapshot& snap) {
@@ -376,6 +404,11 @@ void draw_overlays(Screen& s, const Snapshot& snap) {
     const bool tracks = track_overlay_shown(ui);
     const bool sheet = ui.name.open() || ui.exit_open;
     const bool asked = ui.ask != UiState::Ask::None;
+    if (!sheet && !asked && main_meter_shown(snap)) { // over the page and its sheets, as the Move's own
+        s.clear();
+        main_meter(s, snap);
+        return;
+    }
     if (tracks && !sheet) track_overlay(s, snap);
     if (!sheet && asked) ask_sheet(s, snap);
     if (!sheet && !tracks && !asked && !ui.menu) {

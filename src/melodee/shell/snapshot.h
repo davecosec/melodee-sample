@@ -66,6 +66,7 @@ struct Snapshot {
     std::array<PlayHead, HeadTrail::size> heads {};
     std::array<GrainPlace, GrainTrail::size> grains {}; // a cloud's grains heard now, and the marks of those just gone
     float compression = 0;                   // dB the master compressor takes off now (parity phase 7)
+    float main_volume = 0;                   // the main volume's gain now (Shell::volume()), after the master strip
     std::array<CompColumn, comp_columns> comp_trail {}; // what it heard and took off, a column every comp_column_ms, oldest first
     // The mixer (docs/MIXER_PLAN.md): each strip's meter by strip number (each side's peak after its level, pan and
     // mute; its compressor's gain reduction, dB), and the selected track's strip's level and reduction over time.

@@ -242,6 +242,11 @@ struct UiState {
     // and whether it has met the value it drives (takeover), when it last moved (its card shows a moment).
     Pot fader;
     uint32_t fader_moved_at = 0;
+    // The Move's Volume knob (move/move_jobs.cpp; the MPC's is a pot with its own marks): when it last turned or was
+    // let go (ms, 0 never), and whether it is touched. The Move shows the main meter while it is touched and a
+    // moment after (move_screens/overlays.cpp).
+    uint32_t volume_shown_at = 0;
+    bool volume_touched = false;
     uint8_t midi_cursor = 0;                  // MIDI Config: the row under the cursor (shell/midi_config_rows.h)
     uint8_t midi_learn_row = 0;               // and the Remote CC row Push is learning, until midi_learn_until (ms; 0 none)
     uint32_t midi_learn_until = 0;

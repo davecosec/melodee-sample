@@ -1222,6 +1222,7 @@ void Shell::snapshot(Snapshot& out, uint32_t now) {
     out.heads = trail.heads();
     out.grains = trail.grains();
     out.compression = host.compression();
+    out.main_volume = main_volume.load(std::memory_order_relaxed);
     {
         float level = -90, reduce = 0;
         host.compressor_activity(level, reduce);

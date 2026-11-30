@@ -159,6 +159,12 @@ void MoveLayer::input(const MoveInput& e, uint32_t now) {
             }
         }
     }
+    // The Volume knob let go: its meter stays a moment (move_screens/overlays.cpp).
+    if (e.kind == MoveInput::Kind::Touch && e.index == move_surface::touch_volume && !e.down)
+        look(now, [&](Context& c) {
+            if (c.ui.volume_touched) c.ui.volume_shown_at = std::max(now, 1u);
+            c.ui.volume_touched = false;
+        });
     // Copy let go: no copy waits for its target any more.
     if (e.kind == MoveInput::Kind::Button && e.button() == move_surface::Button::Copy && !e.down) {
         copy_from = copy_step = -1;

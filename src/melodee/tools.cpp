@@ -3353,6 +3353,12 @@ const MovePreview move_previews[] {
     {"move-knob", "stage", [](Shell&, Snapshot& s) { s.ui.turning = 0; s.ui.turned_at = s.now - 100; }},
     {"move-knob-shift", "stagekitmix", [](Shell&, Snapshot& s) { s.ui.turning = 1; s.ui.last_pot_shift = true; s.ui.turned_at = s.now - 100; }},
     {"move-fader", "stagekitmix", [](Shell&, Snapshot& s) { s.ui.fader_moved_at = s.now - 100; }},
+    // The Volume knob touched or turned: the main meter, playing, and with nothing heard.
+    {"move-volume", "stagekitmix", [](Shell&, Snapshot& s) {
+         s.ui.volume_touched = true; s.main_volume = 0.7f; s.playing = true;
+         s.strips[master_chain] = {0.8f, 0.55f, 0.0f};
+     }},
+    {"move-volume-quiet", "stage", [](Shell&, Snapshot& s) { s.ui.volume_shown_at = s.now - 100; s.main_volume = 0.0f; }},
     // The overlays a Move opens (melodee/move/): a device's options sheets, the sixteen tracks latched, TRACK COLOUR,
     // the typing strip part way through a name.
     {"move-options-browser", "samples", [](Shell&, Snapshot& s) { s.ui.options = UiState::Options::Browser; s.ui.options_row = 1; }},

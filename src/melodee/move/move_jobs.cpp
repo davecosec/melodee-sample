@@ -253,7 +253,7 @@ bool MoveLayer::knob_job(Job job, const Use& u, const Where& w, uint32_t now) {
         return true; // knob 8: none (Kerem, 2026-11-30)
     }
     case J::ShowKnob: look(now, [](Context& c) { c.ui.card_fine = -1; }); return true; // drawn by the Move's pages (phase 3)
-    case J::ShowMeter: return true;
+    case J::ShowMeter: look(now, [](Context& c) { c.ui.volume_touched = true; }); return true; // let go: input()
     case J::DeleteMotion: {
         if (u.index >= 6) return true;
         const unsigned card = unsigned(u.index % 3);
@@ -273,6 +273,7 @@ bool MoveLayer::knob_job(Job job, const Use& u, const Where& w, uint32_t now) {
         event.input.index = uint8_t(SurfaceControl::MainVolume);
         event.input.value = uint8_t(volume_position);
         send(event, now);
+        look(now, [&](Context& c) { c.ui.volume_shown_at = std::max(now, 1u); }); // the main meter a moment
         return true;
     }
     default: return false;
