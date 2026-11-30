@@ -34,5 +34,19 @@ void draw_looper(Screen& s, const Snapshot& snap);
 void draw_print(Screen& s, const Snapshot& snap);
 void draw_pads(Screen& s, const Snapshot& snap);
 void draw_scenes(Screen& s, const Snapshot& snap);
+void draw_pad_page(Screen& s, const Snapshot& snap);   // the rest (page_rest.cpp)
+void draw_edit(Screen& s, const Snapshot& snap);
+void draw_roll(Screen& s, const Snapshot& snap);
+void draw_motion(Screen& s, const Snapshot& snap);
+void draw_input_config(Screen& s, const Snapshot& snap);
+void draw_mod(Screen& s, const Snapshot& snap);
+void draw_time_correct(Screen& s, const Snapshot& snap);
+void draw_compressor(Screen& s, const Snapshot& snap);
+void draw_fader(Screen& s, const Snapshot& snap);
+void draw_midi_config(Screen& s, const Snapshot& snap);
+void draw_card_access(Screen& s, const Snapshot& snap);
+void draw_auto_sample(Screen& s, const Snapshot& snap);
+void draw_stems(Screen& s, const Snapshot& snap);
+void draw_about(Screen& s, const Snapshot& snap);
 
 } // namespace melodee::move_screens

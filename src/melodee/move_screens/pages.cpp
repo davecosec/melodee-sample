@@ -33,6 +33,22 @@ PageDraw page_draw(PageId page) {
     case PageId::Print: return draw_print;
     case PageId::Pads: return draw_pads;
     case PageId::Scenes: return draw_scenes;
+    case PageId::PadPage: case PageId::PlayPage: case PageId::EnvelopePage: case PageId::FilterPage: case PageId::FollowPage:
+    case PageId::CloudPage: case PageId::LayersPage: case PageId::PadMix: case PageId::PadFilterPage: case PageId::FilterEnvPage:
+        return draw_pad_page;
+    case PageId::Edit: return draw_edit;
+    case PageId::Roll: return draw_roll;
+    case PageId::Motion: return draw_motion;
+    case PageId::InputConfig: return draw_input_config;
+    case PageId::ModPage: return draw_mod;
+    case PageId::TimeCorrect: return draw_time_correct;
+    case PageId::Compressor: return draw_compressor;
+    case PageId::FaderPage: return draw_fader;
+    case PageId::MidiConfig: return draw_midi_config;
+    case PageId::CardAccess: return draw_card_access;
+    case PageId::AutoSample: return draw_auto_sample;
+    case PageId::Stems: return draw_stems;
+    case PageId::About: return draw_about;
     default: return nullptr;
     }
 }
