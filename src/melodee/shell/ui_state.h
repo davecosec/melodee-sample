@@ -204,7 +204,22 @@ struct UiState {
     // A device's track buttons (Ableton Move's four): the bank of four tracks they pick from, and Session's grid
     // over it, eight patterns a page (shell/session_grid.h).
     uint8_t track_bank = 0, session_page = 0;
+    // The sixteen tracks over the page (the track overlay, pages/track_grid.cpp), for a device's track buttons:
+    // Held while one is held (Ableton Move's peek, the steps picking), Latched by Shift + Note/Session until again.
+    enum class TracksShown : uint8_t { None, Held, Latched };
+    TracksShown tracks_shown = TracksShown::None;
+    // The pads in view moved (Ableton Move's Shift + Plus / Minus, melodee/move/): a note track's pads `pad_shift`
+    // notes of the key up or down (semitones on Chromatic); a kit's 32 pads `kit_rows` rows of four past its bank's
+    // first pad (0-3; the bank itself is the kit's). Neither is kept with the project.
+    int8_t pad_shift = 0;
+    uint8_t kit_rows = 0;
     int16_t step_cursor = 0, held_step = -1;
+    // A step held on a page with no steps of its own (a device's step buttons): its cards are its locks, or with
+    // `held_trig` its notes' TRIG (ratchet, ramp, condition), until it is let go.
+    bool held_trig = false;
+    // A card shown in full (a device's touch knobs, Shift + a knob touched): 0-2, the Shift row's 3-5; -1 none.
+    // Its handle (START, END, a slice's cut) is the one in focus, closed in on (shell/zoom_view.h).
+    int8_t card_fine = -1;
     int16_t spare_step = -1; // Step Edit: the caret past the last step, where a step makes the pattern longer (shell/spare_bar.h)
     // Settings > SEQ > Follow (shell/step_edit.cpp seq_follow): the bar (Page) or step (Step) the caret last went to; -1 none.
     int16_t follow_step = -1;

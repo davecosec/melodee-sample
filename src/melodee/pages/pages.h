@@ -15,6 +15,9 @@ void song_chop(Context& c);
 void song_erase(Context& c);
 void song_copy(Context& c); // Shift + Erase: the clip after itself, as DUPLICATE
 bool song_copy_bars(Context& c); // Shift + Erase with a loop range: its bars copied (issue 60); Push then pastes them
+// The clip on lane `from_track` at bar `from_bar` copied onto lane `to_track` at `to_bar` (a device's Copy held + two
+// pads); onto another track's lane its pattern goes too, into that track's first empty one. False when none moved.
+bool song_copy_clip(Context& c, unsigned from_track, unsigned from_bar, unsigned to_track, unsigned to_bar);
 void song_view_all(Context& c);  // PAD BANK tap on Song: every lane at once, or the selected track's again (issue 60)
 // Erase tapped and Shift + Erase on the page in view (shell/erase_copy.h): a chain's effect in focus out, or again
 // after itself; the project under Project's cursor deleted (tapped twice) or duplicated. False with nothing there.

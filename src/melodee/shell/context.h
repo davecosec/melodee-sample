@@ -669,6 +669,7 @@ public:
     void rechop();                                                     // Chop's slices from its type and amount
     Slices type_chop(bool* capped = nullptr) const;                    // what the type and amount cut now (no hand cuts)
     void chop_tap(unsigned pad, uint8_t velocity);                     // Chop: a pad (a slice through its kit pad, or Manual's taps)
+    void chop_play_part(unsigned part);                                // Chop: the region from its sixteenth `part` (0-15) on, heard (a device's steps)
     // Issue 24, slice hits (model/slice_hits.h). Chop's pads: the slice played through its kit pad (all the pad has, and
     // the slice's own Reverse); while Seq Record runs also written as the pad's note with the slice's number; let go,
     // as long as it was held. False: no pad of the track holds Chop's sample (the pad auditions the file instead).
@@ -869,6 +870,7 @@ public:
     // many bars as Settings keeps), each track's into its next empty pattern, which then plays; one undo. Nothing
     // played, or no pattern empty: a notice, and nothing changes.
     void capture();
+    void capture_clear(); // nothing played kept: the next Recall finds none (Ableton Move's Shift + Capture)
     // Transport
     void play(bool external = false);          // external: MIDI clock in's Start (no count-in; the clock leads)
     void play_continue(bool external = false); // Shift + Play: on from where it stopped; external: MIDI Continue, from Song Position

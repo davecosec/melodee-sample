@@ -5,6 +5,7 @@
 #include "melodee/shell/mod_jobs.h"
 #include "melodee/shell/midi_track_jobs.h"
 #include "melodee/shell/context.h"
+#include "melodee/shell/pads_in_view.h"
 #include "melodee/shell/mixer_channels.h"
 #include "melodee/shell/free_length.h"
 #include "melodee/shell/follow_tempo.h"
@@ -393,6 +394,7 @@ void Context::select_track(unsigned t) {
     stage_tick(UINT32_MAX); // a sound still waiting to load lands on the track it was turned on
     ui.track = uint8_t(t % track_count);
     ui.held_step = -1;
+    ui.held_trig = false;
     if (ui.page == PageId::Sounds) ui.sounds_cursor = track().preset;
     if (ui.page == PageId::Edit && track().engine == EngineKind::Plugin) open(PageId::Edit); // to Stage's B1 EDIT
 }
@@ -510,7 +512,7 @@ void Context::play_pad(unsigned pad, uint8_t velocity, bool down) {
             key(pad_keys[pad][0], velocity, true);
             return;
         }
-        unsigned kit = (t.bank % sampler_banks * 16 + pad) % (sampler_banks * 16); // past 15: the next bank (the Move's right 16)
+        unsigned kit = view_kit_pad(t, ui, pad); // past 15: the next bank (the Move's right 16), its rows moved (shell/pads_in_view.h)
         t.last_pad = uint8_t(kit);
         pad_keys[pad][0] = int16_t(sampler_first_note + kit);
         key(pad_keys[pad][0], velocity, true);
@@ -539,7 +541,7 @@ void Context::play_pad(unsigned pad, uint8_t velocity, bool down) {
     if (ui.page == PageId::Sounds) v = ui.audition_velocity;
     std::array<int, notes_per_step> keys {};
     unsigned count = 1;
-    keys[0] = pad_note(project, t, pad).key;
+    keys[0] = shifted_pad_note(project, t, pad, ui.pad_shift).key;
     if (drum_pads(t) && t.engine == EngineKind::Midi) t.last_pad = uint8_t(16 * drum_bank(t) + pad % 16); // the drum PADS' K2 maps (roadmap P4)
     if ((t.chord || t.layout == PadLayout::Prog) && t.layout != PadLayout::Levels) count = chord_notes(project, t, pad, keys); // Prog: the pad's chord
     if (!count) return; // a Prog pad with no chord on it

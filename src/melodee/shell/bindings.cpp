@@ -266,7 +266,8 @@ bool lock_place(const Project& project, const UiState& ui, const Pattern& patter
     unsigned q = pattern.q();
     // Step Edit: a step held (the pads on the steps), or the caret's on LOCK; as long as its longest note on its lane
     // (a step at least)
-    if (ui.page == PageId::StepEdit && (ui.held_step >= 0 || step_set(track, ui.step_cards) == cards_lock)) {
+    // A device's step held on any page (melodee/move/) locks there too.
+    if (ui.held_step >= 0 || (ui.page == PageId::StepEdit && step_set(track, ui.step_cards) == cards_lock)) {
         unsigned st = unsigned(ui.held_step >= 0 ? ui.held_step : std::max<int>(ui.step_cursor, 0)) % pattern.steps();
         tick = st * q; hold = q;
         int lane = steps_lane(track);
@@ -740,6 +741,15 @@ std::array<Binding, 3> trig_cards(const Event& e, bool step) {
             Binding {step ? Kind::StepRamp : Kind::EventRamp, 0, -100, 100, e.ramp},
             Binding {step ? Kind::StepCondition : Kind::EventCondition, 0, 0, int(trig_count) - 1, e.condition}};
 }
+// A step held (a device's step buttons, on any page; Step Edit's STEPS): its locks, or with held_trig its lane's
+// note's TRIG, none when it holds no note.
+std::array<Binding, 3> held_step_cards(const Project& project, const UiState& ui, const Pattern& pattern) {
+    const unsigned st = unsigned(std::max<int>(ui.held_step, 0)) % pattern.steps();
+    if (!ui.held_trig) return lock_cards(project, ui, pattern, st * pattern.q());
+    const int n = lane_event(pattern, st, steps_lane(project.tracks[ui.track % track_count]));
+    if (n < 0) return {};
+    return trig_cards(pattern.events[size_t(n)], true);
+}
 // Patterns' cards, and Seq held's on any page (shell/seq_layer.h): the selected track's pattern,
 // K1 length by the bar, K2 Q, K3 swing; Shift: the length in sixteenths (issue 27), the time signature, the metronome's
 // level (as on the MPC).
@@ -766,6 +776,7 @@ std::array<Binding, 3> shift_bindings(const Project& project, const UiState& ui,
     if (ui.seq_held) return pattern_shift_cards(project, ui, pattern); // Seq held: the pattern's, on any page
     if (ui.pad_bank || ui.copying == UiState::Copying::Tracks) return {}; // Pad Bank held (or a track move): the track's strip has one row
     if (ui.levels_held || ui.levels_sheet) return {}; // 16 Levels held, or its FILE or SET: no Shift row
+    if (ui.held_step >= 0 && ui.page != PageId::StepEdit) return {}; // a device's step held: its locks have no Shift row
     if (auto pads = sample_held_page(project, ui); pads != PageId::Count) { // Sample held: its pads' (Pads, Keys)
         UiState on = ui; on.page = pads; on.sample_held = false;
         return shift_bindings(project, on, pattern);
@@ -936,6 +947,7 @@ std::array<Binding, 3> base_bindings(const Project& project, const UiState& ui, 
                 Binding {Kind::BuildInvert, 0, 0, int(built_inversions) - 1, ui.chord_invert}};
     if (ui.levels_sheet) return {}; // FILE's list, or SET waiting for its pad: no cards
     if (levels_held_cards(project, ui)) return levels_cards(project, track); // 16 Levels held: its settings, on any page
+    if (ui.held_step >= 0 && ui.page != PageId::StepEdit) return held_step_cards(project, ui, pattern); // a device's step held
     if (ui.page == PageId::Looper) { // the Looper (docs/LOOPER.md): LOOPS, the loop tracks' MIX, or the loop's sheet
         unsigned l = ui.loop % loop_tracks;
         const auto& m = project.loop_mix[l];
@@ -1048,7 +1060,8 @@ std::array<Binding, 3> base_bindings(const Project& project, const UiState& ui, 
         unsigned at = unsigned(std::max<int>(ui.step_cursor, 0)) % pattern.steps();
         const unsigned set = step_set(track, ui.step_cards);
         if (sounds_open(ui)) return sound_cards(project, track, pattern, sound_step(ui, pattern)); // the sounds on the pads: the step's
-        if (ui.held_step >= 0) { // STEPS, held: its SOUND row on SOUND, else locks
+        if (ui.held_step >= 0) { // STEPS, held: its SOUND row on SOUND, else locks (TRIG while held_trig)
+            if (ui.held_trig) return held_step_cards(project, ui, pattern);
             if (set == cards_sound) return sound_cards(project, track, pattern, unsigned(ui.held_step) % pattern.steps());
             return lock_cards(project, ui, pattern, unsigned(ui.held_step) % pattern.steps() * pattern.q());
         }

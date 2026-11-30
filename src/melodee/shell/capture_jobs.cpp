@@ -36,6 +36,11 @@ void Context::keep_played(unsigned t, int k, int velocity, bool down) {
     else capture_ring->release(t, k, now, ticks);
 }
 
+void Context::capture_clear() {
+    capture_ring->clear();
+    notice("Capture cleared");
+}
+
 void Context::capture() {
     const auto& set = ui.settings;
     CaptureAsk ask;

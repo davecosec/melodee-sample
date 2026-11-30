@@ -584,6 +584,30 @@ void song_copy(Context& c) {
     if (index >= 0) duplicate(c, index);
 }
 
+bool song_copy_clip(Context& c, unsigned from_track, unsigned from_bar, unsigned to_track, unsigned to_bar) {
+    auto& song = c.project.song;
+    const int index = song.clip_at(from_track % track_count, from_bar);
+    if (index < 0) { c.notice("No clip there"); return false; }
+    Clip copy = song.clips[size_t(index)];
+    const unsigned from = copy.track;
+    copy.track = uint8_t(to_track % track_count);
+    copy.bar = uint16_t(to_bar);
+    if (copy.track != from) { // another lane: its own pattern, a copy of the clip's
+        if (!c.project.tracks[copy.track].used()) { c.notice("Track " + std::to_string(copy.track + 1) + " is empty"); return false; }
+        int into = -1;
+        for (unsigned n = 0; n < pattern_count && into < 0; ++n) if (c.patterns.at[copy.track][n].empty()) into = int(n);
+        if (into < 0) { c.notice("No empty pattern"); return false; }
+        const unsigned tt = copy.track, fp = copy.pattern, tp = unsigned(into);
+        c.edit_pattern(tt, tp, "Copy pattern", [&] { c.copy_pattern(tt, fp, tp, int(from)); });
+        copy.pattern = uint8_t(into);
+    }
+    if (!song.place(copy)) { c.notice("The song is full"); return false; }
+    c.ui.song_cursor = copy.bar;
+    c.ui.song_view = uint16_t(view_of(c.ui));
+    c.sync_song();
+    return true;
+}
+
 void song_erase(Context& c) {
     if (c.ui.jam_sheet) { c.erase_jam(); return; } // JAMS: the picked jam goes (one undo)
     auto& song = c.project.song;

@@ -472,6 +472,7 @@ void steps_pad(Context& c, unsigned pad, uint8_t velocity, bool down) {
     bool tap = c.now - ui.held_since < tap_ms;
     if (!ui.held_created && !ui.held_edited && tap) clear_step(c, st, lane);
     ui.held_step = -1;
+    ui.held_trig = false;
 }
 
 // A step held: its pitch (a kit: the lane's note to the next pad, not onto one already there). False when none is.

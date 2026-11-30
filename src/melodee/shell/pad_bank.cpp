@@ -64,6 +64,17 @@ void step_octave(Context& c, int way) {
 }
 } // namespace
 
+void step_slice_page(Context& c, int way) {
+    auto& ui = c.ui;
+    const unsigned count = ui.slices.count;
+    if (!count) { c.notice("No slices"); return; }
+    const int pages = int((count + slice_page_pads - 1) / slice_page_pads), was = int(ui.chop_slice / slice_page_pads);
+    const int page = std::clamp(was + way, 0, pages - 1);
+    if (page != was) { ui.chop_slice = uint8_t(unsigned(page) * slice_page_pads); ui.chop_fine = false; }
+    const unsigned first = unsigned(page) * slice_page_pads + 1, last = std::min(count, first + slice_page_pads - 1);
+    c.notice("Slices " + std::to_string(first) + "-" + std::to_string(last));
+}
+
 void step_bank(Context& c, int way) {
     auto& t = c.track();
     int banks = drum_pads(t) ? int(drum_banks) : prog_pads(t) ? int(prog_banks) : int(sampler_banks); // Drums pads: A-D, MIDI's notes 36-99; Prog: A-C

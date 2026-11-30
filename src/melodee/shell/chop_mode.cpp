@@ -25,6 +25,20 @@
 
 namespace melodee {
 
+// The region in sixteen parts (Ableton Move's steps on Chop): part `part` on to the region's end, at the kit pad's
+// speed as a slice is heard; a take under way is left alone.
+void Context::chop_play_part(unsigned part) {
+    const uint32_t frames = chop_frames(project, ui);
+    if (!frames || chop_take_playing(project, ui, now)) return;
+    const uint32_t from = std::min(ui.chop_from, frames), to = ui.chop_to && ui.chop_to <= frames ? ui.chop_to : frames;
+    if (to <= from) return;
+    Command c {Command::Type::Audition, ui.track, 0, uint16_t(chop_kit_pad() + 1), 100};
+    c.pad.sample = ui.chop_sample;
+    c.pad.start = from + uint32_t(uint64_t(to - from) * (part % 16) / 16);
+    c.pad.end = to;
+    send(c);
+}
+
 void Context::chop_tap(unsigned pad, uint8_t velocity) {
     auto& sl = ui.slices;
     uint32_t frames = ui.chop_sample < sample_slots ? project.samples[ui.chop_sample].frames : 0;
