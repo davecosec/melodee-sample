@@ -12,6 +12,8 @@
 #include "melodee/console/frame.h"
 #include "melodee/move/move_layer.h"
 #include "melodee/shell/zoom_view.h"
+#include "melodee/shell/device_view.h"
+#include "melodee/shell/workflow.h"
 #include "melodee/shell/input_rows.h"
 #include "melodee/shell/settings.h"
 #include "melodee/console/words.h"
@@ -4240,7 +4242,7 @@ int move_jobs() {
         send(in);
     };
     auto touch = [&](unsigned index, bool down) { MoveInput in; in.kind = MoveInput::Kind::Touch; in.index = uint8_t(index); in.down = down; send(in); };
-    auto shifted = [&](auto&& what) { key(M::Shift, true); what(); key(M::Shift, false); };
+    auto shifted = [&](auto&& what) { now += 400; key(M::Shift, true); what(); key(M::Shift, false); }; // apart: no double press (Shift lock)
     // The mixer (Shift + Step 4): the wheel the channel; Right tracks 9-16, then the second row; Left back.
     shell.console(now, [](Context& c) { c.open(PageId::Stage); c.select_track(0); });
     shifted([&] { tap_step(3); });
@@ -4437,6 +4439,62 @@ int move_jobs() {
     press(M::WheelPush);
     check(ui().input_row == input_gain && ui().input_turning, "the push on GAIN: the wheel turns it");
     shell.console(now, [](Context& c) { c.ui.input_turning = false; c.open(PageId::Stage); });
+    // Workflow (Shift + Step 3): the wheel walks its rows, the push the row's next value, knob 1 a card's.
+    shifted([&] { tap_step(2); });
+    check(ui().page == PageId::Workflow, "Shift + Step 3 opens Workflow");
+    turn(MoveInput::Kind::Wheel, 0, 2);
+    {
+        const bool count_in = ui().settings.count_in;
+        press(M::WheelPush);
+        check(ui().workflow_row == workflow_count_in && ui().settings.count_in != count_in, "Workflow: COUNT-IN switched");
+    }
+    turn(MoveInput::Kind::Wheel, 0, -2);
+    {
+        const int strength = shell.console(now, [](Context& c) { return int(c.pattern().feel.strength); });
+        turn(MoveInput::Kind::Knob, 0, 5);
+        check(shell.console(now, [](Context& c) { return int(c.pattern().feel.strength); }) != strength, "Workflow: knob 1 turns QUANTIZE");
+    }
+    shifted([&] { tap_step(2); });
+    check(ui().page != PageId::Workflow, "Shift + Step 3 again leaves Workflow");
+    // The Device View: the wheel walks the track's items (track 3: its three effects, the plus), Shift + the wheel
+    // Stage's pages; Copy + the push keeps an effect, a push on the plus pastes it; Delete + the push takes it out.
+    shell.console(now, [](Context& c) { c.open(PageId::Stage); c.select_track(2); c.ui.device_focus = 0; });
+    {
+        const auto items = shell.console(now, [](Context& c) { return device_items(c.project, c.ui); });
+        int first_fx = -1;
+        for (size_t n = 0; n < items.size() && first_fx < 0; ++n) if (items[n].kind == DeviceItem::Kind::TrackFx) first_fx = int(n);
+        check(first_fx > 0 && items.back().plus, "the Device View: the track's items, its effects and the plus");
+        turn(MoveInput::Kind::Wheel, 0, first_fx);
+        check(ui().device_focus == first_fx && ui().fx_cursor[UiState::cursor_of(2)] == 0, "the wheel: onto the first effect, Stage on its FX");
+        const unsigned effects = project().tracks[2].fx.count();
+        key(M::Copy, true);
+        press(M::WheelPush);
+        check(ui().fx_copied_chain == 2, "Copy + the push: the effect kept");
+        turn(MoveInput::Kind::Wheel, 0, 10); // to the plus, Copy still held
+        press(M::WheelPush);
+        key(M::Copy, false);
+        check(project().tracks[2].fx.count() == effects + 1 && ui().fx_copied_chain == -1, "a push on the plus, Copy held: pasted there");
+        turn(MoveInput::Kind::Wheel, 0, -1);
+        key(M::Delete, true); press(M::WheelPush); key(M::Delete, false);
+        check(project().tracks[2].fx.count() == effects, "Delete + the push: the effect out");
+        const auto sub = ui().stage_sub[2], group = ui().stage_group[2];
+        shifted([&] { turn(MoveInput::Kind::Wheel, 0, -1); });
+        check(ui().stage_sub[2] != sub || ui().stage_group[2] != group, "Shift + the wheel: Stage's page before");
+    }
+    // The Set Overview (Shift + Step 1): a pad picks, Plus and Minus page, Back with an empty pad picked makes a new
+    // project there (last: the walk's project goes).
+    shifted([&] { tap_step(0); });
+    check(ui().page == PageId::Overview, "Shift + Step 1: the Set Overview");
+    pad(3, true); pad(3, false);
+    check(ui().overview_pick == 3, "a pad picks");
+    press(M::Up);
+    check(ui().overview_page == 1, "Plus: the next 32 pads");
+    press(M::Down);
+    turn(MoveInput::Kind::Wheel, 0, 1);
+    check(layer.last_job() == "PickProject", "the wheel walks the projects");
+    shell.console(now, [](Context& c) { c.ui.overview_pick = 3; });
+    press(M::Back);
+    check(ui().page == PageId::Stage && ui().overview_new == 3, "Back on an empty pad: a new project, there at its first save");
     check(layer.jobs_missing() == 0, "every job reached is done");
     if (layer.jobs_missing()) std::printf("MOVE_JOBS missing: %u, last %s\n", layer.jobs_missing(), layer.last_missing().c_str());
     std::printf("MOVE_JOBS failed=%u\n", failed);

@@ -7,6 +7,8 @@
 #include "melodee/model/slice_banks.h"
 #include "melodee/pages/pages.h"
 #include "melodee/shell/context.h"
+#include "melodee/shell/device_view.h"
+#include "melodee/shell/set_overview.h"
 #include "melodee/shell/input_rows.h"
 #include "melodee/shell/options_sheet.h"
 #include "melodee/shell/pad_bank.h"
@@ -128,6 +130,43 @@ bool MoveLayer::rest_job(Job job, const Use& u, const Where& w, uint32_t now) {
     case J::TypeTurn: look(now, [&](Context& c) { c.ui.name.strip_turn(u.delta); }); return true;
     case J::InputTurn: look(now, [&](Context& c) { input_row_turn(c, u.delta); }); return true;
     case J::InputPush: look(now, [](Context& c) { input_row_push(c); }); return true;
+
+    // ------------------------------------------------ the Set Overview
+    case J::SelectProject: if (u.gesture == Gesture::Press) look(now, [&](Context& c) { overview_pick(c, unsigned(u.index)); }); return true;
+    case J::ProjectOptions:
+        look(now, [&](Context& c) {
+            if (u.control == Control::Pad) overview_pick(c, unsigned(u.index)); // Shift + a pad: its own options
+            overview_confirm(c);                                              // the push: or Delete's question, yes
+        });
+        return true;
+    case J::PickProject: look(now, [&](Context& c) { overview_wheel(c, u.delta); }); return true;
+    case J::ProjectPage: look(now, [&](Context& c) { overview_page_step(c, way); }); return true;
+    case J::ProjectVolume: edit(now, [&](Context& c) { overview_volume(c, u.delta); }); return true;
+    case J::CopyProject: // Copy held: the first pad the project, the next where its copy goes
+        if (copy_from < 0) { copy_from = u.index; return true; }
+        look(now, [&](Context& c) { overview_copy(c, unsigned(copy_from), unsigned(u.index)); });
+        copy_from = -1;
+        return true;
+    case J::DeleteProject: look(now, [&](Context& c) { overview_delete(c, unsigned(u.index)); }); return true;
+    case J::DeleteSelection:
+        look(now, [](Context& c) {
+            if (c.ui.overview_pick < 0) return;
+            c.ui.overview_page = uint16_t(unsigned(c.ui.overview_pick) / overview_pads);
+            overview_delete(c, unsigned(c.ui.overview_pick) % overview_pads);
+        });
+        return true;
+    case J::PreviewProject: look(now, [](Context& c) { overview_preview(c); }); return true;
+
+    // ------------------------------------------------ the Device View
+    case J::Focus: look(now, [&](Context& c) { device_focus(c, u.delta); }); return true;
+    case J::Page: // Shift + the wheel: Stage's pages; on the Looper, LOOPS and MIX
+        look(now, [&](Context& c) {
+            if (w.screen == Screen::Looper) c.ui.looper_view = u.delta > 0 ? 1 : 0;
+            else device_page(c, u.delta);
+        });
+        return true;
+    case J::RemoveEffect: edit(now, [](Context& c) { device_remove(c); }); return true;
+    case J::CopyEffect: edit(now, [](Context& c) { device_copy(c); }); return true;
 
     // ------------------------------------------------ the rest
     case J::ClearRecall: look(now, [](Context& c) { c.capture_clear(); }); return true;

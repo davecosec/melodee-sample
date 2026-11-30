@@ -97,7 +97,8 @@ Where MoveLayer::where(uint32_t now) {
         }
         switch (ui.page) {
         case PageId::Patterns: case PageId::Scenes: w.screen = Screen::Session; return;
-        case PageId::Project: w.screen = Screen::Overview; return;
+        case PageId::Overview: w.screen = Screen::Overview; return;
+        case PageId::Project: case PageId::Workflow: w.screen = Screen::List; return; // the project sheet, the Workflow list
         case PageId::Samples: case PageId::Sounds: case PageId::Plugins: case PageId::PluginPresets: w.screen = Screen::Browser; return;
         case PageId::Chop: w.screen = ui.sheet_open ? Screen::ToPads : Screen::Chop; return;
         case PageId::Record: w.screen = Screen::Sampling; return;
@@ -145,7 +146,10 @@ void MoveLayer::input(const MoveInput& e, uint32_t now) {
         }
     }
     // Copy let go: no copy waits for its target any more.
-    if (e.kind == MoveInput::Kind::Button && e.button() == move_surface::Button::Copy && !e.down) copy_from = copy_step = -1;
+    if (e.kind == MoveInput::Kind::Button && e.button() == move_surface::Button::Copy && !e.down) {
+        copy_from = copy_step = -1;
+        look(now, [](Context& c) { c.ui.fx_copied_chain = -1; }); // the Device View's effect kept for a paste
+    }
     // A pad let go ends what it started, whatever the table says now.
     if (e.kind == MoveInput::Kind::Pad && !e.down && e.index < sounding.size() && sounding[e.index]) {
         const unsigned pad = unsigned(sounding[e.index] - 1);

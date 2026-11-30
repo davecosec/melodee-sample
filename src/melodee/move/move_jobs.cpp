@@ -10,6 +10,8 @@
 #include "melodee/shell/bindings.h"
 #include "melodee/shell/erase_copy.h"
 #include "melodee/shell/context.h"
+#include "melodee/shell/device_view.h"
+#include "melodee/shell/set_overview.h"
 #include "melodee/shell/history_jobs.h"
 #include "melodee/shell/mute_mode.h"
 #include "melodee/shell/new_track.h"
@@ -59,7 +61,7 @@ bool MoveLayer::pad_job(Job job, const Use& u, const Where& w, uint32_t now) {
         look(now, [&](Context& c) { session_launch(c, 3u - unsigned(u.index) / move_surface::pad_columns, unsigned(u.index) % move_surface::pad_columns); });
         return true;
     case J::PlayPad: case J::PlayNote: case J::PlayPitch: case J::RecordPad: case J::KnobFxPad:
-    case J::Punch: case J::FlexPad: case J::SelectProject:
+    case J::Punch: case J::FlexPad:
         if (u.gesture != Gesture::Press) return true; // its let-go: input() ended it
         if (pad < 16) mpc_pad(pad, true, velocity, now); // the page's own pad: lights, modifiers, Seq Record
         else if (job == J::PlayPad || job == J::PlayNote || job == J::PlayPitch) look(now, [&](Context& c) { c.play_pad(pad, velocity, true); });
@@ -153,7 +155,10 @@ bool MoveLayer::step_job(Job job, const Use& u, const Where& w, uint32_t now) {
 bool MoveLayer::door_job(Job job, const Use& u, const Where& w, uint32_t now) {
     (void)u; (void)w;
     switch (job) {
-    case J::Projects: look(now, [](Context& c) { shift_pad(c, 15); }); return true;  // the MPC's Shift + Pad 16
+    case J::Projects: look(now, [](Context& c) { overview_open(c); }); return true; // the Set Overview (shell/set_overview.h)
+    case J::Workflow:
+        look(now, [](Context& c) { if (c.ui.page == PageId::Workflow) c.back(); else c.open(PageId::Workflow); });
+        return true;
     case J::Setup: look(now, [](Context& c) { shift_pad(c, 7); }); return true;      // Shift + Pad 8
     case J::Mixer: // the Mixer, then Knob FX, Pad FX, Flex Beat and the Mixer again
         look(now, [](Context& c) {
@@ -206,6 +211,7 @@ bool MoveLayer::track_job(Job job, const Use& u, const Where& w, uint32_t now) {
     switch (job) {
     case J::SelectTrack:
         look(now, [&](Context& c) {
+            if (c.ui.page == PageId::Overview) overview_enter(c); // the project picked opened, as Back does
             if (c.ui.page == PageId::Patterns || c.ui.page == PageId::Project) c.open(PageId::Stage);
             c.select_track(t);
             if (!c.track().used()) offer_new_track(c);
@@ -303,6 +309,7 @@ bool MoveLayer::wheel_job(Job job, const Use& u, const Where& w, uint32_t now) {
     case J::OpenChain: look(now, [](Context& c) { c.open_mixer_chain(false); }); return true;
     case J::OpenBrowser:
         look(now, [&](Context& c) {
+            if (device_push(c)) return; // the Device View's plus: an effect picked
             if (c.track().engine == EngineKind::Plugin) c.open_plugin_picker(UiState::PluginTarget::Instrument);
             else c.open(PageId::Samples);
         });
@@ -371,6 +378,7 @@ bool MoveLayer::key_job(Job job, const Use& u, const Where& w, uint32_t now) {
     case J::Back: case J::LeaveChop:
         look(now, [&](Context& c) {
             if (c.ui.tracks_shown != UiState::TracksShown::None) { c.ui.tracks_shown = UiState::TracksShown::None; return; } // the tracks first
+            if (c.ui.page == PageId::Overview) { overview_enter(c); return; } // the project picked opened
             if (c.ui.ask != UiState::Ask::None || c.ui.menu || c.ui.name.open() || c.ui.history || c.ui.colour_sheet
                 || c.ui.options != UiState::Options::None) return; // a sheet: its B1 below
             c.back();
