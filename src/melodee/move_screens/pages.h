@@ -1,0 +1,16 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Kerem Kilic (Ellic Studio)
+#pragma once
+#include "melodee/move_screens/screen.h"
+#include "melodee/shell/snapshot.h"
+
+// The pages with a Move drawing of their own (move_screens/page_*.cpp), as pages.cpp maps PageId to them.
+namespace melodee::move_screens {
+
+void draw_stage(Screen& s, const Snapshot& snap);      // the Device View (page_stage.cpp)
+void draw_session(Screen& s, const Snapshot& snap);    // Patterns: Session's grid (page_sequence.cpp)
+void draw_loop(Screen& s, const Snapshot& snap);       // Loop Mode over Stage
+void draw_held_step(Screen& s, const Snapshot& snap);  // a step held, on any page but Step Edit
+void draw_step_edit(Screen& s, const Snapshot& snap);
+
+} // namespace melodee::move_screens

@@ -3326,6 +3326,13 @@ const MovePreview move_previews[] {
     {"move-colour", "stage", [](Shell&, Snapshot& s) { s.ui.colour_sheet = true; s.ui.colour_track = 2; s.ui.track = 2; }},
     {"move-typing", "name", [](Shell&, Snapshot& s) { s.ui.name.strip = 7; }},
     {"move-typing-ok", "name", [](Shell&, Snapshot& s) { s.ui.name.strip = uint8_t(NameEntry::strip_count - 1); }},
+    // Session's grid (the Patterns page with the Move's track bank), Loop Mode, a step held on Play.
+    {"move-session", "patterns", [](Shell&, Snapshot& s) { s.ui.track_bank = 0; s.ui.session_page = 0; s.playing = true; }},
+    {"move-session-bank", "patterns", [](Shell&, Snapshot& s) { s.ui.track_bank = 1; s.ui.track = 5; s.ui.session_page = 1; }},
+    {"move-loop", "stagekitmix", [](Shell&, Snapshot& s) { s.ui.page = PageId::Stage; s.ui.loop_mode = true; s.ui.loop_bar = 0; s.playing = true; }},
+    {"move-step-held", "stage", [](Shell&, Snapshot& s) { s.ui.held_step = 4; }},
+    {"move-step-trig", "stage", [](Shell&, Snapshot& s) { s.ui.held_step = 4; s.ui.held_trig = true; }},
+    {"move-device-fx", "stagekitmix", [](Shell&, Snapshot& s) { s.ui.device_focus = 2; }},
 };
 
 // --melodee-move-preview DIR [NAME...]: every preview state (the MPC's previews' and move_previews') as the Move

@@ -5,6 +5,7 @@
 // name and pattern under them. A knob turned takes the subject for a moment, as on every page.
 #include "melodee/move_screens/common.h"
 #include "melodee/move_screens/move_screens.h"
+#include "melodee/move_screens/pages.h"
 #include <algorithm>
 
 namespace melodee::move_screens {
@@ -21,7 +22,10 @@ void draw_generic(Screen& s, const Snapshot& snap) {
 void draw(Screen& s, const Snapshot& snap) {
     s.clear();
     if (!snap.ui.update.phase && !snap.ui.loading) {
-        if (auto own = page_draw(snap.ui.page)) own(s, snap);
+        const bool steps_page = snap.ui.page == PageId::StepEdit;
+        if (snap.ui.held_step >= 0 && !steps_page) draw_held_step(s, snap); // a step button held: its notes and locks
+        else if (snap.ui.loop_mode && snap.ui.page == PageId::Stage) draw_loop(s, snap);
+        else if (auto own = page_draw(snap.ui.page)) own(s, snap);
         else draw_generic(s, snap);
     }
     draw_overlays(s, snap);
