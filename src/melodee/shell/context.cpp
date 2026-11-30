@@ -1304,6 +1304,17 @@ void Context::save_bank() {
     open_name(NameTarget::Bank, name, name_length - 1, true);
 }
 
+// The selected kit, every bank, as a project of its own in the projects' Kits folder (Load Kit takes it from there),
+// named on the Name sheet (finish_name()).
+void Context::save_kit() {
+    auto& t = track();
+    if (t.engine != EngineKind::Sampler || !store) { notice("Save Kit: not a kit"); return; }
+    bool any = false;
+    for (const auto& pad : t.pads) any |= pad.used();
+    if (!any) { notice("Save Kit: the kit is empty"); return; }
+    open_name(NameTarget::Kit, t.name[0] ? t.name : "KIT", name_length - 1, true);
+}
+
 void Context::finish_name() {
     auto& e = ui.name;
     std::string text(e.text, e.length);
@@ -1349,6 +1360,19 @@ void Context::finish_name() {
         auto& t = track();
         if (!library || t.engine != EngineKind::Sampler) break;
         library->write_bank(text, melodee::save_bank(bank_of(project, ui.track, t.bank, text.c_str())));
+        break;
+    }
+    case NameTarget::Kit: { // the kit alone: the other tracks, the song and every pattern left out
+        if (!store || track().engine != EngineKind::Sampler) break;
+        auto kit = std::make_unique<Project>(project);
+        for (unsigned n = 0; n < track_count; ++n) if (n != ui.track) kit->tracks[n] = Track {};
+        kit->song = Song {};
+        std::snprintf(kit->name, sizeof(kit->name), "%s", text.c_str());
+        auto none = std::make_unique<PatternBank>();
+        const std::string path = store->kit_path(text);
+        if (path.empty()) { notice("Save Kit: no card"); break; }
+        store->save_copy(path, melodee::save_project(*kit, *none));
+        notice("Kit saved: " + text);
         break;
     }
     case NameTarget::Mixdown: mixdown(text); break;

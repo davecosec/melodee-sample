@@ -402,26 +402,8 @@ void soft(Context& c, int key) {
     if (ui.sheet_open) { if (key == 0) c.back(); return; } // TO PADS' cards: B1 BACK; the wheel and Push do the rest
     if (ui.shift) {
         if (key == 0) c.extract_slice();
-        if (key == 1) c.chop_change(ui.chop_slice, [&c] { // slice hits on it and after: asked first (issue 24)
-            auto& ui = c.ui;
-            uint32_t frames = ui.chop_sample < sample_slots ? c.project.samples[ui.chop_sample].frames : 0;
-            if (ui.slices.split(ui.chop_slice, frames)) {
-                unsigned cut = ui.chop_slice + 1u; // the new cut, onto a zero crossing with Zero Snap on
-                ui.slices.move_start(cut, c.zero_cut(ui.slices.start[cut]), frames);
-                ui.chop_hand.pin(ui.slices.start[cut]); // a cut by hand: it stays through a new chop
-            }
-            else c.notice("Split: too short");
-        });
-        if (key == 2) {
-            if (ui.chop_slice == 0) { c.notice("Merge: the first slice"); return; }
-            c.chop_change(ui.chop_slice - 1u, [&c] { // slice hits on the one before and after: asked first (issue 24)
-                auto& ui = c.ui;
-                if (ui.chop_slice == 0 || ui.chop_slice >= ui.slices.count) return;
-                ui.chop_hand.take_out(ui.slices.start[ui.chop_slice]); // a new chop leaves it out
-                ui.slices.remove(ui.chop_slice);
-                ui.chop_slice = uint8_t(ui.chop_slice - 1);
-            });
-        }
+        if (key == 1) chop_split(c);
+        if (key == 2) chop_merge(c);
         return;
     }
     if (key == 0 && ui.chop_cleaning) { if (c.library) c.library->stop_stems(); return; } // CANCEL: CLEAN's stems called off
@@ -430,6 +412,30 @@ void soft(Context& c, int key) {
     if (key == 2 && ui.slices.count) { ui.sheet_open = true; ui.sheet_row = uint8_t(ui.settings.slice_play % unsigned(SlicePlay::Count)); } // asks: POLY, MONO, THRU or KIT
 }
 } // namespace
+
+void chop_split(Context& c) {
+    c.chop_change(c.ui.chop_slice, [&c] { // slice hits on it and after: asked first (issue 24)
+        auto& ui = c.ui;
+        uint32_t frames = ui.chop_sample < sample_slots ? c.project.samples[ui.chop_sample].frames : 0;
+        if (ui.slices.split(ui.chop_slice, frames)) {
+            unsigned cut = ui.chop_slice + 1u; // the new cut, onto a zero crossing with Zero Snap on
+            ui.slices.move_start(cut, c.zero_cut(ui.slices.start[cut]), frames);
+            ui.chop_hand.pin(ui.slices.start[cut]); // a cut by hand: it stays through a new chop
+        }
+        else c.notice("Split: too short");
+    });
+}
+
+void chop_merge(Context& c) {
+    if (c.ui.chop_slice == 0) { c.notice("Merge: the first slice"); return; }
+    c.chop_change(c.ui.chop_slice - 1u, [&c] { // slice hits on the one before and after: asked first (issue 24)
+        auto& ui = c.ui;
+        if (ui.chop_slice == 0 || ui.chop_slice >= ui.slices.count) return;
+        ui.chop_hand.take_out(ui.slices.start[ui.chop_slice]); // a new chop leaves it out
+        ui.slices.remove(ui.chop_slice);
+        ui.chop_slice = uint8_t(ui.chop_slice - 1);
+    });
+}
 
 const PageSpec chop_page {draw, pad, wheel, push, soft, pick}; // Minus / Plus pick slices
 

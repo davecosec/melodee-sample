@@ -20,7 +20,7 @@ using namespace ui;
 
 void draw_name_sheet(Paint& p, const Snapshot& s) {
     const auto& e = s.ui.name;
-    bool sound = e.target == NameTarget::Sound || e.target == NameTarget::Sample || e.target == NameTarget::Bank;
+    bool sound = e.target == NameTarget::Sound || e.target == NameTarget::Sample || e.target == NameTarget::Bank || e.target == NameTarget::Kit;
     auto accent = sound ? colour_of(s) : colour::text;
     p.fill(0, 0, zone::width, zone::knobs_y, colour::bg);
     soft_keys(p, {{"CANCEL", e.caps_only ? "" : "Aa", "SAVE"}, e.lower ? 1 : 2, accent, {KeyIcon::Back, KeyIcon::None, KeyIcon::Check}});
@@ -42,6 +42,7 @@ void draw_name_sheet(Paint& p, const Snapshot& s) {
     }
     case NameTarget::Scene: what = "SEQUENCE " + juce::String(s.project.scene % pattern_count + 1); break; // roadmap P5
     case NameTarget::Track: what = "TRACK " + juce::String(s.ui.track % track_count + 1); break;
+    case NameTarget::Kit: what = "SAVE KIT"; break;
     case NameTarget::None: break;
     }
     Header h = header_of(s);

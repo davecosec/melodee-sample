@@ -575,6 +575,15 @@ struct UiState {
         }
     };
     PrintSheet print_sheet;
+    // A device's options over the page (shell/options_sheet.h; Ableton Move's Shift held in a browser, Shift + the
+    // wheel's push on Play, Pad FX and Chop): a short list of jobs, the wheel walks it, Push does one, B1 closes it.
+    enum class Options : uint8_t { None, Browser, Punch, Slice, Sample };
+    Options options = Options::None;
+    uint8_t options_row = 0;
+    // Record's input rows for a device's wheel (shell/input_rows.h): the row in hand (source, gain, monitor, start,
+    // length), and whether the wheel turns its value (gain and start, after a push) instead of moving.
+    uint8_t input_row = 0;
+    bool input_turning = false;
     // The AUTO SAMPLE sheet (shell/auto_sample.h): the plug-in track it samples, how, which row of cards is on
     // K1-K3 (0 KEYS: low, high, step; 1 NOTE: layers, hold, tail; 2 SOUND: tap, loop, level), and whether it runs.
     struct AutoSheet {

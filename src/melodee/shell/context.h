@@ -156,6 +156,7 @@ public:
     void save_sound();                                      // Shift + Sample Select away from Sounds, synth tracks
     void save_sample();                                     // Shift + Sample Select on a kit: the Name sheet for Save Sample
     void save_bank();                                       // Shift + Sample Select on Samples: the Name sheet for Save Bank
+    void save_kit();                                        // a browser's options: the Name sheet for Save Kit (the whole kit as a project in Kits)
     std::string name_path;                                  // Rename: the file being renamed
     unsigned name_bar = 0;                                  // Marker: its bar
     // Sounds of one's own on the card, copied in by the shell; the k-th of an engine's.

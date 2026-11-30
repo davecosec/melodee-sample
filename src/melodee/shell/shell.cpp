@@ -19,6 +19,7 @@
 #include "melodee/pages/pages.h"
 #include "melodee/shell/ask.h"
 #include "melodee/shell/history_jobs.h"
+#include "melodee/shell/options_sheet.h"
 #include "melodee/shell/new_track.h"
 #include "melodee/shell/card_access.h"
 #include "melodee/shell/fader.h"
@@ -300,7 +301,7 @@ void Shell::console_turn(unsigned n, bool shift, int steps, bool fine, uint32_t 
     context_.now = now;
     last_input_ = now;
     if (n > 3 || !steps || ui_.loading || ui_.update.phase != 0 || card_owns_controls(ui_)) return;
-    if (ui_.menu || ui_.history || ui_.ask != UiState::Ask::None) return; // a sheet over the cards: they wait
+    if (ui_.menu || ui_.history || ui_.options != UiState::Options::None || ui_.ask != UiState::Ask::None) return; // a sheet over the cards: they wait
     if (n == 3) { // the fader's job here (shell/fader_job.h), as fader_move() applies it, its position let go
         const auto job = fader_job(*project_, ui_);
         if (!job.binding.bound()) return;
@@ -401,6 +402,7 @@ void Shell::press(Button b, bool pressed) {
         bool tap = encoder_release(enc);
         if (ui.lesson && !lesson_takes_push(ui)) return; // a lesson: Push acts only as its step
         if (tap && ui.history) { history_go(context_); return; } // the undo list: to the state under the cursor
+        if (tap && ui.options != UiState::Options::None) { options_push(context_); return; } // a device's options (shell/options_sheet.h)
         if (tap && !ui.menu && ui.ask == UiState::Ask::None && !ui.name.open() && !ui.exit_open && !card_owns_controls(ui)) {
             page_spec(ui.page).push(context_);
             if (ui.lesson) lesson_push(ui, context_.now);
@@ -432,6 +434,8 @@ void Shell::press(Button b, bool pressed) {
     // The undo list (shell/history_list.h): B1 back, B3 goes there, Minus / Plus move; any other button closes it
     // and does its own job.
     if (pressed && ui.history && !ui.exit_open && history_button(context_, b)) return;
+    // A device's options (shell/options_sheet.h): B1 back, B3 or Push the row; any other button closes it.
+    if (pressed && ui.options != UiState::Options::None && !ui.exit_open && options_button(context_, b)) return;
     if (b == Button::Seq && (!ui.exit_open || !pressed)) { seq_press(context_, pressed); return; } // tap, hold or Shift (shell/seq_layer.cpp)
     if (pressed && !ui.exit_open && seq_button(context_, b)) return; // Seq held: B1-B3, Minus / Plus, Stop, Seq Record, Push
     if (pressed && !ui.exit_open && (b == Button::TopLeft || b == Button::TopMiddle || b == Button::TopRight) &&
@@ -683,7 +687,7 @@ void Shell::check_pickup(unsigned n, const Binding& binding) {
 }
 
 void Shell::pot(unsigned n, int position, bool syncing) {
-    if ((ui_.menu || ui_.history) && !syncing) return; // the MENU or the undo list is up: the cards under it wait
+    if ((ui_.menu || ui_.history || ui_.options != UiState::Options::None) && !syncing) return; // the MENU, the undo list or options up: the cards wait
     auto bindings = page_bindings(*project_, ui_, context_.pattern());
     // Samples, K2 / K3 on an audio file: its trim sheet comes up, the file read (shell/browse_trim.h).
     if (!syncing && !ui_.browse.up() && ui_.page == PageId::Samples
@@ -776,6 +780,7 @@ void Shell::wheel(int delta) {
     }
     if (ui_.menu) { menu_wheel(context_, delta); return; } // the MENU: the wheel walks its cards or tiles
     if (ui_.history) { history_wheel(context_, delta); return; } // the undo list: its rows
+    if (ui_.options != UiState::Options::None) { options_wheel(context_, delta); return; } // a device's options: its rows
     if (ui_.colour_sheet) { track_colour_wheel(context_, delta); return; } // TRACK COLOUR: the next colour
     if (ui_.levels_sheet) { levels_sheet_wheel(context_, delta); return; } // 16 Levels' FILE: its rows (SET: nothing)
     if (levels_held_cards(*project_, ui_) && LevelsKind(context_.track().levels_kind % unsigned(LevelsKind::Count)) == LevelsKind::Chords) {

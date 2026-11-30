@@ -46,6 +46,9 @@ extern const PageSpec stage_page, keys_page, sounds_page, edit_page, roll_page, 
 // A step button of the bar in view (step 0-15), as Step Edit's STEPS pads: a note put on its press, cleared by
 // its tap (a device with step buttons of its own: Ableton Move, melodee/move/); and a step held turned by the wheel.
 void step_button(Context& c, unsigned step, uint8_t velocity, bool down);
+// Chop's slice in hand cut in two, or joined to the one before (Shift + B2, Shift + B3; a device's Slice options).
+void chop_split(Context& c);
+void chop_merge(Context& c);
 bool step_held_wheel(Context& c, int delta);
 // Shift + pad on Samples: the file under the cursor onto the next empty pad (false elsewhere).
 bool samples_shift_pad(Context& c);

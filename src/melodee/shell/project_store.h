@@ -65,6 +65,8 @@ public:
     void list(const std::string& folder);   // relative to the root; "" is the root
     // `from`: the file it was saved as before (Save As, freeze plan F2d): its Prints folder copied beside the new one.
     void save(const std::string& path, std::vector<uint8_t> bytes, const std::string& from = "");
+    // A file of project bytes that is not the open project (Save Kit): written as save() writes, not the one to resume.
+    void save_copy(const std::string& path, std::vector<uint8_t> bytes);
     void load(const std::string& path);
     // Any thread: how many loads have been asked for. The app reads the card's folders ahead before it serves each
     // (shell/card_warm.h), so a project's plug-ins and samples never meet folders that have gone from memory.
@@ -90,6 +92,8 @@ public:
     // A project path in the folder in view for a typed name: the name itself,
     // or with " 2", " 3"... when a project has it already.
     std::string named_path(const std::string& name) const;
+    // The same in the projects' Kits folder (Save Kit; Load Kit finds them there).
+    std::string kit_path(const std::string& name) const;
     std::unique_ptr<LoadedProject> take_loaded(); // a loaded project, if one is waiting
     // A free name in the folder in view: "Project 3", or "<base> copy".
     std::string free_path(const std::string& base) const;
@@ -125,7 +129,7 @@ public:
 
 private:
     struct Request {
-        enum class Kind : uint8_t { List, Save, Load, Duplicate, Remove, NewFolder, OpenAtStart, Opened, Settings, Rename, SaveSound, Move, ExportMpc3, Usage, ExportLive } kind;
+        enum class Kind : uint8_t { List, Save, SaveCopy, Load, Duplicate, Remove, NewFolder, OpenAtStart, Opened, Settings, Rename, SaveSound, Move, ExportMpc3, Usage, ExportLive } kind;
         std::string path;
         std::vector<uint8_t> bytes;
         std::string from = {}; // Save: the project's file before (Save As), whose prints come along; ExportMpc3, ExportLive: its file

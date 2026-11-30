@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstring>
+#include <string>
 
 // The Name sheet's text and how the controls change it, as plain data and
 // functions (the shell routes the controls here; the page draws it).
@@ -13,7 +14,7 @@
 // Only characters a card takes in a file name are offered.
 namespace melodee {
 
-enum class NameTarget : uint8_t { None, ProjectSave, ProjectSaveAs, ProjectRename, Marker, Sound, Sample, Mixdown, Bank, Scene, Track };
+enum class NameTarget : uint8_t { None, ProjectSave, ProjectSaveAs, ProjectRename, Marker, Sound, Sample, Mixdown, Bank, Scene, Track, Kit };
 
 struct NameEntry {
     static constexpr unsigned capacity = 32;
@@ -33,6 +34,11 @@ struct NameEntry {
     uint32_t last_at = 0;
     uint8_t suggestion = 0;  // K1's place in the ready names
     char first_suggestion[capacity] {}; // the ready name made for this target (a free project name, a sound's)
+    // The typing strip a device's wheel walks (Ableton Move's): the characters, then SPACE, DEL and OK, where it starts.
+    static constexpr unsigned strip_chars = unsigned(std::char_traits<char>::length(charset)) - 1; // the set but its space
+    static constexpr unsigned strip_count = strip_chars + 3;
+    enum class StripKey : uint8_t { Char, Space, Del, Ok };
+    uint8_t strip = uint8_t(strip_count - 1);
 
     bool open() const { return target != NameTarget::None; }
 
@@ -107,6 +113,21 @@ struct NameEntry {
         unsigned at = cursor < length ? cursor : cursor - 1u;
         text[at] = c;
         last_pad = -1;
+    }
+    StripKey strip_key() const {
+        return strip < strip_chars ? StripKey::Char : strip == strip_chars ? StripKey::Space : strip == strip_chars + 1 ? StripKey::Del : StripKey::Ok;
+    }
+    char strip_char() const { return strip < strip_chars ? charset[strip + 1] : ' '; }
+    void strip_turn(int way) { strip = uint8_t(((int(strip) + way) % int(strip_count) + int(strip_count)) % int(strip_count)); }
+    // The strip's push: its character typed (a capital with `capital`), a space, a backspace; true on OK.
+    bool strip_push(bool capital) {
+        switch (strip_key()) {
+        case StripKey::Char: { const char c = strip_char(); insert(caps_only || capital ? upper(c) : c); last_pad = -1; return false; }
+        case StripKey::Space: insert(' '); last_pad = -1; return false;
+        case StripKey::Del: erase(); return false;
+        case StripKey::Ok: break;
+        }
+        return true;
     }
     void step_char(int way) {
         unsigned n = charset_size();

@@ -97,6 +97,9 @@ void ProjectStore::list(const std::string& f) { push(new Request {Request::Kind:
 void ProjectStore::save(const std::string& path, std::vector<uint8_t> bytes, const std::string& from) {
     push(new Request {Request::Kind::Save, path, std::move(bytes), from});
 }
+void ProjectStore::save_copy(const std::string& path, std::vector<uint8_t> bytes) {
+    push(new Request {Request::Kind::SaveCopy, path, std::move(bytes)});
+}
 void ProjectStore::load(const std::string& path) {
     load_count.fetch_add(1, std::memory_order_release); // before the request: the app sees it no later than service() does
     push(new Request {Request::Kind::Load, path, {}});
@@ -181,6 +184,18 @@ void ProjectStore::move(const std::string& path, const std::string& folder) {
 void ProjectStore::save_sound(const std::string& name, std::vector<uint8_t> bytes) { push(new Request {Request::Kind::SaveSound, name, std::move(bytes)}); }
 void ProjectStore::append_usage(const std::string& file, const std::string& text) {
     push(new Request {Request::Kind::Usage, file, std::vector<uint8_t>(text.begin(), text.end())});
+}
+
+std::string ProjectStore::kit_path(const std::string& name) const {
+    std::string dir;
+    { std::lock_guard<std::mutex> guard(lock); dir = known.root.empty() ? std::string() : known.root + "/Kits"; }
+    if (dir.empty() || name.empty()) return {};
+    std::error_code error;
+    for (unsigned n = 1; n < 1000; ++n) {
+        auto path = dir + "/" + name + (n == 1 ? std::string() : " " + std::to_string(n)) + extension;
+        if (!fs::exists(path, error)) return path;
+    }
+    return {};
 }
 
 std::string ProjectStore::named_path(const std::string& name) const {
@@ -416,7 +431,7 @@ void ProjectStore::run(Request& r) {
     case Request::Kind::List:
         folder = r.path;
         break;
-    case Request::Kind::Save: {
+    case Request::Kind::SaveCopy: case Request::Kind::Save: {
         // Write beside it, then put it in place, so a pulled card never leaves half a project.
         fs::create_directories(fs::path(r.path).parent_path(), error);
         auto temporary = r.path + ".new";
@@ -428,6 +443,7 @@ void ProjectStore::run(Request& r) {
         fs::rename(temporary, r.path, error);
         if (error) { publish_message("Could not save"); return; }
         scanned.erase(r.path); // read again whatever its time says: a card's clock steps two seconds at a time
+        if (r.kind == Request::Kind::SaveCopy) break; // not the open project: nothing to resume, no save counted
         if (!r.from.empty() && r.from != r.path) copy_prints(r.from, r.path); // Save As (freeze plan F2d)
         remember(r.path); // only the open project is saved, and before the count moves, so a leave after it keeps it
         saved.fetch_add(1, std::memory_order_release);
