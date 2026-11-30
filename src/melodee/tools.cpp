@@ -72,6 +72,7 @@
 #include "drivers/usb_audio.h"
 #include "runtime/screen.h"
 #include "runtime/util.h"
+#include "surface/controls.h"
 #include <melodee_screen.h>
 #include <algorithm>
 #include <chrono>
@@ -4943,6 +4944,24 @@ int move_jobs() {
         shell.console(now, [](Context& c) { c.undo(); });
         check(project().tracks[6].engine == EngineKind::Plugin, "Remove Module undone: the module back");
         shell.console(now, [](Context& c) { c.load_sound(c.ui.track, EngineKind::None, 0); c.ui.plugin_panel = PluginPanel {}; c.select_track(10); });
+    }
+    // The Volume knob (endless): it turns from the place the settings keep and keeps the new one (a start as loud as
+    // the last stop); touched, the main meter, and a moment more once let go.
+    {
+        const int was = ui().settings.main_volume;
+        touch(move_surface::touch_volume, true);
+        check(ui().volume_touched, "touching the Volume knob shows the main meter");
+        turn(MoveInput::Kind::Volume, 0, -6);
+        check(ui().settings.main_volume == std::max(was - 6, 0) &&
+                  std::fabs(shell.volume() - main_volume_gain(ui().settings.main_volume)) < 1e-6f,
+              "the Volume knob turns from the kept place and keeps the new one");
+        touch(move_surface::touch_volume, false);
+        check(!ui().volume_touched && ui().volume_shown_at, "let go: the meter a moment more");
+        Settings kept;
+        kept.read(ui().settings.text());
+        check(kept.main_volume == ui().settings.main_volume, "the main volume in the settings file");
+        turn(MoveInput::Kind::Volume, 0, 6);
+        check(ui().settings.main_volume == was, "turned back");
     }
     // The Set Overview (Shift + Step 1): a pad picks, Plus and Minus page, Back with an empty pad picked makes a new
     // project there (last: the walk's project goes).

@@ -209,6 +209,9 @@ private:
     CompBar comp_bar;     // and over one bar of the song (round 2, compressor B)
     HeadTrail trail; // the screen thread's, in snapshot(): heads kept while their wakes fade
     std::atomic<float> main_volume {0.7f};
+    int volume_heard = -1; // the main volume control's last value (0..127), -1 none yet: what the settings then keep
+    void main_volume_to(uint8_t value, uint32_t now); // the main volume control: heard, and kept in the settings
+    void main_volume_from_settings();                 // the settings just read: their volume, unless a control spoke
     std::atomic<unsigned> screen_wanted {0}; // 0 until the settings say; then 20..100 %
     std::atomic<uint32_t> audio_wanted {44100u | 3u << 20}; // rate | periods << 20
     std::atomic<uint32_t> mirror_wanted {3u << 1}; // on | size << 1 | 60 fps << 4: off, 1280 x 960, 30 fps

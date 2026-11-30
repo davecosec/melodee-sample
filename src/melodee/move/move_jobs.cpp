@@ -266,12 +266,14 @@ bool MoveLayer::knob_job(Job job, const Use& u, const Where& w, uint32_t now) {
         });
         return true;
     }
-    case J::MainVolume: {
-        volume_position = std::clamp(volume_position + u.delta, 0, 127);
+    case J::MainVolume: { // the endless knob from the place the settings keep (as the MPC's absolute pot)
+        int place = 106;
+        look(now, [&](Context& c) { place = c.ui.settings.main_volume; });
+        place = std::clamp(place + u.delta, 0, 127);
         SurfaceEvent event;
         event.input.kind = SurfaceInput::Kind::Control;
         event.input.index = uint8_t(SurfaceControl::MainVolume);
-        event.input.value = uint8_t(volume_position);
+        event.input.value = uint8_t(place);
         send(event, now);
         look(now, [&](Context& c) { c.ui.volume_shown_at = std::max(now, 1u); }); // the main meter a moment
         return true;

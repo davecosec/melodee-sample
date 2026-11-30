@@ -91,7 +91,23 @@ void Shell::load_engine() {
 
 void Shell::start_settings(const std::string& text) {
     ui_.settings.read(text);
+    main_volume_from_settings();
     want_audio_format();
+}
+
+void Shell::main_volume_to(uint8_t value, uint32_t now) {
+    volume_heard = value;
+    main_volume.store(main_volume_gain(value), std::memory_order_relaxed);
+    if (ui_.settings.main_volume == value) return;
+    ui_.settings.main_volume = value;
+    context_.settings_save_at = std::max<uint32_t>(now, 1) + 1000; // a knob turns in many steps: the card gets the last
+}
+
+void Shell::main_volume_from_settings() {
+    // A control that has spoken already (an MPC's pot as it reports where it sits, a turn before the card was read)
+    // is where the volume is: the settings take its value, the sound keeps it.
+    if (volume_heard >= 0) ui_.settings.main_volume = uint8_t(volume_heard);
+    else main_volume.store(main_volume_gain(ui_.settings.main_volume), std::memory_order_relaxed);
 }
 
 namespace {
@@ -249,7 +265,7 @@ void Shell::surface(const SurfaceEvent& event, uint32_t now) {
         }
     }
     switch (SurfaceControl(input.index)) {
-    case SurfaceControl::MainVolume: main_volume.store(main_volume_gain(input.value), std::memory_order_relaxed); break;
+    case SurfaceControl::MainVolume: main_volume_to(input.value, now); break;
     case SurfaceControl::K1: pot(0, input.value, event.syncing); break;
     case SurfaceControl::K2: pot(1, input.value, event.syncing); break;
     case SurfaceControl::K3: pot(2, input.value, event.syncing); break;
