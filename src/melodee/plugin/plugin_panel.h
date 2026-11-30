@@ -38,6 +38,13 @@ struct PluginPanel {
     bool has_screen = false;
     bool screen = false;
     uint8_t screen_keys = 0;       // the printed buttons that screen's page takes (screen_key_mute, screen_key_erase)
+    // That page's own lights (plugin/plugin_screen.h ScreenLights, 0xRRGGBB, ScreenLights::none where it lights none),
+    // `page_lit` it lights any; and its words for a screen reader, the latest (`said_serial` a new number each, 0 none).
+    bool page_lit = false;
+    std::array<uint32_t, 32> page_pads {};
+    std::array<uint32_t, 8> page_knobs {};
+    char said[96] {};
+    uint32_t said_serial = 0;
     char name[32] {};
     char format[8] {};             // VST3, VST2, ARMV7
     char error[64] {};             // why it failed

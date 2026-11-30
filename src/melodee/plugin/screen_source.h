@@ -8,6 +8,7 @@
 #include "melodee/plugin/plugin_screen.h"
 #include <array>
 #include <cstdint>
+#include <string>
 
 struct melodee_screen_frame;
 struct melodee_screen_input;
@@ -40,6 +41,13 @@ public:
     // Its page went out by itself since the last call (Back handed to it at its top, noticed on a later frame): the
     // shell leaves it, as for a Back unused. Asked after each input and each draw.
     virtual bool screenLeft() { return false; }
+    // Its page's own lights now (ScreenLights; any thread): false, none at all (Melodee lights everything).
+    virtual bool screenLights(ScreenLights&) const { return false; }
+    // Its page's words for a screen reader, the latest (any thread): a number that changes with each, 0 none yet.
+    virtual uint32_t screenSaid(std::string&) const { return 0; }
+    // What its page asked of the host since the last call (ScreenAction), one at a time; false: nothing. Asked after
+    // each input and each draw, on the rack's screen thread.
+    virtual bool screenAction(ScreenAction&) { return false; }
     // Its next block should run although the rack let it sleep (plugin/idle_gate.h): it asked to be run (a screen
     // input its audio side takes; CLAP's request_process), or a value waits for it. Any thread.
     virtual bool wantsProcess() const = 0;

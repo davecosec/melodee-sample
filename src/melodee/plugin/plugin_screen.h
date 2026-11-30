@@ -9,6 +9,7 @@
 #include <array>
 #include <cstdint>
 #include <memory>
+#include <string>
 #include <vector>
 
 namespace melodee {
@@ -43,20 +44,43 @@ struct ScreenView {
     bool operator!=(const ScreenView& o) const { return !(*this == o); }
 };
 
-// An input on the page, numbered as MELODEE_SCREEN_WHEEL, _PUSH, _STEP, _MUTE and _ERASE are. Back and Knob are
+// An input on the page, numbered as MELODEE_SCREEN_WHEEL, _PUSH, _STEP, _MUTE and _ERASE are. Back and the rest are
 // Melodee's own, never handed to a plug-in through melodee_screen.h: only a source that takes them (screenKeys()
 // with screen_key_back, screen_key_knobs) gets them, through ScreenSource::screenEvent().
-//   Back   the device's way up (the Move's Back): unused, the page is at its top and the shell leaves it
-//   Knob   a knob turned on the page: `index` 0-2 the page's K1-K3, 3-5 their Shift cards; `value` detents
-enum class ScreenKey : uint8_t { Wheel = 0, Push = 1, Step = 2, Mute = 3, Erase = 4, Back = 5, Knob = 6 };
+//   Back      the device's way up (the Move's Back): unused, the page is at its top and the shell leaves it
+//   Knob      a knob turned on the page: `index` 0-2 the page's K1-K3, 3-5 their Shift cards; `value` detents
+//   Touch     a knob touched (`value` 1) or let go (0): `index` the device's knob, 0-7 on the Move
+//   Pad       a pad pressed (`value` its velocity, 1-127) or let go (0): `index` the device's pad, 0-31 on the Move
+//             (bottom left first, rows of eight); they play the track too, unless the page takes them (screen_key_pads)
+//   Pressure  a pad pressed harder: `index` the pad, `value` 0-127
+// Touch, Pad and Pressure go to a page that takes the knobs (a device's own page, a Schwung module's).
+enum class ScreenKey : uint8_t { Wheel = 0, Push = 1, Step = 2, Mute = 3, Erase = 4, Back = 5, Knob = 6, Touch = 7, Pad = 8, Pressure = 9 };
 // The printed buttons a plug-in's page takes (its keys(), as MELODEE_SCREEN_KEY_MUTE and _ERASE are), and Melodee's
-// own: Back, and the knobs as turns (its page shows and moves its own values) instead of K1-K3 on its controls.
-constexpr uint8_t screen_key_mute = 1, screen_key_erase = 2, screen_key_back = 4, screen_key_knobs = 8;
+// own: Back, and the knobs as turns (its page shows and moves its own values) instead of K1-K3 on its controls; the
+// pads as its own keys while it says so (Schwung's keyboard typing on them): they play nothing then.
+constexpr uint8_t screen_key_mute = 1, screen_key_erase = 2, screen_key_back = 4, screen_key_knobs = 8, screen_key_pads = 16;
 struct ScreenInput {
     ScreenKey key = ScreenKey::Wheel;
     int32_t value = 0;
     bool shift = false;
-    uint8_t index = 0; // Knob: which
+    uint8_t index = 0; // Knob, Touch, Pad, Pressure: which
+};
+
+// A page's own lights (a Schwung module's pages light the knobs' rings, and the pads while its keyboard has them), as
+// 0xRRGGBB, `none` where it leaves the light to Melodee. Sized for the largest device that shows them (the Move's 32
+// pads and 8 knobs).
+struct ScreenLights {
+    static constexpr uint32_t none = 0xffffffffu;
+    std::array<uint32_t, 32> pads;
+    std::array<uint32_t, 8> knobs;
+    ScreenLights() { pads.fill(none); knobs.fill(none); }
+};
+
+// What a page asks of the host that is not its own to do (a Schwung module's Module page: Swap Module, Remove Module,
+// Auto Sample): the shell does it to the plug-in whose page it is.
+struct ScreenAction {
+    enum class Kind : uint8_t { None, Swap, Remove, Sample } kind = Kind::None;
+    std::string path; // Swap: the plug-in file loaded in its place
 };
 
 } // namespace melodee

@@ -119,6 +119,9 @@ public:
     // The entries (a bit each) whose page Back reached at its top since the last call (ScreenKey::Back unused): the
     // shell leaves that page if it is still in view.
     uint32_t take_screens_left();
+    // What the pages asked of the host since the last call (ScreenAction: a Schwung module's Swap, Remove, Auto
+    // Sample), each with its entry, oldest first; for the shell to do (MIDI thread).
+    void take_screen_actions(std::vector<std::pair<unsigned, ScreenAction>>& out);
     void set_screen_param(unsigned entry, unsigned k, int value);
     ScreenPicturePtr screen_picture() const;
     // Companion screens (plugin/companion_screen.h, sdk/melodee-screen/melodee_companion.h). MIDI thread:
@@ -248,6 +251,7 @@ private:
     ScreenView screen_now;
     std::deque<std::pair<unsigned, ScreenInput>> screen_inputs;
     uint32_t screen_left = 0; // a bit an entry: Back unused at its page's top (take_screens_left())
+    std::vector<std::pair<unsigned, ScreenAction>> screen_actions; // asked by the pages (take_screen_actions())
     ScreenPicturePtr screen_latest;
     std::mutex screen_calls;
     // The companion screens' process (plugin/companion_host.h), used under `screen_calls` only; a session number for

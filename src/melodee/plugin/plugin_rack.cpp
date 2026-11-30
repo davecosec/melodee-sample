@@ -1058,6 +1058,17 @@ void PluginRack::panel(unsigned entry, unsigned row, PluginPanel& out) const {
     if (h->has_screen && h->screen_drawn && in_view) {
         out.screen = true;
         out.screen_keys = uint8_t(h->screen_source ? h->screen_source->screenKeys() : 0u);
+        if (h->screen_source) { // its page's own lights and words (a Schwung module's), for the device's lights and voice
+            ScreenLights lights;
+            if (h->screen_source->screenLights(lights)) {
+                out.page_lit = true;
+                out.page_pads = lights.pads;
+                out.page_knobs = lights.knobs;
+            }
+            std::string said;
+            out.said_serial = h->screen_source->screenSaid(said);
+            std::snprintf(out.said, sizeof out.said, "%s", said.c_str());
+        }
         for (unsigned k = 0; k < 3; ++k) {
             out.params[k] = {};
             read_param(h->screen_controls[k], {}, out.params[k]);
@@ -1938,7 +1949,7 @@ uint8_t PluginRack::screen_keys(unsigned entry) const {
     std::lock_guard<std::mutex> held(lock);
     const auto& e = entries[entry];
     if (!e.live || e.status != PluginStatus::Ready || !e.live->has_screen || !e.live->screen_source) return 0;
-    return uint8_t(e.live->screen_source->screenKeys() & (screen_key_mute | screen_key_erase | screen_key_back | screen_key_knobs));
+    return uint8_t(e.live->screen_source->screenKeys() & (screen_key_mute | screen_key_erase | screen_key_back | screen_key_knobs | screen_key_pads));
 }
 
 void PluginRack::set_unheard(unsigned entry, bool on) {
@@ -1958,6 +1969,12 @@ bool PluginRack::unheard(unsigned entry) const {
 uint32_t PluginRack::take_screens_left() {
     std::lock_guard<std::mutex> held(screen_lock);
     return std::exchange(screen_left, 0u);
+}
+
+void PluginRack::take_screen_actions(std::vector<std::pair<unsigned, ScreenAction>>& out) {
+    std::lock_guard<std::mutex> held(screen_lock);
+    for (auto& a : screen_actions) out.push_back(std::move(a));
+    screen_actions.clear();
 }
 
 void PluginRack::screen_input(unsigned entry, const ScreenInput& input) {
@@ -2068,6 +2085,15 @@ void PluginRack::screen_run() {
             inputs.pop_front();
             owed = ask_controls = true;
         }
+        auto take_actions = [&] { // what the page asked of the host: the shell's to do (take_screen_actions())
+            ScreenAction action;
+            while (source->screenAction(action)) {
+                std::lock_guard<std::mutex> held(screen_lock);
+                if (screen_actions.size() < 16) screen_actions.emplace_back(view.entry, std::move(action));
+                action = {};
+            }
+        };
+        take_actions();
         if (stopped()) { drawn = nullptr; wait = missing; inputs.clear(); continue; }
         const auto now = Clock::now();
         if (owed && now - last < gap) {
@@ -2097,6 +2123,7 @@ void PluginRack::screen_run() {
                 std::lock_guard<std::mutex> held(screen_lock);
                 screen_left |= 1u << view.entry;
             }
+            if (done) take_actions();
             if (done) {
                 last = now;
                 owed = false;

@@ -26,6 +26,9 @@ struct PluginKind {
     // Folders of its plug-ins outside the card (Schwung's modules), each shown as a folder at the top of the
     // picker's Plugins folder; none: null.
     std::vector<std::pair<std::string, std::string>> (*folders)() = nullptr; // {path, name as listed}
+    // What the kind says of one it opened, after it played (--melodee-plugin-open, for the device's checks: what
+    // reached it of the rack's play head, what it sent out); none: null.
+    std::string (*report)(juce::AudioPluginInstance& instance) = nullptr;
 };
 
 inline std::vector<PluginKind>& plugin_kinds() {
