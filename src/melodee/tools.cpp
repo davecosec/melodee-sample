@@ -11,6 +11,7 @@
 #include "melodee/console/console.h"
 #include "melodee/console/frame.h"
 #include "melodee/move/move_layer.h"
+#include "melodee/shell/zoom_view.h"
 #include "melodee/shell/settings.h"
 #include "melodee/console/words.h"
 #include "melodee/shell/menu.h"
@@ -4233,6 +4234,140 @@ int move_jobs() {
     key(M::Shift, true); tap_step(12); key(M::Shift, false);
     check(ui().page == PageId::Song, "Shift + Step 13 opens Song");
     press(M::Back);
+    auto turn = [&](MoveInput::Kind kind, unsigned index, int delta) {
+        MoveInput in; in.kind = kind; in.index = uint8_t(index); in.delta = delta;
+        send(in);
+    };
+    auto touch = [&](unsigned index, bool down) { MoveInput in; in.kind = MoveInput::Kind::Touch; in.index = uint8_t(index); in.down = down; send(in); };
+    auto shifted = [&](auto&& what) { key(M::Shift, true); what(); key(M::Shift, false); };
+    // The mixer (Shift + Step 4): the wheel the channel; Right tracks 9-16, then the second row; Left back.
+    shell.console(now, [](Context& c) { c.open(PageId::Stage); c.select_track(0); });
+    shifted([&] { tap_step(3); });
+    check(ui().page == PageId::Mixer, "Shift + Step 4 opens the mixer");
+    turn(MoveInput::Kind::Wheel, 0, 1);
+    check(ui().track == 1, "the wheel on the mixer: the next channel");
+    press(M::Right);
+    check(ui().track == 9 && ui().mixer_bank == 0, "Right on the mixer: tracks 9-16");
+    press(M::Right);
+    check(ui().mixer_bank == 1, "Right again: the second row");
+    press(M::Left);
+    check(ui().mixer_bank == 0 && ui().track == 9, "Left: tracks 9-16 again");
+    shell.console(now, [](Context& c) { c.open(PageId::Stage); });
+    // The sixteen tracks: a track button held shows them until let go; Shift + Note/Session latches them, a step
+    // picks one there, Back lets them go.
+    key(M::Row1, true); now += 500; layer.tick(now);
+    check(ui().tracks_shown == UiState::TracksShown::Held, "a track button held shows the sixteen tracks");
+    key(M::Row1, false);
+    check(ui().tracks_shown == UiState::TracksShown::None, "let go, they go");
+    shifted([&] { press(M::Menu); });
+    check(ui().tracks_shown == UiState::TracksShown::Latched, "Shift + Note/Session latches the sixteen tracks");
+    tap_step(10);
+    check(ui().track == 10, "a step on the tracks picks track 11");
+    press(M::Back);
+    check(ui().tracks_shown == UiState::TracksShown::None && ui().page == PageId::Stage, "Back lets the tracks go first");
+    // Shift + Plus / Minus: a kit's pads a row of four on (its bank kept with it); a note track's a note of the key.
+    shell.console(now, [](Context& c) { c.select_track(10); c.ui.kit_rows = 0; c.track().bank = 0; });
+    shifted([&] { press(M::Up); });
+    check(ui().kit_rows == 1 && project().tracks[10].bank == 0, "Shift + Plus on a kit: the pads four on");
+    pad(0, true); pad(0, false);
+    check(project().tracks[10].last_pad == 4, "the bottom-left pad then plays the kit's fifth");
+    shifted([&] { press(M::Down); });
+    check(ui().kit_rows == 0, "Shift + Minus: back");
+    shell.console(now, [](Context& c) { c.select_track(1); c.ui.pad_shift = 0; });
+    shifted([&] { press(M::Up); });
+    pad(0, true); pad(0, false);
+    {
+        const Project p = project();
+        check(ui().pad_shift == 1 && p.tracks[1].last_note == pad_note(p, p.tracks[1], 1).key, "Shift + Plus on a note track: the pads a note of the key up");
+    }
+    shifted([&] { press(M::Down); });
+    // Chop: Plus pages its slices by 32, a pad of the right bank plays the slice past the left's sixteen; a step
+    // plays the region from its sixteenth.
+    shell.console(now, [](Context& c) {
+        c.select_track(10);
+        c.track().last_pad = 0; c.track().bank = 0;
+        c.open(PageId::Chop);
+        // The walk's kit has no audio: a free slot's length is enough for Chop's slices.
+        c.ui.chop_sample = uint16_t(sample_slots - 1);
+        c.project.samples.edit(c.ui.chop_sample).frames = 96000;
+        c.ui.chop_from = 0; c.ui.chop_to = 0;
+        c.ui.slices.whole(0, 96000);
+        for (unsigned k = 1; k < 60; ++k) c.ui.slices.add(1600 * k, 96000, max_slices);
+        c.ui.chop_slice = 0;
+    });
+    if (ui().page == PageId::Chop && ui().slices.count > 48) {
+        press(M::Up);
+        check(ui().chop_slice == 32, "Plus on Chop: slices 33-64");
+        pad(4, true); pad(4, false); // the bottom row's fifth: the right bank's first, slice 49
+        check(ui().chop_slice == 48, "a pad of the right bank: slice 49");
+        tap_step(8);
+        check(layer.last_job() == "PlayFromPart", "a step on Chop plays the region from its ninth sixteenth");
+        press(M::Down);
+        check(ui().chop_slice == 0, "Minus: slices 1-32");
+    } else {
+        check(false, "Chop opens on the kit's first pad, its slices cut");
+        std::printf("MOVE_JOBS chop: page=%s slices=%u frames=%u\n", usage_page_name(ui().page), ui().slices.count,
+                    shell.console(now, [](Context& c) { return chop_frames(c.project, c.ui); }));
+    }
+    shell.console(now, [](Context& c) { c.ui.slices = {}; c.open(PageId::Stage); });
+    // PRINT: Plus the patterns 33-64, Minus back; a pad picks its pattern.
+    shell.console(now, [](Context& c) { c.select_track(0); c.open_print_sheet(); });
+    check(ui().page == PageId::Print, "the PRINT sheet");
+    press(M::Up);
+    check(ui().pattern_bank == 2, "Plus on PRINT: patterns 33-64");
+    press(M::Down);
+    {
+        const bool before = ui().print_sheet.picked(0);
+        pad(0, true); pad(0, false);
+        check(ui().print_sheet.picked(0) != before, "a pad on PRINT picks its pattern, or leaves it out");
+    }
+    shell.console(now, [](Context& c) { c.open(PageId::Stage); });
+    // Song: Copy held, a clip's pad, then an empty one on another lane: the clip copied there.
+    shifted([&] { tap_step(12); });
+    press(M::Right); press(M::Right); // the pads' bars 17-24, where the board's clips are
+    {
+        const Project p = project();
+        int from = -1, to = -1;
+        for (int n = 0; n < 32 && (from < 0 || to < 0); ++n) {
+            const unsigned lane = 3u - unsigned(n) / 8, bar = 16 + unsigned(n) % 8;
+            const bool clip = p.song.clip_at(lane, bar) >= 0;
+            if (clip && from < 0) from = n;
+            else if (!clip && to < 0 && p.tracks[lane].used() && from >= 0 && unsigned(from) / 8 != unsigned(n) / 8) to = n;
+        }
+        if (from >= 0 && to >= 0) {
+            key(M::Copy, true); pad(unsigned(from), true); pad(unsigned(from), false); pad(unsigned(to), true); pad(unsigned(to), false); key(M::Copy, false);
+            check(project().song.clip_at(3u - unsigned(to) / 8, 16 + unsigned(to) % 8) >= 0, "Copy held + a clip + an empty pad: the clip copied there");
+        } else {
+            check(false, "the Song board has a clip and an empty bar on another lane");
+        }
+    }
+    press(M::Back);
+    shell.console(now, [](Context& c) { c.open(PageId::Stage); c.select_track(10); });
+    // Shift + Capture: nothing played kept.
+    pad(0, true); pad(0, false);
+    check(shell.console(now, [](Context& c) { return c.capture_ring->count(); }) > 0, "a pad played is kept for Recall");
+    shifted([&] { press(M::Capture); });
+    check(shell.console(now, [](Context& c) { return c.capture_ring->count(); }) == 0, "Shift + Capture: nothing kept");
+    // A step held + the wheel's push: its cards TRIG; a knob its ratchet.
+    shell.console(now, [](Context& c) { c.track().last_pad = 0; });
+    step(2, true); now += 500; layer.tick(now);
+    check(shell.console_card(0, false).kind == Binding::Kind::Lock || !shell.console_card(0, false).bound(), "a step held: its cards its locks");
+    press(M::WheelPush);
+    check(ui().held_trig && shell.console_card(0, false).kind == Binding::Kind::StepRatchet, "the wheel's push: its TRIG cards");
+    turn(MoveInput::Kind::Knob, 0, 1);
+    {
+        const auto ev = events(10);
+        bool ratchet = false;
+        for (const auto& e : ev) ratchet |= e.hits() == 2;
+        check(ratchet, "knob 1: the held step's ratchet");
+    }
+    step(2, false);
+    check(!ui().held_trig, "let go: TRIG goes with it");
+    // Shift + a knob touched: its card in full; touched alone, not.
+    shifted([&] { touch(0, true); touch(0, false); });
+    check(ui().card_fine == 0, "Shift + knob 1 touched: its card in full");
+    touch(0, true); touch(0, false);
+    check(ui().card_fine == -1, "knob 1 touched alone: the card as it is");
     check(layer.jobs_missing() == 0, "every job reached is done");
     if (layer.jobs_missing()) std::printf("MOVE_JOBS missing: %u, last %s\n", layer.jobs_missing(), layer.last_missing().c_str());
     std::printf("MOVE_JOBS failed=%u\n", failed);

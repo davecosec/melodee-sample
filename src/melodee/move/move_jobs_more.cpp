@@ -11,6 +11,7 @@
 #include "melodee/shell/looper_jobs.h"
 #include "melodee/shell/mute_mode.h"
 #include "melodee/shell/note_copy.h"
+#include "melodee/shell/pads_in_view.h"
 #include "melodee/shell/shell.h"
 #include "melodee/shell/session_grid.h"
 #include "melodee/shell/step_lane.h"
@@ -42,9 +43,6 @@ template <class Change> bool held_step_notes(Context& c, Change&& change) {
     return true;
 }
 
-// A Move pad's lane row from the top (0: the bank's first track) and its column, as Session and Song lay them.
-unsigned row_from_top(int physical) { return 3u - unsigned(physical) / move_surface::pad_columns; }
-unsigned column_of(int physical) { return unsigned(physical) % move_surface::pad_columns; }
 
 // The Looper's grid on the MPC's pads for a Move pad of the left 16: the Move's row a loop (L1 the top row),
 // its column a job; the MPC's column a loop, its row a job (melodee-sample's looper_page). -1 for the right 16.
@@ -103,7 +101,7 @@ bool MoveLayer::more_job(Job job, const Use& u, const Where& w, uint32_t now) {
         edit(now, [&](Context& c) {
             if (c.ui.held_step < 0 || c.track().engine != EngineKind::Sampler) return;
             auto& t = c.track();
-            const unsigned kit = (t.bank % sampler_banks * 16 + kit_pad(uint8_t(u.index))) % (sampler_banks * 16);
+            const unsigned kit = view_kit_pad(t, c.ui, kit_pad(uint8_t(u.index)));
             auto& p = c.pattern();
             const unsigned st = unsigned(c.ui.held_step);
             if (step_velocity(p, st, int(kit))) clear_lane(p, st, int(kit));
@@ -160,8 +158,8 @@ bool MoveLayer::more_job(Job job, const Use& u, const Where& w, uint32_t now) {
             if (u.held_step < 0) return;
             auto& t = c.track();
             int key = -1;
-            if (t.engine == EngineKind::Sampler) key = int(sampler_first_note + (t.bank % sampler_banks * 16 + kit_pad(uint8_t(u.index))) % (sampler_banks * 16));
-            else key = pad_note(c.project, t, kit_pad(uint8_t(u.index))).key;
+            if (t.engine == EngineKind::Sampler) key = int(sampler_first_note + view_kit_pad(t, c.ui, kit_pad(uint8_t(u.index))));
+            else key = shifted_pad_note(c.project, t, kit_pad(uint8_t(u.index)), c.ui.pad_shift).key;
             bar_note(c, unsigned(u.held_step), key, 100);
         });
         return true;
@@ -278,8 +276,11 @@ bool MoveLayer::more_job(Job job, const Use& u, const Where& w, uint32_t now) {
         return true;
     case J::PrintPattern:
         look(now, [&](Context& c) {
-            const unsigned p = logical_pad(uint8_t(u.index), pad_layout()) % pattern_count;
-            c.ui.print_sheet.pick(p, !c.ui.print_sheet.picked(p));
+            auto& sheet = c.ui.print_sheet;
+            const unsigned p = (c.ui.pattern_bank / 2u * 2u * pattern_pads + logical_pad(uint8_t(u.index), pad_layout())) % pattern_count; // the bank of 32 in view
+            if (sheet.printing) return;
+            if (c.patterns.at[sheet.track % track_count][p].empty()) { c.notice("Pattern " + std::to_string(p + 1) + " is empty"); return; }
+            sheet.pick(p, !sheet.picked(p));
         });
         return true;
     case J::PrintTurn: print_choice = unsigned((int(print_choice) + (u.delta > 0 ? 1 : 4)) % 5); return true;
@@ -321,7 +322,7 @@ bool MoveLayer::more_job(Job job, const Use& u, const Where& w, uint32_t now) {
     case J::SoloPad: // Shift + Mute held + a kit pad: every other pad with a sound muted; the same pad again, the kit back
         edit(now, [&](Context& c) {
             auto& t = c.track();
-            const unsigned kit = (t.bank % sampler_banks * 16 + kit_pad(uint8_t(u.index))) % (sampler_banks * 16);
+            const unsigned kit = view_kit_pad(t, c.ui, kit_pad(uint8_t(u.index)));
             if (!t.pads[kit].used()) return;
             bool alone = !t.pad_muted(kit);
             for (unsigned n = 0; n < sampler_pads && alone; ++n) if (n != kit && t.pads[n].used() && !t.pad_muted(n)) alone = false;
@@ -335,7 +336,7 @@ bool MoveLayer::more_job(Job job, const Use& u, const Where& w, uint32_t now) {
             const auto keys = ui.tc_keys;
             const bool all = ui.tc_all;
             const auto& t = c.track();
-            const unsigned kit = (t.bank % sampler_banks * 16 + kit_pad(uint8_t(u.index))) % (sampler_banks * 16);
+            const unsigned kit = view_kit_pad(t, c.ui, kit_pad(uint8_t(u.index)));
             ui.tc_all = false; ui.tc_keys = {};
             ui.tc_toggle(sampler_first_note + kit);
             c.time_correct();

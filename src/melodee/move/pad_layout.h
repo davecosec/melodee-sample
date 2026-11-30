@@ -32,6 +32,11 @@ constexpr uint8_t physical_pad(uint8_t logical, PadLayout layout) { // for light
 // track's 4x4 in both layouts).
 constexpr uint8_t kit_pad(uint8_t physical) { return logical_pad(physical, PadLayout::Banks); }
 
+// A physical pad's row from the top (0 the top row) and its column (0 the left), as Session and Song lay a bank's four
+// tracks over eight patterns or bars.
+constexpr unsigned row_from_top(int physical) { return 3u - unsigned(physical) / 8; }
+constexpr unsigned column_of(int physical) { return unsigned(physical) % 8; }
+
 // The typing keyboard: the keys in reading order from the top left, across the eight columns in Rows, through
 // the left bank and then the right, four a row, in Banks. Delete ('\b') is the bottom-right pad in both.
 constexpr const char* typing_keys = "abcdefghijklmnopqrstuvwxyz -.'&\b";

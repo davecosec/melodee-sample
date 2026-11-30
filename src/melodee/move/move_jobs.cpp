@@ -13,6 +13,7 @@
 #include "melodee/shell/history_jobs.h"
 #include "melodee/shell/mute_mode.h"
 #include "melodee/shell/new_track.h"
+#include "melodee/shell/pads_in_view.h"
 #include "melodee/shell/shell.h"
 #include "melodee/shell/session_grid.h"
 #include "melodee/shell/shift_pads.h"
@@ -51,12 +52,13 @@ bool MoveLayer::pad_job(Job job, const Use& u, const Where& w, uint32_t now) {
     if (u.control != Control::Pad && u.control != Control::PadPressure) return false;
     const unsigned pad = shell_pad(u.index);
     const uint8_t velocity = uint8_t(std::clamp(u.delta > 0 ? u.delta : 100, 1, 127));
+    if (job == J::PlaySlice) return chop_pad(u, velocity, now); // move_jobs_rest.cpp: 32 slices in view
     switch (job) {
     case J::LaunchPattern: // Session's grid: the bank's four tracks over eight patterns
         if (u.gesture != Gesture::Press) return true;
         look(now, [&](Context& c) { session_launch(c, 3u - unsigned(u.index) / move_surface::pad_columns, unsigned(u.index) % move_surface::pad_columns); });
         return true;
-    case J::PlayPad: case J::PlayNote: case J::PlayPitch: case J::PlaySlice: case J::RecordPad: case J::KnobFxPad:
+    case J::PlayPad: case J::PlayNote: case J::PlayPitch: case J::RecordPad: case J::KnobFxPad:
     case J::Punch: case J::FlexPad: case J::SelectProject:
         if (u.gesture != Gesture::Press) return true; // its let-go: input() ended it
         if (pad < 16) mpc_pad(pad, true, velocity, now); // the page's own pad: lights, modifiers, Seq Record
@@ -69,7 +71,7 @@ bool MoveLayer::pad_job(Job job, const Use& u, const Where& w, uint32_t now) {
         look(now, [&](Context& c) { c.pressure(unsigned(sounding[size_t(u.index)] - 1), uint8_t(std::clamp(u.delta, 0, 127))); });
         return true;
     case J::SelectPadQuietly: // the MPC's Sample held + pad: the last pad, unheard
-        look(now, [&](Context& c) { auto& t = c.track(); t.last_pad = uint8_t((t.bank % sampler_banks * 16 + pad) % (sampler_banks * 16)); });
+        look(now, [&](Context& c) { auto& t = c.track(); t.last_pad = uint8_t(view_kit_pad(t, c.ui, pad)); });
         return true;
     case J::TypeKey: {
         const char key = typing_key(uint8_t(u.index), pad_layout());
@@ -83,7 +85,7 @@ bool MoveLayer::pad_job(Job job, const Use& u, const Where& w, uint32_t now) {
     case J::ClearPad: // Delete + pad: its notes, then the pad, then the gap closed (as the Move: at once)
         edit(now, [&](Context& c) {
             auto& t = c.track();
-            const unsigned kit = (t.bank % sampler_banks * 16 + pad) % (sampler_banks * 16);
+            const unsigned kit = view_kit_pad(t, c.ui, pad);
             const int key = int(sampler_first_note + kit);
             const auto& events = c.pattern().events;
             if (std::any_of(events.begin(), events.end(), [&](const Event& e) { return e.key == key; })) c.erase_pad_notes(kit);
@@ -94,7 +96,7 @@ bool MoveLayer::pad_job(Job job, const Use& u, const Where& w, uint32_t now) {
     case J::MutePad:
         edit(now, [&](Context& c) {
             auto& t = c.track();
-            const unsigned kit = (t.bank % sampler_banks * 16 + pad) % (sampler_banks * 16);
+            const unsigned kit = view_kit_pad(t, c.ui, pad);
             set_pad_mute(c, c.ui.track, kit, !t.pad_muted(kit));
         });
         return true;
@@ -102,8 +104,7 @@ bool MoveLayer::pad_job(Job job, const Use& u, const Where& w, uint32_t now) {
         if (copy_from < 0) { copy_from = int(pad); return true; }
         edit(now, [&](Context& c) {
             auto& t = c.track();
-            const unsigned base = t.bank % sampler_banks * 16;
-            c.copy_pad(c.ui.track, (base + unsigned(copy_from)) % (sampler_banks * 16), (base + pad) % (sampler_banks * 16));
+            c.copy_pad(c.ui.track, view_kit_pad(t, c.ui, unsigned(copy_from)), view_kit_pad(t, c.ui, pad));
         });
         copy_from = -1;
         return true;
@@ -202,8 +203,6 @@ bool MoveLayer::track_job(Job job, const Use& u, const Where& w, uint32_t now) {
         return false;
     }
     const unsigned t = bank_track(track_bank, u.index);
-    if (u.gesture == Gesture::Press) held_track = u.index;
-    if (u.gesture == Gesture::Tap || u.gesture == Gesture::Release) held_track = -1;
     switch (job) {
     case J::SelectTrack:
         look(now, [&](Context& c) {
@@ -241,7 +240,8 @@ bool MoveLayer::knob_job(Job job, const Use& u, const Where& w, uint32_t now) {
         }
         return true; // knob 8: none (Kerem, 2026-11-30)
     }
-    case J::ShowKnob: case J::ShowMeter: return true; // drawn by the Move's pages (phase 3)
+    case J::ShowKnob: look(now, [](Context& c) { c.ui.card_fine = -1; }); return true; // drawn by the Move's pages (phase 3)
+    case J::ShowMeter: return true;
     case J::DeleteMotion: {
         if (u.index >= 6) return true;
         const unsigned card = unsigned(u.index % 3);
@@ -368,6 +368,7 @@ bool MoveLayer::key_job(Job job, const Use& u, const Where& w, uint32_t now) {
         return true;
     case J::Back: case J::LeaveChop:
         look(now, [&](Context& c) {
+            if (c.ui.tracks_shown != UiState::TracksShown::None) { c.ui.tracks_shown = UiState::TracksShown::None; return; } // the tracks first
             if (c.ui.ask != UiState::Ask::None || c.ui.menu || c.ui.name.open() || c.ui.history || c.ui.colour_sheet) return;
             c.back();
         });

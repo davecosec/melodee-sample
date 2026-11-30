@@ -78,6 +78,8 @@ private:
     bool wheel_job(bindings::Job job, const bindings::Use& u, const bindings::Where& w, uint32_t now);
     bool key_job(bindings::Job job, const bindings::Use& u, const bindings::Where& w, uint32_t now);
     bool more_job(bindings::Job job, const bindings::Use& u, const bindings::Where& w, uint32_t now); // move_jobs_more.cpp
+    bool rest_job(bindings::Job job, const bindings::Use& u, const bindings::Where& w, uint32_t now); // move_jobs_rest.cpp
+    bool chop_pad(const bindings::Use& u, uint8_t velocity, uint32_t now); // a Chop pad: its slice of the 32 in view
     // A shell job under its lock as one undo step (Shell::console(), shell/undo_scope.h's PageEdit).
     void edit(uint32_t now, const std::function<void(Context&)>& job);
     void look(uint32_t now, const std::function<void(Context&)>& job); // the same, nothing kept for undo
@@ -87,10 +89,9 @@ private:
     bool shift_down = false;
     unsigned track_bank = 0;   // the shell's UiState::track_bank, as where() last read it
     std::atomic<unsigned> bank_seen {0};
-    bool tracks_latched = false;
     bool peeking = false;      // Note/Session held: the other one shown until let go
     int copy_from = -1;        // Copy held: the pad copied from, until the next pad
-    int held_track = -1;       // the track button held (0-3), -1 none
+    int held_track = -1;       // the track button held first (0-3), -1 none: as it goes down and up
     int held_pad = -1;         // the Move pad held first (Session's chain), -1 none
     int copy_step = -1;        // Copy held: the step (or Loop Mode's bar) copied from, until the next step
     unsigned song_page = 0;    // Song: the eight bars on the pads

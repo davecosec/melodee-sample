@@ -114,7 +114,7 @@ Where MoveLayer::where(uint32_t now) {
             return;
         default: break;
         }
-        w.screen = tracks_latched ? Screen::Tracks : ui.loop_mode ? Screen::Loop : Screen::Play;
+        w.screen = ui.tracks_shown == UiState::TracksShown::Latched ? Screen::Tracks : ui.loop_mode ? Screen::Loop : Screen::Play;
     });
     return w;
 }
@@ -131,6 +131,17 @@ void MoveLayer::input(const MoveInput& e, uint32_t now) {
     if (e.kind == MoveInput::Kind::Pad) {
         if (e.down && held_pad < 0) held_pad = e.index;
         else if (!e.down && held_pad == e.index) held_pad = -1;
+    }
+    // The track button held first, as it goes down and up; let go, the sixteen tracks it showed go.
+    if (e.kind == MoveInput::Kind::Button) {
+        const Mapped m = map(e);
+        if (m.control == Control::TrackButton) {
+            if (e.down && held_track < 0) held_track = m.index;
+            else if (!e.down && held_track == m.index) {
+                held_track = -1;
+                look(now, [](Context& c) { if (c.ui.tracks_shown == UiState::TracksShown::Held) c.ui.tracks_shown = UiState::TracksShown::None; });
+            }
+        }
     }
     // Copy let go: no copy waits for its target any more.
     if (e.kind == MoveInput::Kind::Button && e.button() == move_surface::Button::Copy && !e.down) copy_from = copy_step = -1;
@@ -173,7 +184,8 @@ void MoveLayer::use(const Use& u, uint32_t now) {
 
 bool MoveLayer::run(Job job, const Use& u, const Where& w, uint32_t now) {
     return pad_job(job, u, w, now) || step_job(job, u, w, now) || door_job(job, u, w, now) || track_job(job, u, w, now)
-        || knob_job(job, u, w, now) || wheel_job(job, u, w, now) || key_job(job, u, w, now) || more_job(job, u, w, now);
+        || knob_job(job, u, w, now) || wheel_job(job, u, w, now) || key_job(job, u, w, now) || more_job(job, u, w, now)
+        || rest_job(job, u, w, now);
 }
 
 std::string MoveLayer::last_job() const { return job_name(Job(last_done.load(std::memory_order_relaxed))); }
