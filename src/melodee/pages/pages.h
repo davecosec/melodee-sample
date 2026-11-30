@@ -40,6 +40,10 @@ extern const PageSpec stage_page, keys_page, sounds_page, edit_page, roll_page, 
     fader_page, midi_config_page, card_access_page, looper_page, plugins_page,
     plugin_presets_page, print_page, auto_sample_page, stems_page,
     mixer_page;
+// A step button of the bar in view (step 0-15), as Step Edit's STEPS pads: a note put on its press, cleared by
+// its tap (a device with step buttons of its own: Ableton Move, melodee/move/); and a step held turned by the wheel.
+void step_button(Context& c, unsigned step, uint8_t velocity, bool down);
+bool step_held_wheel(Context& c, int delta);
 // Shift + pad on Samples: the file under the cursor onto the next empty pad (false elsewhere).
 bool samples_shift_pad(Context& c);
 // The sampler's ten pages share their soft keys: B1 / B2 / B3 their groups, as the MPC (sampler_common.cpp, shell/sampler_map.h).

@@ -604,4 +604,7 @@ void nudge(Context& c, int way) {
 
 const PageSpec step_edit_page {draw, pad, wheel, push, soft, nudge};
 
+void step_button(Context& c, unsigned step, uint8_t velocity, bool down) { steps_pad(c, step, velocity, down); }
+bool step_held_wheel(Context& c, int delta) { return held_wheel(c, delta); }
+
 } // namespace melodee
