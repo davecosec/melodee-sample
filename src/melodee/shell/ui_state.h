@@ -192,6 +192,10 @@ struct UiState {
     std::array<uint16_t, 8> recent {}; // recently loaded sounds of the track's engine, newest first
     uint8_t recent_count = 0;
     uint8_t steps_bar = 0;
+    // Loop Mode (Ableton Move's Loop, melodee/move/): the pattern's bars on the step buttons, one picked
+    // (shell/bar_jobs.h); the Play page's steps are that bar's.
+    bool loop_mode = false;
+    uint8_t loop_bar = 0;
     int16_t step_cursor = 0, held_step = -1;
     int16_t spare_step = -1; // Step Edit: the caret past the last step, where a step makes the pattern longer (shell/spare_bar.h)
     // Settings > SEQ > Follow (shell/step_edit.cpp seq_follow): the bar (Page) or step (Step) the caret last went to; -1 none.
