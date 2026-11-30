@@ -291,7 +291,7 @@ void exit_sheet(Screen& s, const Snapshot& snap) {
     rail(s, "PWR", {}, card ? (lost || snap.dirty ? "EDIT" : "SAVD") : "CARD");
     const std::string state = !card ? "No card" : lost ? "Unsaved: leaving discards it" : snap.ui.exit_off && !snap.ui.exit_saved ? "Saving"
                             : !snap.ui.exit_off && snap.dirty ? "Unsaved: saved first" : "Saved";
-    title(s, std::string(snap.project.name[0] ? snap.project.name : "New project"));
+    title(s, snap.ui.exit_asked ? std::string("Shut down?") : std::string(snap.project.name[0] ? snap.project.name : "New project"));
     s.name(body_x + 1, 11, body_w - 1, state);
     if (snap.ui.exit_off) {
         s.label(body_x, 28, body_w, snap.ui.exit_saved || !card || !snap.ui.settings.autosave ? "TURNING OFF" : "SAVING", Align::Centre);
@@ -299,7 +299,8 @@ void exit_sheet(Screen& s, const Snapshot& snap) {
     }
     std::vector<Row> rows {{"Stay", {}, false, false, false}, {"Power off", {}, false, false, false}, {"Leave Melodee", {}, false, false, false}};
     list(s, body_x, 22, body_w, 27, rows, int(snap.ui.exit_pick % 3));
-    detail(s, "", "PUSH");
+    if (snap.ui.exit_asked) detail(s, "BACK STAY", "PUSH");
+    else detail(s, "", "PUSH");
 }
 
 // The Name sheet on the Move (NameEntry's typing strip): the name with its cursor, how much of its room it takes, and

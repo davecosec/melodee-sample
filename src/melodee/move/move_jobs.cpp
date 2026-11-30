@@ -380,7 +380,7 @@ bool MoveLayer::key_job(Job job, const Use& u, const Where& w, uint32_t now) {
             if (c.ui.tracks_shown != UiState::TracksShown::None) { c.ui.tracks_shown = UiState::TracksShown::None; return; } // the tracks first
             if (c.ui.page == PageId::Overview) { overview_enter(c); return; } // the project picked opened
             if (c.ui.ask != UiState::Ask::None || c.ui.menu || c.ui.name.open() || c.ui.history || c.ui.colour_sheet
-                || c.ui.options != UiState::Options::None) return; // a sheet: its B1 below
+                || c.ui.options != UiState::Options::None || c.ui.exit_open) return; // a sheet: its B1 below (the Exit sheet's: stay)
             c.back();
         });
         if (w.screen == Screen::List || w.screen == Screen::Typing) tap_unshifted(int(B::TopLeft), now); // a sheet's B1: back, cancel

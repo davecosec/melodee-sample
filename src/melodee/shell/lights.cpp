@@ -396,9 +396,14 @@ void Shell::lights(SurfaceLights& lights, uint32_t now) {
     unsigned presses = power.load(std::memory_order_relaxed);
     if (presses != power_seen) { // a second press while it is open closes it, as B1 STAY does
         power_seen = presses;
-        if (ui_.exit_open) { ui_.exit_open = ui_.exit_off = ui_.exit_saved = false; leave_after_save = -1; off_after_save = false; }
-        else { ui_.exit_pick = 0; ui_.exit_open = true; } // the wheel starts on STAY
+        if (ui_.exit_open) { ui_.exit_open = ui_.exit_off = ui_.exit_saved = ui_.exit_asked = false; leave_after_save = -1; off_after_save = false; }
+        else { // the wheel starts on STAY; where the device asked to shut down (Ableton Move), on POWER OFF
+            ui_.exit_asked = power_asked.load(std::memory_order_relaxed);
+            ui_.exit_pick = ui_.exit_asked ? 1 : 0;
+            ui_.exit_open = true;
+        }
     }
+    exit_now.store(ui_.exit_open, std::memory_order_relaxed);
 
     const auto& ui = ui_;
     {

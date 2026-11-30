@@ -528,7 +528,7 @@ void Shell::press(Button b, bool pressed) {
         // Only the soft keys answer: B1 stays (even while a save to leave after is on its way), B2 turns
         // the MPC off, B3 leaves for the stock app. Push presses the key the wheel highlights.
         if (b == Button::WheelPush && !ui.exit_off) b = ui.exit_pick == 2 ? Button::TopRight : ui.exit_pick == 1 ? Button::TopMiddle : Button::TopLeft;
-        if (b == Button::TopLeft) { ui.exit_open = ui.exit_off = ui.exit_saved = false; leave_after_save = -1; off_after_save = false; }
+        if (b == Button::TopLeft) { ui.exit_open = ui.exit_off = ui.exit_saved = ui.exit_asked = false; leave_after_save = -1; off_after_save = false; }
         if ((b == Button::TopMiddle || b == Button::TopRight) && leave_after_save < 0) {
             off_after_save = ui.exit_off = b == Button::TopMiddle;
             context_.send({Command::Type::Stop});

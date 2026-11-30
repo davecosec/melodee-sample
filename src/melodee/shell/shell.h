@@ -107,8 +107,14 @@ public:
     // device at their rate and buffer at once. The service thread reads the same file again later.
     void start_settings(const std::string& text);
 
-    // Service thread: Power was pressed. MIDI thread acts on it in lights().
-    void power_pressed() { power.fetch_add(1, std::memory_order_relaxed); }
+    // Service thread: Power was pressed. MIDI thread acts on it in lights(). `asked`: by a device whose power key asks
+    // to shut down (Ableton Move): the sheet asks so, its push on POWER OFF (the device's yes), Back staying.
+    void power_pressed(bool asked = false) {
+        power_asked.store(asked, std::memory_order_relaxed);
+        power.fetch_add(1, std::memory_order_relaxed);
+    }
+    // Any thread: the Exit sheet is open (as the last lights() pass saw it).
+    bool exit_shown() const { return exit_now.load(std::memory_order_relaxed); }
     // Any thread: LEAVE was chosen on the Exit sheet.
     bool leaving() const { return leave.load(std::memory_order_relaxed); }
     // Any thread: POWER OFF was chosen on the Exit sheet and the project is on the card: the MPC may turn off.
@@ -220,7 +226,7 @@ private:
     }
     std::atomic<unsigned> power {0};
     unsigned power_seen = 0;
-    std::atomic<bool> leave {false}, power_off {false};
+    std::atomic<bool> leave {false}, power_off {false}, power_asked {false}, exit_now {false};
     SampleLibrary* library_ = nullptr;
     unsigned library_seen = ~0u;
     std::array<int16_t, track_count> keyed_roots_sent = [] { std::array<int16_t, track_count> a {}; a.fill(60); return a; }(); // as the sampler starts

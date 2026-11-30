@@ -127,6 +127,7 @@ private:
     MidiQueue<2, std::array<char, 40>> remote_stems; // `melodee-stems NAME`: STEMS from Song's export, as B2 there
     std::atomic<bool> panic_asked {false}; // `melodee-midi panic`
     bool power_known = false;
+    bool power_sheet_seen = false;           // service thread: the Exit sheet was open at the last pass
     bool power_off_asked = false;             // service thread: systemd asked to turn the MPC off
     std::atomic<bool> power_off_failed {false}; // it could not be asked (or this is not the MPC): leave for the stock app
     melodee::CardNote card_note = melodee::CardNote::None; // service thread: why the last lend did not start

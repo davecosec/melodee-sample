@@ -26,6 +26,7 @@
 #include <cstdlib>
 #include <cstdio>
 #include <filesystem>
+#include <iostream>
 #include <fstream>
 #include <sched.h>
 #include <sstream>
@@ -539,6 +540,7 @@ void MelodeeApp::draw(juce::Graphics& g) {
     console.soft_row(row);
 }
 
+    if (ui.exit_open) view.view = ui.exit_asked ? "Shut down? Push to shut down, Back to stay" : "Power";
 void MelodeeApp::draw_screen(juce::Graphics& g) {
     const uint32_t now = now_ms();
     paint_screen(g, prepare_screen(now), now);
@@ -652,15 +654,27 @@ void MelodeeApp::service(Hardware& hardware) {
         library.service(hardware);
         store.service(hardware);
     }
-    // POWER OFF on the Exit sheet, once the project is saved; if the MPC will not turn off, the stock app instead.
+    // POWER OFF on the Exit sheet, once the project is saved; if the MPC will not turn off, the stock app instead. A
+    // device whose power key asks (Ableton Move) is answered yes, and turns itself off.
     if (shell.powering_off() && !power_off_asked) {
         power_off_asked = true;
-        if (!request_power_off()) power_off_failed.store(true);
+        std::string why;
+        if (hardware.power.asks() ? !hardware.power.answer(true, why) : !request_power_off()) {
+            if (!why.empty()) std::cerr << "melodee: not turned off: " << why << '\n';
+            power_off_failed.store(true);
+        }
     }
-    // A short press of Power opens the Exit sheet.
+    // A short press of Power opens the Exit sheet (a device that asks: its question).
     uint64_t presses = hardware.power.presses();
-    if (power_known && presses > power_presses && !hardware.power.pressed()) shell.power_pressed();
+    if (power_known && presses > power_presses && !hardware.power.pressed()) shell.power_pressed(hardware.power.asks() && hardware.power.asking());
     if (!hardware.power.pressed()) { power_presses = presses; power_known = true; }
+    // The sheet let go without POWER OFF while the device still asks: no, it stays on.
+    const bool sheet = shell.exit_shown();
+    if (power_sheet_seen && !sheet && hardware.power.asking() && !shell.powering_off() && !shell.leaving()) {
+        std::string why;
+        hardware.power.answer(false, why);
+    }
+    power_sheet_seen = sheet;
     // Settings' Screen row: the backlight, as a share of its range (0: as the MPC had it). While the screensaver
     // shows, its second step, if that is lower (shell/screensaver.h).
     const unsigned screen = shell.screen();

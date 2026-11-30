@@ -112,6 +112,7 @@ struct UiState {
     uint8_t repeat_track = 0;    // the track it went down on
     uint32_t repeat_down = 0;
     bool exit_open = false, recording = false;
+    bool exit_asked = false; // the Exit sheet came from a device's question (Ableton Move's power key): "Shut down?"
     // A project loading (Context::send_reload): the audio thread parked while it is built, then its samples read.
     // The Loading sheet covers the screen and owns the controls (main volume still turns) until both are done.
     bool loading = false;
