@@ -4331,9 +4331,9 @@ int test_project(const std::string& path, const std::string& dir) {
 }
 
 // A device's plug-in's own screen (plugin/screen_source.h), as the rack's screen thread uses it: drawn whole, then
-// the wheel and the push handed to it and drawn again, then Back until its page says it is out (8 at most).
-// "none" without one; else its size, the pixels lit, the inputs it used, whether the picture moved, the Backs to
-// leave.
+// the wheel and the push handed to it and drawn again, knob 1 turned where it takes the knobs, then Back until its
+// page says it is out (8 at most). "none" without one; else its size, the pixels lit, the inputs it used, whether
+// the picture moved, whether the knob moved a value, the Backs to leave.
 std::string plugin_screen_probe(juce::AudioPluginInstance& instance) {
     auto* source = dynamic_cast<ScreenSource*>(&instance);
     if (!source || !source->hasScreen()) return "none";
@@ -4374,6 +4374,22 @@ std::string plugin_screen_probe(juce::AudioPluginInstance& instance) {
     used += input(ScreenKey::Push, 1);
     draw(3);
     const bool moved = pixels != first;
+    // Knob 1 turned on the page, where it takes the knobs: one of its values moved (its page set it).
+    std::string knob = "none";
+    if (source->screenKeys() & screen_key_knobs) {
+        std::vector<float> before;
+        for (auto* p : instance.getParameters()) before.push_back(p->getValue());
+        ScreenInput turn;
+        turn.key = ScreenKey::Knob;
+        turn.index = 0;
+        turn.value = 4;
+        bool used = false;
+        for (int tries = 0; tries < 100 && !source->screenEvent(turn, used); ++tries) std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        draw(3);
+        bool changed = false;
+        for (int n = 0; n < instance.getParameters().size() && n < int(before.size()); ++n) changed = changed || instance.getParameters()[n]->getValue() != before[size_t(n)];
+        knob = changed ? "moved" : "still";
+    }
     unsigned backs = 0;
     while (backs < 8 && !left) {
         if (!input(ScreenKey::Back, 1)) left = true;
@@ -4381,7 +4397,7 @@ std::string plugin_screen_probe(juce::AudioPluginInstance& instance) {
         ++backs;
     }
     return std::to_string(w) + "x" + std::to_string(h) + " lit=" + std::to_string(lit) + " inputs=" + std::to_string(used) +
-           " moved=" + std::to_string(int(moved)) + " left=" + (left ? std::to_string(backs) : std::string("no"));
+           " moved=" + std::to_string(int(moved)) + " knob=" + knob + " left=" + (left ? std::to_string(backs) : std::string("no"));
 }
 
 // --melodee-plugin-open PATH: a plug-in of a device's own kind (plugin/plugin_kinds.h) opened as the rack opens one,
