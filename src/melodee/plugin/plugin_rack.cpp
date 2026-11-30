@@ -35,6 +35,7 @@
 #include <fstream>
 #include <functional>
 #include <system_error>
+#include <utility>
 #include <unistd.h>
 #if defined(__GLIBC__)
 #include <malloc.h>
@@ -577,7 +578,9 @@ public:
         if (watching) measure(l, r, frames, false);
         auto safe = [](float x) { return std::isfinite(x) ? std::clamp(x, -8.0f, 8.0f) : 0.0f; };
         float peak = 0; // taken while passing the samples by: avoids walking the output buffer a second time
-        if (add) {
+        if (add && unheard.load(std::memory_order_relaxed)) { // bypassed: it plays on, unheard, so nothing jumps when it is back
+            for (unsigned f = 0; f < frames; ++f) peak = std::max({peak, std::fabs(safe(l[f])), std::fabs(safe(r[f]))});
+        } else if (add) {
             for (unsigned f = 0; f < frames; ++f) {
                 const float sl = safe(l[f]), sr = safe(r[f]);
                 peak = std::max({peak, std::fabs(sl), std::fabs(sr)});
@@ -618,6 +621,7 @@ public:
     std::array<int, 3> screen_controls {-1, -1, -1};
     bool qlinks = false;
     std::atomic<bool> transport {true};  // TRANSPORT: it hears Play and Stop (off: always stopped), set by the rack
+    std::atomic<bool> unheard {false};   // an instrument bypassed (set_unheard()): it plays its notes, none heard
     std::atomic<float> load {0};         // share of a block's time
     std::atomic<bool> asleep {false};    // its last render skipped (plugin/idle_gate.h)
     unsigned load_tick = 0;              // renders run, for 1-in-16 load sampling (audio thread)
@@ -1623,6 +1627,7 @@ void PluginRack::load(const Job& job) {
             handles.push_back(std::move(handle));
             if (entry.live) retiring.push_back(entry.live);
             raw->transport.store(entry.transport, std::memory_order_relaxed); // before the audio thread first runs it
+            raw->unheard.store(entry.unheard, std::memory_order_relaxed);
             raw->program = program_keyed(raw->programs, entry.preset); // its state already plays it: the name only
             entry.live = raw;
             entry.status = PluginStatus::Ready;
@@ -1933,7 +1938,26 @@ uint8_t PluginRack::screen_keys(unsigned entry) const {
     std::lock_guard<std::mutex> held(lock);
     const auto& e = entries[entry];
     if (!e.live || e.status != PluginStatus::Ready || !e.live->has_screen || !e.live->screen_source) return 0;
-    return uint8_t(e.live->screen_source->screenKeys() & (screen_key_mute | screen_key_erase));
+    return uint8_t(e.live->screen_source->screenKeys() & (screen_key_mute | screen_key_erase | screen_key_back | screen_key_knobs));
+}
+
+void PluginRack::set_unheard(unsigned entry, bool on) {
+    if (entry >= max_plugins) return;
+    std::lock_guard<std::mutex> held(lock);
+    entries[entry].unheard = on;
+    if (entries[entry].live) entries[entry].live->unheard.store(on, std::memory_order_relaxed);
+    changed();
+}
+
+bool PluginRack::unheard(unsigned entry) const {
+    if (entry >= max_plugins) return false;
+    std::lock_guard<std::mutex> held(lock);
+    return entries[entry].unheard;
+}
+
+uint32_t PluginRack::take_screens_left() {
+    std::lock_guard<std::mutex> held(screen_lock);
+    return std::exchange(screen_left, 0u);
 }
 
 void PluginRack::screen_input(unsigned entry, const ScreenInput& input) {
@@ -2035,9 +2059,12 @@ void PluginRack::screen_run() {
             const auto& in = inputs.front().second;
             static_assert(uint32_t(ScreenKey::Mute) == MELODEE_SCREEN_MUTE && uint32_t(ScreenKey::Erase) == MELODEE_SCREEN_ERASE
                           && screen_key_mute == MELODEE_SCREEN_KEY_MUTE && screen_key_erase == MELODEE_SCREEN_KEY_ERASE);
-            melodee_screen_input_t raw {uint32_t(in.key), in.value, in.shift ? 1u : 0u};
             bool used = false;
-            if (!source->screenInput(raw, used)) break; // busy: the next tick
+            if (!source->screenEvent(in, used)) break; // busy: the next tick
+            if ((in.key == ScreenKey::Back && !used) || source->screenLeft()) { // at its top: the shell leaves the page
+                std::lock_guard<std::mutex> held(screen_lock);
+                screen_left |= 1u << view.entry;
+            }
             inputs.pop_front();
             owed = ask_controls = true;
         }
@@ -2046,13 +2073,16 @@ void PluginRack::screen_run() {
         if (owed && now - last < gap) {
             wait = std::chrono::duration_cast<milliseconds>(gap - (now - last)) + milliseconds(1);
         } else if (owed) {
-            const unsigned height = view.area ? picture_strip_rows : picture_page_rows;
+            uint32_t width = picture_width, height = view.area ? picture_strip_rows : picture_page_rows;
+            source->screenSize(view.area, width, height); // its own size, within the MPC's page
+            width = std::clamp<uint32_t>(width, 1, picture_width);
+            height = std::clamp<uint32_t>(height, 1, picture_page_rows);
             if (whole) std::fill(canvas.begin(), canvas.end(), 0u);
             melodee_screen_frame_t frame {};
             frame.pixels = canvas.data();
-            frame.width = picture_width;
+            frame.width = width;
             frame.height = height;
-            frame.stride = picture_width;
+            frame.stride = width;
             frame.area = view.area;
             frame.redraw_all = whole ? 1u : 0u;
             frame.colour = view.colour & 0xffffffu;
@@ -2063,6 +2093,10 @@ void PluginRack::screen_run() {
             bool changed = false;
             const bool done = source->screenDraw(frame, changed);
             if (stopped()) { drawn = nullptr; wait = missing; continue; }
+            if (done && source->screenLeft()) { // out by itself (Back at its top, seen on this frame)
+                std::lock_guard<std::mutex> held(screen_lock);
+                screen_left |= 1u << view.entry;
+            }
             if (done) {
                 last = now;
                 owed = false;
@@ -2075,9 +2109,9 @@ void PluginRack::screen_run() {
                     picture->entry = uint8_t(view.entry);
                     picture->area = view.area;
                     picture->serial = ++serial;
-                    picture->width = uint16_t(picture_width);
+                    picture->width = uint16_t(width);
                     picture->height = uint16_t(height);
-                    const size_t count = size_t(picture_width) * height;
+                    const size_t count = size_t(width) * height;
                     picture->pixels.resize(count);
                     for (size_t n = 0; n < count; ++n) picture->pixels[n] = canvas[n] | 0xff000000u; // opaque
                     {

@@ -108,8 +108,17 @@ public:
     // the screen in view, null none (any thread). panel() gives `screen` once the plug-in has drawn and named K1-K3.
     void screen_view(const ScreenView& view);
     void screen_input(unsigned entry, const ScreenInput& input);
-    // The printed buttons the page of `entry`'s screen takes now (screen_key_mute, screen_key_erase), 0 none. Any thread.
+    // The printed buttons the page of `entry`'s screen takes now (screen_key_mute, screen_key_erase), and whether it
+    // takes Back and the knobs (screen_key_back, screen_key_knobs); 0 none. Any thread.
     uint8_t screen_keys(unsigned entry) const;
+    // An instrument bypassed (the Move's Mute + push on its module, as Schwung's bypass): it still takes its notes and
+    // plays, so a tail rings on and nothing jumps when it comes back, but none of it is heard. Not kept with the
+    // project. Any thread but audio.
+    void set_unheard(unsigned entry, bool on);
+    bool unheard(unsigned entry) const;
+    // The entries (a bit each) whose page Back reached at its top since the last call (ScreenKey::Back unused): the
+    // shell leaves that page if it is still in view.
+    uint32_t take_screens_left();
     void set_screen_param(unsigned entry, unsigned k, int value);
     ScreenPicturePtr screen_picture() const;
     // Companion screens (plugin/companion_screen.h, sdk/melodee-screen/melodee_companion.h). MIDI thread:
@@ -167,6 +176,7 @@ private:
     struct Entry : PluginPlan {           // its bookkeeping (plugin/plugin_sleep.h), and:
         PluginHandle* live = nullptr;     // offered to the host (owned in `handles`)
         bool transport = true;            // the project's TRANSPORT for it (PluginRef::transport), for the next one too
+        bool unheard = false;             // an instrument bypassed (set_unheard()), for the next one too
         std::string preset;               // the preset picked last (PluginRef::preset), named again when it reopens
         std::string error;
         PluginFile file;
@@ -237,6 +247,7 @@ private:
     bool screen_stop = false, screen_poked = false;
     ScreenView screen_now;
     std::deque<std::pair<unsigned, ScreenInput>> screen_inputs;
+    uint32_t screen_left = 0; // a bit an entry: Back unused at its page's top (take_screens_left())
     ScreenPicturePtr screen_latest;
     std::mutex screen_calls;
     // The companion screens' process (plugin/companion_host.h), used under `screen_calls` only; a session number for

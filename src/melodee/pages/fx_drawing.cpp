@@ -274,7 +274,7 @@ void fx_in_hand(Paint& p, const Snapshot& s, const Chain& chain, unsigned cursor
     const auto& info = effect_info(EffectKind(slot.kind));
     bool plugin = info.family == Family::Plugins;
     if (plugin && !slot.bypass && plugin_screen_shown(s, 1) && s.plugin_picture->entry == unsigned(slot.params[0])) { // its own strip, to the bottom
-        draw_screen_picture(p, *s.plugin_picture, 0, float(zone::height) - float(s.plugin_picture->height));
+        draw_screen_picture(p, *s.plugin_picture, 0, float(zone::height) - float(s.plugin_picture->height * screen_picture_scale(*s.plugin_picture)));
         return;
     }
     if (plugin && !slot.bypass && plugin_strip_shown(s, unsigned(slot.params[0]))) { draw_plugin_strip(p, s, 0, float(zone::height - skin_strip_rows)); return; } // the maker's skin strip, to the bottom

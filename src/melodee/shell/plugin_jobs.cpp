@@ -28,6 +28,7 @@
 #include "melodee/shell/track_copy.h"
 #include "melodee/ui/tokens.h"
 #include <algorithm>
+#include <utility>
 #include <cctype>
 #include <cmath>
 #include <cstdio>
@@ -372,6 +373,39 @@ bool Context::plugin_screen_key(ScreenKey key) {
     return true;
 }
 
+bool Context::plugin_screen_knob(unsigned index, int delta) {
+    const auto at = plugin_screen_place(project, ui);
+    if (at.entry < 0 || at.area != 0 || !plugins || !ui.plugin_panel.screen || index >= 6) return false;
+    if (!(plugins->screen_keys(unsigned(at.entry)) & screen_key_knobs)) return false;
+    ScreenInput in {ScreenKey::Knob, int32_t(delta), ui.shift, uint8_t(index)};
+    plugins->screen_input(unsigned(at.entry), in);
+    return true;
+}
+
+bool Context::plugin_screen_back() {
+    const auto at = plugin_screen_place(project, ui);
+    if (at.entry < 0 || at.area != 0) return false;
+    if (plugins && ui.plugin_panel.screen && (plugins->screen_keys(unsigned(at.entry)) & screen_key_back)) {
+        plugins->screen_input(unsigned(at.entry), {ScreenKey::Back, 1, ui.shift});
+        return true;
+    }
+    plugin_screen_leave();
+    return true;
+}
+
+// Out of a plug-in's own page: an effect's full page back to its chain (or to the Device View it was entered from),
+// a PLUGIN track's PANEL to its EDIT, where the Device View's sound item shows it.
+void Context::plugin_screen_leave() {
+    if (ui.fx_panel) {
+        ui.fx_panel = false;
+        if (std::exchange(ui.fx_panel_device, false) && fx_chain_page(ui.page)) open(PageId::Stage);
+        return;
+    }
+    const auto& t = track();
+    if (ui.page == PageId::Stage && t.engine == EngineKind::Plugin && stage_find(t.engine, StageKind::PluginEdit).found)
+        stage_go(ui, t.engine, StageKind::PluginEdit);
+}
+
 int Context::plugin_in_focus() const {
     const auto& t = project.tracks[ui.track % track_count];
     if (ui.page == PageId::PluginPresets && ui.presets_entry < max_plugins) return ui.presets_entry;
@@ -420,6 +454,9 @@ void Context::plugins_tick(uint32_t at) {
             for (unsigned k = 0; k < 3; ++k) { view.pots[k] = ui.pots[k].position; view.live[k] = ui.pots[k].engaged ? 1 : 0; }
         }
         plugins->screen_view(view);
+        // Back at the top of the page in view (plugin_screen_back()): out of it, if it is still the one in view.
+        if (const uint32_t left = plugins->take_screens_left(); view.entry < max_plugins && (left >> view.entry) & 1u && view.area == 0)
+            plugin_screen_leave();
     }
     companion_requests();
     // The cards' texts twenty times a second; at once for another plug-in in focus, so a track whose plug-in draws its

@@ -13,6 +13,7 @@
 #include "melodee/move/move_layer.h"
 #include "melodee/plugin/plugin_files.h"
 #include "melodee/plugin/plugin_kinds.h"
+#include "melodee/plugin/screen_source.h"
 #include <juce_audio_processors_headless/juce_audio_processors_headless.h>
 #include "melodee/shell/zoom_view.h"
 #include "melodee/shell/device_view.h"
@@ -1035,6 +1036,35 @@ ScreenPicturePtr preview_screen(unsigned entry, uint8_t area) {
         for (int x = 0; x < w; ++x) picture->pixels[size_t(y) * size_t(w) + size_t(x)] = bits.getPixelColour(x, y).getARGB() | 0xff000000u;
     return picture;
 }
+// A plug-in drawn for a smaller screen than the MPC's (a Schwung module's pages on Ableton Move: 128 x 64, one
+// colour, plugin/screen_source.h screenSize()): a title bar, a page's eight knobs with their values, its footer.
+ScreenPicturePtr module_screen(unsigned entry) {
+    constexpr int w = 128, h = 64;
+    juce::Image image(juce::Image::ARGB, w, h, true);
+    {
+        juce::Graphics g(image);
+        g.fillAll(juce::Colours::black);
+        g.setColour(juce::Colours::white);
+        g.fillRect(0, 0, w, 9);
+        for (int k = 0; k < 8; ++k) {
+            const int x = 4 + (k % 4) * 31, y = 14 + (k / 4) * 22;
+            g.drawRect(x, y, 26, 18);
+            g.fillRect(x + 2, y + 13, 3 + (k * 37) % 21, 3);
+        }
+        g.drawHorizontalLine(h - 3, 0.0f, float(w));
+    }
+    auto picture = std::make_shared<ScreenPicture>();
+    picture->entry = uint8_t(entry);
+    picture->area = 0;
+    picture->serial = 1;
+    picture->width = uint16_t(w);
+    picture->height = uint16_t(h);
+    picture->pixels.resize(size_t(w) * h);
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) picture->pixels[size_t(y) * w + size_t(x)] = image.getPixelAt(x, y).getBrightness() > 0.5f ? 0xffffffffu : 0xff000000u;
+    return picture;
+}
+
 void own_screen(Snapshot& s, unsigned entry, uint8_t area) { // the panel and picture of a plug-in drawing its own screen
     auto& panel = s.ui.plugin_panel;
     panel.has_screen = panel.screen = true;
@@ -1398,6 +1428,10 @@ const Preview previews[] {
      }},
     {"stagepluginpanel", [](Shell&, Snapshot& s) { // B1 again on a plug-in that draws its own screen: PANEL, its page
          stage_plugin(s, StageKind::PluginSound, true); own_screen(s, 0, 0); stage_go(s.ui, EngineKind::Plugin, StageKind::PluginScreen);
+     }},
+    {"stagemodulepanel", [](Shell&, Snapshot& s) { // PANEL of a plug-in drawn for a smaller screen (a Schwung module's): twice as large
+         stage_plugin(s, StageKind::PluginSound, true); own_screen(s, 0, 0); s.plugin_picture = module_screen(0);
+         stage_go(s.ui, EngineKind::Plugin, StageKind::PluginScreen);
      }},
     {"rackpluginscreen", [](Shell&, Snapshot& s) { // an effect that draws its own strip under the slots
          s.ui.page = PageId::Rack; s.ui.track = 0;
@@ -4294,10 +4328,67 @@ int test_project(const std::string& path, const std::string& dir) {
     return 0;
 }
 
+// A device's plug-in's own screen (plugin/screen_source.h), as the rack's screen thread uses it: drawn whole, then
+// the wheel and the push handed to it and drawn again, then Back until its page says it is out (8 at most).
+// "none" without one; else its size, the pixels lit, the inputs it used, whether the picture moved, the Backs to
+// leave.
+std::string plugin_screen_probe(juce::AudioPluginInstance& instance) {
+    auto* source = dynamic_cast<ScreenSource*>(&instance);
+    if (!source || !source->hasScreen()) return "none";
+    uint32_t w = 0, h = 0;
+    source->screenSize(0, w, h);
+    std::vector<uint32_t> pixels(size_t(w) * h, 0u);
+    melodee_screen_frame_t frame {};
+    frame.pixels = pixels.data();
+    frame.width = w;
+    frame.height = h;
+    frame.stride = w;
+    frame.redraw_all = 1;
+    bool left = false;
+    auto draw = [&](int frames) { // as the rack's screen thread draws it, about 50 times a second
+        for (int n = 0; n < frames; ++n) {
+            bool changed = false;
+            for (int tries = 0; tries < 100 && !source->screenDraw(frame, changed); ++tries) std::this_thread::sleep_for(std::chrono::milliseconds(2));
+            frame.redraw_all = 0;
+            left = source->screenLeft() || left;
+            std::this_thread::sleep_for(std::chrono::milliseconds(20));
+        }
+    };
+    auto input = [&](ScreenKey key, int value) {
+        bool used = false;
+        ScreenInput in;
+        in.key = key;
+        in.value = value;
+        for (int tries = 0; tries < 100 && !source->screenEvent(in, used); ++tries) std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        left = source->screenLeft() || left;
+        return used;
+    };
+    draw(15); // its first ticks done
+    const auto first = pixels;
+    unsigned lit = 0, used = 0;
+    for (auto c : pixels) lit += c != 0;
+    used += input(ScreenKey::Wheel, 1);
+    draw(3);
+    used += input(ScreenKey::Push, 1);
+    draw(3);
+    const bool moved = pixels != first;
+    unsigned backs = 0;
+    while (backs < 8 && !left) {
+        if (!input(ScreenKey::Back, 1)) left = true;
+        else draw(3);
+        ++backs;
+    }
+    return std::to_string(w) + "x" + std::to_string(h) + " lit=" + std::to_string(lit) + " inputs=" + std::to_string(used) +
+           " moved=" + std::to_string(int(moved)) + " left=" + (left ? std::to_string(backs) : std::string("no"));
+}
+
 // --melodee-plugin-open PATH: a plug-in of a device's own kind (plugin/plugin_kinds.h) opened as the rack opens one,
 // a note played into it (an effect: a tone through it) for a while: its name, its kind's tag, instrument or effect,
-// its parameters and the peak it made. For the device's checks (melodee-move's tools/check-one.sh: a Schwung module
-// on the simulated Move). Fails where it is no such plug-in, does not open, or stays silent.
+// its parameters and the peak it made. Then what else the rack asks of it: its own screen (plugin_screen_probe()),
+// a preset picked and its name, and its state kept and given to a second one opened the same way, whose values must
+// read the same (a project saved and opened again). For the device's checks (melodee-move's tools/check-one.sh: a
+// Schwung module on the simulated Move). Fails where it is no such plug-in, does not open, stays silent, or its
+// state does not come back.
 int plugin_open(const std::string& path) {
     auto file = describe_plugin(path);
     if (file.format != PluginFormat::Device) { std::printf("MELODEE_PLUGIN error=not a device's plug-in: %s\n", path.c_str()); return 1; }
@@ -4322,10 +4413,33 @@ int plugin_open(const std::string& path) {
         instance->processBlock(buffer, midi);
         peak = std::max({peak, buffer.getMagnitude(0, 0, block), buffer.getMagnitude(1, 0, block)});
     }
+    std::this_thread::sleep_for(std::chrono::milliseconds(100)); // no block runs now: the plug-in's other calls are made directly
+    const std::string screen = plugin_screen_probe(*instance);
+    // A preset picked (the fourth, where it has as many): its name as it says it.
+    std::string program = "none";
+    if (instance->getNumPrograms() > 3) {
+        instance->setCurrentProgram(3);
+        program = std::to_string(instance->getCurrentProgram()) + ":" + instance->getProgramName(instance->getCurrentProgram()).toStdString();
+        for (auto& c : program) if (c == ' ') c = '_';
+    }
+    // A value moved, the state kept, a second one opened with it: every value the same.
+    const auto& params = instance->getParameters();
+    if (!params.isEmpty()) params[0]->setValueNotifyingHost(params[0]->getValue() > 0.5f ? 0.2f : 0.8f);
+    juce::MemoryBlock kept;
+    instance->getStateInformation(kept);
+    auto again = kind->open(file, 44100.0, block, why);
+    std::string state = "lost";
+    if (again) {
+        again->setStateInformation(kept.getData(), int(kept.getSize()));
+        bool same = again->getParameters().size() == params.size() && again->getCurrentProgram() == instance->getCurrentProgram();
+        for (int n = 0; same && n < params.size(); ++n)
+            same = params[n]->getText(params[n]->getValue(), 64) == again->getParameters()[n]->getText(again->getParameters()[n]->getValue(), 64);
+        state = same ? "same" : "differs";
+    }
     instance->releaseResources();
-    std::printf("MELODEE_PLUGIN name=%s kind=%s instrument=%d params=%d peak=%.4f\n", file.name.c_str(), file.kind.c_str(), int(file.instrument),
-                int(instance->getParameters().size()), double(peak));
-    return peak > 0 ? 0 : 1;
+    std::printf("MELODEE_PLUGIN name=%s kind=%s instrument=%d params=%d peak=%.4f screen=%s program=%s state=%s\n", file.name.c_str(),
+                file.kind.c_str(), int(file.instrument), int(params.size()), double(peak), screen.c_str(), program.c_str(), state.c_str());
+    return peak > 0 && state == "same" ? 0 : 1;
 }
 
 // A Move pad straight to its sound (melodee/move/direct_pads.cpp): on the Device View a kit pad read in the audio

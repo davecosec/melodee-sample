@@ -407,6 +407,14 @@ public:
     int plugin_in_focus() const; // the entry the page in view shows, -1 none
     bool plugin_screen_input(ScreenKey key, int value); // an input handed to the plug-in screen in view (shell/screen_view.h); false: none
     bool plugin_screen_key(ScreenKey key); // MUTE or ERASE tapped: to the plug-in's own page when it takes the key; false: Melodee's job
+    // A knob turned on a plug-in's own page that takes the knobs (screen_key_knobs): `index` 0-2 K1-K3, 3-5 their
+    // Shift cards, handed to it. False: the page in view takes none (the cards' own job then).
+    bool plugin_screen_knob(unsigned index, int delta);
+    // Back on a plug-in's own page (its page under B1-B3, or an effect's full page): to the page where it takes Back
+    // (screen_key_back), which goes up a level or, at its top, has the shell leave it (plugins_tick()); elsewhere the
+    // page is left at once. False: no such page in view.
+    bool plugin_screen_back();
+    void plugin_screen_leave(); // out of the plug-in's own page: Stage's EDIT (the Device View's sound), or the chain
     void split_shared_plugins(); // a copy's second user of an entry gets one of its own
     uint32_t plugin_panel_at = 0;
     unsigned plugin_view_seen = ~0u;

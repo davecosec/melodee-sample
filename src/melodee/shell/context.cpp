@@ -359,7 +359,7 @@ void Context::open(PageId page) {
     auto chain_side = [](PageId p) { return p == PageId::Rack || p == PageId::Plugins || p == PageId::PluginPresets; };
     if (!(chain_side(page) && chain_side(ui.page))) { ui.fx_loop = -1; ui.fx_sub = -1; ui.mixer_picker = false; }
     ui.picker_open = false;
-    ui.fx_panel = false; // an effect's full page closes with the page
+    ui.fx_panel = ui.fx_panel_device = false; // an effect's full page closes with the page
     ui.song_export = false;
     if (ui.jam_sheet) open_jams(false); // JAMS closes (what it plays stops)
     if (ui.page == PageId::Sounds && page != PageId::Sounds) audition(-1);

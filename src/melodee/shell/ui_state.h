@@ -359,8 +359,10 @@ struct UiState {
     // A plug-in just picked onto the track from Stage: EDIT while it opens, then its own screen (PANEL) once it says
     // it draws one (Context::plugins_tick); no_plugin when none is awaited.
     uint8_t plugin_screen_due = no_plugin;
-    // A plug-in's own screen (shell/screen_view.h): an effect slot's full page open on a chain page (Push on it).
+    // A plug-in's own screen (shell/screen_view.h): an effect slot's full page open on a chain page (Push on it);
+    // `fx_panel_device` when it was entered from the Device View (the Move's push on the effect), where leaving it goes.
     bool fx_panel = false;
+    bool fx_panel_device = false;
     DrumVoices drum_voices; // the selected track's Drums pads: its drum plug-in's voices (Keys, the pad lights)
     // PRESETS: the entry whose programs it lists, the row under the cursor, and where B1 goes back to.
     uint8_t presets_entry = no_plugin;
