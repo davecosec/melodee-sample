@@ -15,6 +15,7 @@
 #include "melodee/shell/track_colours.h"
 #include "melodee/shell/update.h"
 #include "melodee/pages/page.h"
+#include "melodee/move_screens/move_screens.h"
 #include "melodee/ui/paint.h"
 #include <spawn.h>
 #include <sys/wait.h>
@@ -506,10 +507,13 @@ std::string MelodeeApp::command(const std::string& action, const std::string& ar
 void MelodeeApp::draw(juce::Graphics& g) {
     const DisplayCanvas& canvas = session().canvas;
     if (canvas.screen_only()) { draw_screen(g); return; } // the MPC
-    if (canvas.smaller()) { // Ableton Move's 128 x 64 (melodee/move/move_screen.h)
+    if (canvas.smaller()) { // Ableton Move's 128 x 64, one colour: its own drawings (melodee/move_screens/)
         const uint32_t now = now_ms();
         const Shows shows = prepare_screen(now);
-        move_screen.draw(g, canvas, [&](juce::Graphics& page) { paint_screen(page, shows, now); });
+        if (shows == Shows::Boot) melodee::move_screens::draw_boot(move_frame, now);
+        else if (shows == Shows::Saver) move_frame.clear();
+        else melodee::move_screens::draw(move_frame, *frame);
+        move_frame.paint(g);
         return;
     }
     // A larger panel (the Brick): the screen at its place, the console's hint bar and margins round it, redrawn at

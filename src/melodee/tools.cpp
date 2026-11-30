@@ -59,6 +59,7 @@
 #include "melodee/model/fader.h"
 #include "melodee/model/pad_params.h"
 #include "melodee/pages/page.h"
+#include "melodee/move_screens/move_screens.h"
 #include "melodee/shell/shell.h"
 #include "melodee/shell/midi_config_rows.h"
 #include "melodee/ui/boot.h"
@@ -3303,6 +3304,110 @@ int preview(const std::string& folder, const std::vector<std::string>& names) {
     return text_issues || control_breaks ? 1 : 0;
 }
 
+// Ableton Move's own states for its previews (melodee/move_screens/): the screens only a Move reaches (the Set
+// Overview, Workflow, Session's grid, the Device View, the options sheets), and a knob turned. Each starts from a
+// preview of the MPC's (`base`, or none: the stage).
+struct MovePreview {
+    const char* name;
+    const char* base;
+    void (*set)(Shell&, Snapshot&);
+};
+const MovePreview move_previews[] {
+    {"move-knob", "stage", [](Shell&, Snapshot& s) { s.ui.turning = 0; s.ui.turned_at = s.now - 100; }},
+    {"move-knob-shift", "stagekitmix", [](Shell&, Snapshot& s) { s.ui.turning = 1; s.ui.last_pot_shift = true; s.ui.turned_at = s.now - 100; }},
+    {"move-fader", "stagekitmix", [](Shell&, Snapshot& s) { s.ui.fader_moved_at = s.now - 100; }},
+};
+
+// --melodee-move-preview DIR [NAME...]: every preview state (the MPC's previews' and move_previews') as the Move
+// draws it, DIR/<name>.png at 128 x 64 and DIR/<name>@4x.png, and DIR/contact.png, all of them on one sheet. A label
+// cut by its box fails it (MOVE_TEXT lines).
+int move_preview(const std::string& folder, const std::vector<std::string>& names) {
+    using namespace melodee::move_screens;
+    EngineHost host;
+    Shell shell(host);
+    board_project(shell);
+    std::filesystem::create_directories(folder);
+    if (names.empty()) { // every state: the PNGs of states that are gone first
+        std::error_code error;
+        for (const auto& entry : std::filesystem::directory_iterator(folder, error)) {
+            if (entry.path().extension() == ".png") std::filesystem::remove(entry.path(), error);
+        }
+    }
+    unsigned written = 0, text_issues = 0;
+    std::vector<std::pair<std::string, Screen>> shown;
+    auto fresh = [&](const char* base, Shell& sh) {
+        auto snapshot = std::make_unique<Snapshot>();
+        sh.snapshot(*snapshot, 100000);
+        snapshot->ui = UiState {};
+        snapshot->now = 100000;
+        const Pattern before = snapshot->pattern;
+        for (const auto& p : previews)
+            if (!std::strcmp(p.name, base)) { p.set(sh, *snapshot); break; }
+        const auto& track = snapshot->project.tracks[snapshot->ui.track];
+        if (snapshot->pattern == before) snapshot->pattern = sh.patterns().at[snapshot->ui.track][track.pattern];
+        return snapshot;
+    };
+    auto render = [&](const std::string& name, const Snapshot& s) {
+        Screen screen;
+        std::vector<TextIssue> issues;
+        audit(&issues);
+        show_track_colours(s.project);
+        melodee::move_screens::draw(screen, s);
+        audit(nullptr);
+        for (const auto& i : issues) {
+            std::printf("MOVE_TEXT %s \"%s\" width %d in %d\n", name.c_str(), i.text.c_str(), i.needed, i.box);
+            ++text_issues;
+        }
+        for (int scale : {1, 4}) {
+            juce::Image image(juce::Image::ARGB, width * scale, height * scale, true);
+            screen.to_image(image, scale);
+            save_png(image, folder + "/" + name + (scale == 1 ? std::string() : "@4x") + ".png");
+        }
+        shown.emplace_back(name, screen);
+        ++written;
+    };
+    for (const auto& preview : previews) {
+        if (!names.empty() && std::find(names.begin(), names.end(), preview.name) == names.end()) continue;
+        auto snapshot = fresh(preview.name, shell);
+        // The MPC's previews turn a card to show it turning; on the Move a turned knob takes the screen (knob_view()),
+        // which move_previews show: here each page is seen as it stands.
+        snapshot->ui.turning = -1;
+        snapshot->ui.fader_moved_at = 0;
+        render(preview.name, *snapshot);
+    }
+    for (const auto& preview : move_previews) {
+        if (!names.empty() && std::find(names.begin(), names.end(), preview.name) == names.end()) continue;
+        auto snapshot = fresh(preview.base ? preview.base : "stage", shell);
+        preview.set(shell, *snapshot);
+        render(preview.name, *snapshot);
+    }
+    require(written > 0, "Unknown preview name");
+    { // the contact sheet: each state at 2x with its name under it, six a row
+        constexpr int scale = 2, columns = 6, gap = 6, label = 22;
+        const int tile_w = width * scale, tile_h = height * scale + label, rows = int((shown.size() + columns - 1) / columns);
+        juce::Image sheet(juce::Image::ARGB, columns * (tile_w + gap) + gap, rows * (tile_h + gap) + gap, true);
+        {
+        juce::Image::BitmapData data(sheet, juce::Image::BitmapData::writeOnly);
+        for (int y = 0; y < data.height; ++y)
+            for (int x = 0; x < data.width; ++x) data.setPixelColour(x, y, juce::Colour(0xff2a2d33));
+        for (size_t n = 0; n < shown.size(); ++n) {
+            const int left = gap + int(n % columns) * (tile_w + gap), top = gap + int(n / columns) * (tile_h + gap);
+            Screen caption; // the state's name in the Move's own face, under its screen
+            caption.label(0, 0, width, shown[n].first, Align::Left);
+            for (int y = 0; y < height * scale; ++y)
+                for (int x = 0; x < tile_w; ++x)
+                    data.setPixelColour(left + x, top + y, shown[n].second.get(x / scale, y / scale) ? juce::Colour(0xffe8f4ff) : juce::Colours::black);
+            for (int y = 0; y < 9 * scale; ++y)
+                for (int x = 0; x < tile_w; ++x)
+                    if (caption.get(x / scale, y / scale)) data.setPixelColour(left + x, top + height * scale + 4 + y, juce::Colour(0xffa0a8b0));
+        }
+        }
+        save_png(sheet, folder + "/contact.png");
+    }
+    std::cout << "MELODEE_MOVE_PREVIEW pages=" << written << " text_issues=" << text_issues << '\n';
+    return text_issues ? 1 : 0;
+}
+
 // The boot animation at 30 frames a second, fading out over the starting
 // project's first page, as DIR/boot-NNN.png.
 int boot_frames(const std::string& folder) {
@@ -5090,6 +5195,10 @@ std::optional<int> run_tool(int argc, char** argv) {
     if (argc >= 2 && !std::strcmp(argv[1], "--melodee-monkey")) { // [SEED COUNT MOVES], build.sh's: 1 12 3000
         auto arg = [&](int n, unsigned fallback) { return argc > n ? unsigned(std::strtoul(argv[n], nullptr, 10)) : fallback; };
         return monkey(arg(2, 1), arg(3, 12), arg(4, 3000));
+    }
+    if (argc >= 3 && !std::strcmp(argv[1], "--melodee-move-preview")) {
+        std::vector<std::string> names(argv + 3, argv + argc);
+        return move_preview(argv[2], names);
     }
     if (argc >= 3 && !std::strcmp(argv[1], "--melodee-preview")) {
         std::vector<std::string> names(argv + 3, argv + argc);

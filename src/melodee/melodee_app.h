@@ -4,7 +4,7 @@
 #include "melodee/console/console.h"
 #include "melodee/console/frame.h"
 #include "melodee/move/move_layer.h"
-#include "melodee/move/move_screen.h"
+#include "melodee/move_screens/screen.h"
 #include "melodee/engine/engine_host.h"
 #include "melodee/shell/input_route.h"
 #include "melodee/shell/project_store.h"
@@ -102,7 +102,7 @@ private:
     Shows prepare_screen(uint32_t now);
     void paint_screen(juce::Graphics& g, Shows shows, uint32_t now);
     melodee::console::Frame console_frame; // screen thread: the console's frame on a larger panel
-    melodee::move::MoveScreen move_screen; // screen thread: Ableton Move's 128 x 64 (melodee/move/move_screen.h)
+    melodee::move_screens::Screen move_frame; // screen thread: Ableton Move's 128 x 64 (melodee/move_screens/)
     uint64_t console_presented = 0;        // screen thread: the frames presented when it last drew
     std::unique_ptr<melodee::Snapshot> frame; // screen thread
     melodee::ui::BootAnimation boot;          // screen thread: the logo, then the app
