@@ -54,7 +54,6 @@ public:
     unsigned jobs_missing() const { return missing.load(std::memory_order_relaxed); }
     std::string last_missing() const;
     unsigned bank() const { return track_bank; }
-    bool loop_mode() const { return looping; }
 
 private:
     using Clock = bindings::Gestures::Clock;
@@ -87,13 +86,12 @@ private:
     bindings::Gestures gestures;
     bool shift_down = false;
     unsigned track_bank = 0;   // the bank of four tracks the track buttons pick from (0-3)
-    bool looping = false;      // Loop Mode: the pattern's bars on the steps
     bool tracks_latched = false;
     bool peeking = false;      // Note/Session held: the other one shown until let go
     int copy_from = -1;        // Copy held: the pad copied from, until the next pad
     int held_track = -1;       // the track button held (0-3), -1 none
     int held_pad = -1;         // the Move pad held first (Session's chain), -1 none
-    int copy_step = -1;        // Copy held: the step copied from, until the next step
+    int copy_step = -1;        // Copy held: the step (or Loop Mode's bar) copied from, until the next step
     unsigned song_page = 0;    // Song: the eight bars on the pads
     unsigned print_choice = 0; // PRINT's wheel: FREEZE, DEEP FREEZE, ALL, NONE, UNFREEZE
     bool filling = false;      // Loop held while playing: Fill until it is let go

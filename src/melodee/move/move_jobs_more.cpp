@@ -5,12 +5,14 @@
 #include "melodee/move/move_layer.h"
 #include "melodee/engine/command.h"
 #include "melodee/pages/pages.h"
+#include "melodee/shell/bar_jobs.h"
 #include "melodee/shell/context.h"
 #include "melodee/shell/looper_jobs.h"
 #include "melodee/shell/note_copy.h"
 #include "melodee/shell/shell.h"
 #include "melodee/shell/step_lane.h"
 #include "melodee/model/sampler.h"
+#include "melodee/model/scales.h"
 #include "runtime/app.h"
 #include <algorithm>
 
@@ -116,6 +118,49 @@ bool MoveLayer::more_job(Job job, const Use& u, const Where& w, uint32_t now) {
                 c.sync_pattern(c.ui.track, c.track().pattern);
         });
         copy_step = -1;
+        return true;
+
+    // ------------------------------------------------ Loop Mode: the pattern's bars on the steps
+    case J::LoopMode:
+        look(now, [](Context& c) {
+            c.ui.loop_mode = !c.ui.loop_mode;
+            if (c.ui.loop_mode) c.ui.loop_bar = c.ui.steps_bar;
+        });
+        return true;
+    case J::SelectBar:
+        look(now, [&](Context& c) { c.ui.loop_bar = c.ui.steps_bar = uint8_t(u.index % 16); });
+        return true;
+    case J::LoopRange:
+        edit(now, [&](Context& c) { if (u.held_step >= 0) bar_loop(c, unsigned(u.held_step), unsigned(u.index)); });
+        return true;
+    case J::OneBarLoop: edit(now, [&](Context& c) { bar_loop(c, unsigned(u.index), unsigned(u.index)); }); return true;
+    case J::BarLength: case J::BarVelocity: case J::TransposeBar: case J::NudgeBar: {
+        const int held = u.held_step >= 0 ? u.held_step : -1;
+        if (held < 0) return true;
+        edit(now, [&](Context& c) {
+            const unsigned bar = unsigned(held);
+            if (job == J::BarLength) bar_length(c, bar, u.delta);
+            else if (job == J::BarVelocity) bar_velocity(c, bar, u.delta);
+            else if (job == J::TransposeBar) bar_transpose(c, bar, u.control == Control::Minus ? -1 : 1);
+            else bar_nudge(c, bar, (u.control == Control::Left ? -1 : 1) * std::max<int>(int(c.pattern().q()) / 10, 1));
+        });
+        return true;
+    }
+    case J::CopyBar:
+        if (copy_step < 0) { copy_step = u.index; return true; }
+        edit(now, [&](Context& c) { bar_copy(c, unsigned(copy_step), unsigned(u.index)); });
+        copy_step = -1;
+        return true;
+    case J::ClearBar: edit(now, [&](Context& c) { bar_clear(c, unsigned(u.index)); }); return true;
+    case J::NoteOnBar: // a step held + a pad: that pad's note on every step of the bar
+        edit(now, [&](Context& c) {
+            if (u.held_step < 0) return;
+            auto& t = c.track();
+            int key = -1;
+            if (t.engine == EngineKind::Sampler) key = int(sampler_first_note + (t.bank % sampler_banks * 16 + kit_pad(uint8_t(u.index))) % (sampler_banks * 16));
+            else key = pad_note(c.project, t, kit_pad(uint8_t(u.index))).key;
+            bar_note(c, unsigned(u.held_step), key, 100);
+        });
         return true;
 
     // ------------------------------------------------ Session: the track's patterns

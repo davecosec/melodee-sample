@@ -10,6 +10,7 @@
 #include "melodee/console/actions.h"
 #include "melodee/console/console.h"
 #include "melodee/console/frame.h"
+#include "melodee/move/move_layer.h"
 #include "melodee/shell/settings.h"
 #include "melodee/console/words.h"
 #include "melodee/shell/menu.h"
@@ -4145,6 +4146,82 @@ int test_project(const std::string& path, const std::string& dir) {
     return 0;
 }
 
+// --melodee-move-jobs: the Move layer (melodee/move/) on a real shell: Ableton Move's controls, as the Move sends
+// them, do what docs/MOVE_CONTROLS.md says, and nothing reached here is a job the layer does not do yet.
+int move_jobs() {
+    EngineHost host;
+    Shell shell(host);
+    board_project(shell);
+    load_sound(shell.project().tracks[10], EngineKind::Sampler, 0); // a kit on track 11
+    move::MoveLayer layer(shell);
+    uint32_t now = 1000;
+    using M = move_surface::Button;
+    unsigned failed = 0;
+    auto check = [&](bool ok, const char* what) {
+        if (!ok) { std::printf("MOVE_JOBS failed: %s\n", what); ++failed; }
+    };
+    auto send = [&](MoveInput in) { in.timestamp_ns = uint64_t(now) * 1000000; layer.input(in, now); now += 20; layer.tick(now); };
+    auto key = [&](M b, bool down) { send(move_key(b, down)); };
+    auto press = [&](M b) { key(b, true); key(b, false); };
+    auto pad = [&](unsigned physical, bool down) {
+        MoveInput in; in.kind = MoveInput::Kind::Pad; in.index = uint8_t(physical); in.down = down; in.value = down ? 100 : 0;
+        send(in);
+    };
+    auto step = [&](unsigned n, bool down) {
+        MoveInput in; in.kind = MoveInput::Kind::Step; in.index = uint8_t(n); in.down = down; in.value = down ? 100 : 0;
+        send(in);
+    };
+    auto tap_step = [&](unsigned n) { step(n, true); step(n, false); };
+    auto ui = [&] { UiState out; shell.console(now, [&](Context& c) { out = c.ui; }); return out; };
+    auto project = [&] { Project out; shell.console(now, [&](Context& c) { out = c.project; }); return out; };
+    auto events = [&](unsigned t) {
+        std::vector<Event> out;
+        shell.console(now, [&](Context& c) { out = c.patterns.at[t][c.project.tracks[t].pattern % pattern_count].events; });
+        return out;
+    };
+
+    // Shift + Step 5: Tempo; Back leaves it.
+    key(M::Shift, true); tap_step(4); key(M::Shift, false);
+    check(ui().page == PageId::Tempo, "Shift + Step 5 opens Tempo");
+    press(M::Back);
+    check(ui().page != PageId::Tempo, "Back leaves Tempo");
+    // Note/Session: the patterns, and back.
+    press(M::Menu);
+    check(ui().page == PageId::Patterns, "Note/Session opens the patterns");
+    press(M::Menu);
+    check(ui().page == PageId::Stage, "Note/Session again: Play");
+    // Row 2: track 2 of the bank; Mute + Row 3 mutes track 3.
+    press(M::Row2);
+    check(ui().track == 1, "Row 2 selects track 2");
+    key(M::Mute, true); press(M::Row3); key(M::Mute, false);
+    check(project().tracks[2].mix.mute, "Mute + Row 3 mutes track 3");
+    // The kit on track 11 (Row 3 of the third bank): a step puts its last pad's note, its tap clears it.
+    shell.console(now, [&](Context& c) { c.select_track(10); c.track().last_pad = 0; });
+    const auto before = events(10).size();
+    step(0, true); now += 500; step(0, false); // held: kept
+    check(events(10).size() == before + 1, "a step pressed puts the last pad's note");
+    tap_step(0);
+    check(events(10).size() == before, "a step tapped clears it");
+    // The right 16: the kit's next bank (Move pad 5, the bottom row's fifth: kit pad 17).
+    pad(4, true); pad(4, false);
+    check(project().tracks[10].last_pad == 16, "a right-hand pad plays the kit's next bank");
+    // Loop Mode: Loop, then a step picks the bar.
+    press(M::Loop);
+    check(ui().loop_mode, "Loop: Loop Mode");
+    tap_step(2);
+    check(ui().loop_bar == 2, "a step in Loop Mode picks the bar");
+    press(M::Loop);
+    check(!ui().loop_mode, "Loop again: out of Loop Mode");
+    // Shift + Step 13: Song.
+    key(M::Shift, true); tap_step(12); key(M::Shift, false);
+    check(ui().page == PageId::Song, "Shift + Step 13 opens Song");
+    press(M::Back);
+    check(layer.jobs_missing() == 0, "every job reached is done");
+    if (layer.jobs_missing()) std::printf("MOVE_JOBS missing: %u, last %s\n", layer.jobs_missing(), layer.last_missing().c_str());
+    std::printf("MOVE_JOBS failed=%u\n", failed);
+    return failed ? 1 : 0;
+}
+
 // --melodee-console-jobs: Phase 3's gate (melodee/console/): every job the MPC's surface does on every page reached
 // from the controller. A job is a gesture the shell answers there: a button with a job (button_has_job, the lights'
 // own), its Shift job (button_has_shift_job), Shift + each pad, the page's pads, and the held-button chords
@@ -4771,6 +4848,7 @@ std::optional<int> run_tool(int argc, char** argv) {
         return companion_render(argv[2], argv[3], argc == 5 ? argv[4] : nullptr);
     if (argc == 2 && !std::strcmp(argv[1], "--melodee-console-check")) return console_check();
     if (argc == 2 && !std::strcmp(argv[1], "--melodee-console-jobs")) return console_jobs();
+    if (argc == 2 && !std::strcmp(argv[1], "--melodee-move-jobs")) return move_jobs();
     if (argc == 4 && !std::strcmp(argv[1], "--melodee-test-project")) return test_project(argv[2], argv[3]);
     if (argc >= 2 && !std::strcmp(argv[1], "--melodee-dsp-bench")) return dsp_bench(argc, argv);
     if (argc >= 2 && !std::strcmp(argv[1], "--melodee-print-spike")) return print_spike(argc, argv);

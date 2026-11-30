@@ -111,7 +111,7 @@ Where MoveLayer::where(uint32_t now) {
             return;
         default: break;
         }
-        w.screen = tracks_latched ? Screen::Tracks : looping ? Screen::Loop : Screen::Play;
+        w.screen = tracks_latched ? Screen::Tracks : ui.loop_mode ? Screen::Loop : Screen::Play;
     });
     return w;
 }
