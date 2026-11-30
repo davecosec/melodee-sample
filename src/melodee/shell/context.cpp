@@ -438,7 +438,7 @@ void Context::key(int k, int velocity, bool down, int cutoff) {
 // Let go of whatever this pad started, on the track it played (as record_key() plays its source track).
 // A latched arp plays on, without the pad's pressure.
 void Context::release_pad(unsigned pad) {
-    pad %= 16;
+    pad %= surface_pads;
     auto& keys = pad_keys[pad];
     if (std::none_of(keys.begin(), keys.end(), [](int32_t k) { return k >= 0; })) return;
     uint8_t selected = ui.track;
@@ -453,7 +453,7 @@ void Context::release_pad(unsigned pad) {
 }
 
 void Context::play_pad(unsigned pad, uint8_t velocity, bool down) {
-    pad %= 16;
+    pad %= surface_pads;
     release_pad(pad);
     if (!down) return;
     pad_track[pad] = ui.track;
@@ -492,7 +492,7 @@ void Context::play_pad(unsigned pad, uint8_t velocity, bool down) {
             record(pad_keys[pad][0], v, level.cutoff); // with its cutoff (roadmap P3)
             return;
         }
-        unsigned kit = t.bank % sampler_banks * 16 + pad;
+        unsigned kit = (t.bank % sampler_banks * 16 + pad) % (sampler_banks * 16); // past 15: the next bank (the Move's right 16)
         t.last_pad = uint8_t(kit);
         pad_keys[pad][0] = int16_t(sampler_first_note + kit);
         key(pad_keys[pad][0], velocity, true);
@@ -1365,8 +1365,8 @@ void Context::toggle_favourite() {
 }
 
 void Context::pressure(unsigned pad, uint8_t value) {
-    if (pad >= 16 || !ui.settings.pressure) return; // Settings: Pad pressure off
-    if (punch_pressure(pad, value)) return;         // Pad FX: a held punch's depth
+    if (pad >= surface_pads || !ui.settings.pressure) return; // Settings: Pad pressure off
+    if (pad < 16 && punch_pressure(pad, value)) return;          // Pad FX: a held punch's depth
     // Every note of a chord, on the track the pad played (a Record take's source track presses that track's notes).
     unsigned to = pad_track[pad] % track_count;
     for (auto k : pad_keys[pad]) if (k >= 0) send({Type::Pressure, uint8_t(to), 0, uint16_t(k & 0xff), int16_t(value)});

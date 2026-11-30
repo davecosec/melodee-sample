@@ -877,14 +877,17 @@ public:
     void tap_tempo();
     void set_tempo(int tenths);
 
+    // The most pads a device plays at once: the MPC's 16, Ableton Move's 32 (melodee/move/). A pad past 15 is
+    // the next of the kit's banks, or the notes on up the track's layout.
+    static constexpr unsigned surface_pads = 32;
     // The keys each pad started (a chord has up to four), so a release ends them, and the track they
     // went to: the selected track may change while the pad is down (Pad Bank + pad, Tracks).
-    std::array<std::array<int32_t, notes_per_step>, 16> pad_keys = [] {
-        std::array<std::array<int32_t, notes_per_step>, 16> keys {};
+    std::array<std::array<int32_t, notes_per_step>, surface_pads> pad_keys = [] {
+        std::array<std::array<int32_t, notes_per_step>, surface_pads> keys {};
         for (auto& pad : keys) pad.fill(-1);
         return keys;
     }();
-    std::array<uint8_t, 16> pad_track {};
+    std::array<uint8_t, surface_pads> pad_track {};
     void key(int key, int velocity, bool down, int cutoff = -1); // cutoff: a 16 Levels Filter pad's, to the arp
     // Ends whatever `pad` still sounds, on the track it played. Every pad release comes here, whichever
     // page or layer took it (the shell), so a page change while a pad is down never leaves a note on.
