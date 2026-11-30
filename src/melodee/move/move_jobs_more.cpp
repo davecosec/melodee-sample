@@ -7,7 +7,9 @@
 #include "melodee/pages/pages.h"
 #include "melodee/shell/bar_jobs.h"
 #include "melodee/shell/context.h"
+#include "melodee/shell/bindings.h"
 #include "melodee/shell/looper_jobs.h"
+#include "melodee/shell/mute_mode.h"
 #include "melodee/shell/note_copy.h"
 #include "melodee/shell/shell.h"
 #include "melodee/shell/session_grid.h"
@@ -290,6 +292,62 @@ bool MoveLayer::more_job(Job job, const Use& u, const Where& w, uint32_t now) {
             case 3: c.ui.print_sheet.picks = {}; break;
             default: c.print_sheet_unfreeze(); break;
             }
+        });
+        return true;
+
+    // ------------------------------------------------ levels on the Volume knob, a pad's solo, a pad's quantize
+    case J::TrackLevel: // a track button held + the Volume knob: that track's level
+        if (held_track < 0) return true;
+        edit(now, [&](Context& c) {
+            c.select_track(track_bank * 4 + unsigned(held_track));
+            melodee::Binding b; b.kind = melodee::Binding::Kind::Level; b.max = 127; b.value = c.track().mix.level;
+            c.apply(b, std::clamp(int(c.track().mix.level) + u.delta, 0, 127));
+        });
+        return true;
+    case J::PadLevel: // a kit pad held + the Volume knob: its level (the pad pressed is the last pad)
+        edit(now, [&](Context& c) {
+            if (c.track().engine != EngineKind::Sampler) return;
+            melodee::Binding b; b.kind = melodee::Binding::Kind::PadLevel; b.max = 127; b.value = c.pad().level;
+            c.apply(b, std::clamp(int(c.pad().level) + u.delta, 0, 127));
+        });
+        return true;
+    case J::LoopLevel: // the Looper: a track button held + the Volume knob, that loop's level
+        if (held_track < 0) return true;
+        edit(now, [&](Context& c) {
+            const unsigned l = unsigned(held_track) % loop_tracks;
+            set_loop_mix(c, l, melodee::Binding::Kind::LoopLevel, std::clamp(int(c.project.loop_mix[l].level) + u.delta, 0, 127));
+        });
+        return true;
+    case J::SoloPad: // Shift + Mute held + a kit pad: every other pad with a sound muted; the same pad again, the kit back
+        edit(now, [&](Context& c) {
+            auto& t = c.track();
+            const unsigned kit = (t.bank % sampler_banks * 16 + kit_pad(uint8_t(u.index))) % (sampler_banks * 16);
+            if (!t.pads[kit].used()) return;
+            bool alone = !t.pad_muted(kit);
+            for (unsigned n = 0; n < sampler_pads && alone; ++n) if (n != kit && t.pads[n].used() && !t.pad_muted(n)) alone = false;
+            for (unsigned n = 0; n < sampler_pads; ++n) if (t.pads[n].used()) set_pad_mute(c, c.ui.track, n, alone ? false : n != kit);
+            c.notice(alone ? "Solo off" : "Solo");
+        });
+        return true;
+    case J::QuantizePad: // Shift + Step 16 held + a pad: Time Correct on that pad's notes
+        edit(now, [&](Context& c) {
+            auto& ui = c.ui;
+            const auto keys = ui.tc_keys;
+            const bool all = ui.tc_all;
+            const auto& t = c.track();
+            const unsigned kit = (t.bank % sampler_banks * 16 + kit_pad(uint8_t(u.index))) % (sampler_banks * 16);
+            ui.tc_all = false; ui.tc_keys = {};
+            ui.tc_toggle(sampler_first_note + kit);
+            c.time_correct();
+            ui.tc_keys = keys; ui.tc_all = all;
+        });
+        return true;
+    case J::KnobFxTrack: // a step on Knob FX: that track's Knob FX on or off
+        edit(now, [&](Context& c) {
+            auto& k = c.project.knob_fx;
+            const unsigned n = unsigned(u.index) % track_count;
+            k.set_track(n, !k.track_on(n));
+            c.send_knob_targets();
         });
         return true;
 
