@@ -14,7 +14,9 @@
 #include "drivers/sd_update.h"
 #include "melodee/shell/track_colours.h"
 #include "melodee/shell/update.h"
+#include "melodee/shell/voice.h"
 #include "melodee/pages/page.h"
+#include "melodee/move_screens/common.h"
 #include "melodee/move_screens/move_screens.h"
 #include "melodee/ui/paint.h"
 #include <spawn.h>
@@ -548,7 +550,30 @@ void MelodeeApp::draw(juce::Graphics& g) {
     console.soft_row(row);
 }
 
+// The device's screen reader (shell/voice.h, shell/screen_reader.h; Ableton Move: Schwung's): what the screen shows,
+// from the frame's snapshot, said once it has been still a moment. Screen thread; nothing where the device has no voice.
+void MelodeeApp::speak(uint32_t now) {
+    using namespace melodee;
+    const auto& voice = device_voice();
+    if (!voice.enabled || !voice.say || !voice.enabled()) return;
+    const auto& snap = *frame;
+    const auto& ui = snap.ui;
+    ScreenReader::View view;
     if (ui.exit_open) view.view = ui.exit_asked ? "Shut down? Push to shut down, Back to stay" : "Power";
+    else if (ui.name.open()) view.view = "Text entry";
+    else if (ui.ask != UiState::Ask::None) view.view = "Question";
+    else if (ui.menu) view.view = "Menu";
+    else view.view = ScreenReader::page_name(ui.page);
+    const auto& t = snap.project.tracks[ui.track % track_count];
+    const char* kind = t.engine == EngineKind::Sampler ? "kit" : t.engine == EngineKind::Plugin ? "plug-in" : t.engine == EngineKind::Midi ? "MIDI"
+                     : t.engine == EngineKind::Keygroup ? "keygroup" : t.engine == EngineKind::Audio ? "audio" : "empty";
+    view.track = "Track " + std::to_string(ui.track % track_count + 1) + ", " + kind;
+    if (const auto knob = move_screens::touched(snap); knob.knob)
+        view.knob = knob.card.label.toStdString() + ", " + knob.card.value.toStdString() + (knob.card.unit.isEmpty() ? "" : " " + knob.card.unit.toStdString());
+    if (ui.notice[0] && now - ui.notice_at < 1500) view.message = ui.notice;
+    if (auto text = reader.next(view, now, voice.quit_hint); !text.empty()) voice.say(text);
+}
+
 void MelodeeApp::draw_screen(juce::Graphics& g) {
     const uint32_t now = now_ms();
     paint_screen(g, prepare_screen(now), now);
@@ -559,6 +584,7 @@ MelodeeApp::Shows MelodeeApp::prepare_screen(uint32_t now) {
     if (boot_skip.exchange(false, std::memory_order_relaxed)) boot.skip(now);
     if (boot.covers(now)) return Shows::Boot; // the app starts drawing as the animation fades out
     shell.snapshot(*frame, now);
+    speak(now); // a device's screen reader (shell/voice.h): what this frame shows
     { // Settings' Screensaver (shell/screensaver.h): not while the sequencer plays, a take waits or records, or a render runs
         using Take = TakeRecorder::State;
         const Take take = Take(frame->take.state);
@@ -784,7 +810,7 @@ std::string MelodeeApp::status() const {
          + " melodee_update_offer=" + std::to_string(int(update_offered.load()))
          // The Move layer (melodee/move/): the last job it did, and the table's jobs it does not do yet.
          + " melodee_move_job=" + move_layer.last_job() + " melodee_move_missing=" + std::to_string(move_layer.jobs_missing())
-         + " melodee_move_missing_last=" + move_layer.last_missing() + " melodee_move_bank=" + std::to_string(move_layer.bank())
+         + " melodee_move_missing_last=" + move_layer.last_missing() + " melodee_move_bank=" + std::to_string(move_layer.bank()) + " melodee_exit=" + (shell.exit_shown() ? "1" : "0") + " melodee_voice=" + std::string(melodee::device_voice().state ? melodee::device_voice().state() : "none") + "/" + std::to_string(melodee::device_voice().said ? melodee::device_voice().said() : 0u) + " melodee_move_now=" + std::to_string(move_now_seen.load()) + " melodee_move_direct=" + std::to_string(host.notes_handed()) + "/" + std::to_string(host.handed_matched())
          + " " + shell.summary();
 }
 

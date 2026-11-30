@@ -4,6 +4,7 @@
 #include "melodee/console/console.h"
 #include "melodee/console/frame.h"
 #include "melodee/move/move_layer.h"
+#include "melodee/shell/screen_reader.h"
 #include "melodee/move_screens/screen.h"
 #include "melodee/engine/engine_host.h"
 #include "melodee/shell/input_route.h"
@@ -102,6 +103,7 @@ private:
     enum class Shows : uint8_t { Boot, Saver, Page };
     void draw_screen(juce::Graphics& g);
     Shows prepare_screen(uint32_t now);
+    void speak(uint32_t now); // screen thread: a device's screen reader (shell/voice.h)
     void paint_screen(juce::Graphics& g, Shows shows, uint32_t now);
     melodee::console::Frame console_frame; // screen thread: the console's frame on a larger panel
     melodee::move_screens::Screen move_frame; // screen thread: Ableton Move's 128 x 64 (melodee/move_screens/)
@@ -128,6 +130,7 @@ private:
     MidiQueue<2, std::array<char, 40>> remote_stems; // `melodee-stems NAME`: STEMS from Song's export, as B2 there
     std::atomic<bool> panic_asked {false}; // `melodee-midi panic`
     bool power_known = false;
+    melodee::ScreenReader reader;                 // screen thread: what a device's voice says (speak())
     std::atomic<uint32_t> move_now_seen {0};      // the Move's controls the audio thread handed over (move_now())
     bool power_sheet_seen = false;           // service thread: the Exit sheet was open at the last pass
     bool power_off_asked = false;             // service thread: systemd asked to turn the MPC off
