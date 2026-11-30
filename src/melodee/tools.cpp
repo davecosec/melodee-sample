@@ -4205,6 +4205,16 @@ int move_jobs() {
     // The right 16: the kit's next bank (Move pad 5, the bottom row's fifth: kit pad 17).
     pad(4, true); pad(4, false);
     check(project().tracks[10].last_pad == 16, "a right-hand pad plays the kit's next bank");
+    // Shift + Step 8: 16 Pitches; the right 16 then play the last pad at pitches (still the last pad), Plus their octave.
+    key(M::Shift, true); tap_step(7); key(M::Shift, false);
+    check(ui().pitches, "Shift + Step 8: 16 Pitches");
+    shell.console(now, [&](Context& c) { c.track().last_pad = 3; });
+    pad(4, true); pad(4, false);
+    check(project().tracks[10].last_pad == 3, "a pitch pad keeps the last pad");
+    press(M::Up);
+    check(ui().pitches_octave == 1, "Plus: the pitches an octave up");
+    key(M::Shift, true); tap_step(7); key(M::Shift, false);
+    check(!ui().pitches, "Shift + Step 8 again: the kit's next bank");
     // Loop Mode: Loop, then a step picks the bar.
     press(M::Loop);
     check(ui().loop_mode, "Loop: Loop Mode");

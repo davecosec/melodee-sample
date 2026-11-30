@@ -85,7 +85,8 @@ Where MoveLayer::where(uint32_t now) {
     shell.console(now, [&](Context& c) {
         const auto& ui = c.ui;
         const auto& t = c.track();
-        w.track = t.engine == EngineKind::Sampler ? Track::Kit : t.engine == EngineKind::Audio ? Track::Audio : Track::Synth;
+        w.track = t.engine == EngineKind::Sampler ? (ui.pitches ? Track::Pitches : Track::Kit)
+                : t.engine == EngineKind::Audio ? Track::Audio : Track::Synth;
         if (ui.name.open()) { w.screen = Screen::Typing; return; }
         if (ui.ask != UiState::Ask::None || ui.menu || ui.history || ui.colour_sheet || ui.levels_sheet || ui.exit_open) {
             w.screen = Screen::List;

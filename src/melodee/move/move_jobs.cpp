@@ -51,11 +51,11 @@ bool MoveLayer::pad_job(Job job, const Use& u, const Where& w, uint32_t now) {
     const unsigned pad = shell_pad(u.index);
     const uint8_t velocity = uint8_t(std::clamp(u.delta > 0 ? u.delta : 100, 1, 127));
     switch (job) {
-    case J::PlayPad: case J::PlayNote: case J::PlaySlice: case J::RecordPad: case J::LaunchPattern: case J::KnobFxPad:
+    case J::PlayPad: case J::PlayNote: case J::PlayPitch: case J::PlaySlice: case J::RecordPad: case J::LaunchPattern: case J::KnobFxPad:
     case J::Punch: case J::FlexPad: case J::SelectProject:
         if (u.gesture != Gesture::Press) return true; // its let-go: input() ended it
         if (pad < 16) mpc_pad(pad, true, velocity, now); // the page's own pad: lights, modifiers, Seq Record
-        else if (job == J::PlayPad || job == J::PlayNote) look(now, [&](Context& c) { c.play_pad(pad, velocity, true); });
+        else if (job == J::PlayPad || job == J::PlayNote || job == J::PlayPitch) look(now, [&](Context& c) { c.play_pad(pad, velocity, true); });
         else return false; // the right 16 on the pages that take 16 pads: with those pages' own drawing (phase 3)
         sounding[size_t(u.index)] = int8_t(pad + 1);
         return true;
@@ -165,6 +165,9 @@ bool MoveLayer::door_job(Job job, const Use& u, const Where& w, uint32_t now) {
     case J::Metronome: edit(now, [](Context& c) { c.set_click(c.ui.settings.click ? 0 : 1); }); return true;
     case J::KeysAndScales:
         look(now, [](Context& c) { if (c.ui.page == PageId::Keys) c.back(); else c.open(PageId::Keys); });
+        return true;
+    case J::SixteenPitches: // a kit's right 16 the last pad up the key, or the kit's next bank again
+        look(now, [](Context& c) { if (c.track().engine == EngineKind::Sampler) c.ui.pitches = !c.ui.pitches; });
         return true;
     case J::FullVelocity: look(now, [](Context& c) { shift_pad(c, 0); }); return true;  // Shift + Pad 1: Full Level
     case J::Repeat: tap_unshifted(int(B::NoteRepeat), now); return true;
@@ -371,6 +374,9 @@ bool MoveLayer::key_job(Job job, const Use& u, const Where& w, uint32_t now) {
     case J::Quit: case J::ShiftSteps: case J::ShiftLock: case J::Uppercase: return true; // the runtime's, and Shift as it is
     case J::Octave: case J::PadBank: case J::SliceStep:
         tap_unshifted(int(u.control == Control::Minus || u.control == Control::Left ? B::Minus : B::Plus), now);
+        return true;
+    case J::PitchesOctave:
+        look(now, [&](Context& c) { c.ui.pitches_octave = int8_t(std::clamp(c.ui.pitches_octave + (u.control == Control::Minus ? -1 : 1), -3, 3)); });
         return true;
     case J::Bar: case J::Bar16: {
         const int way = u.control == Control::Left ? -1 : 1;
