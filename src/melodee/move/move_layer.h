@@ -18,6 +18,7 @@ namespace melodee {
 
 class Shell;
 class Context;
+class EngineHost;
 
 namespace move {
 
@@ -42,6 +43,10 @@ public:
     void tick(uint32_t now_ms); // every pass of the lights: holds that came due
     // The Move's own lights (melodee/move/move_lights.h), every pass of the lights after Shell::lights().
     void lights(MoveLights& out, uint32_t now_ms);
+    // A pad's way straight to the sound (melodee/move/direct_pads.cpp). Audio thread, in the cycle that read it: a
+    // press that can only play a plain note goes to the engine at once (EngineHost::hand_note()); true when it went.
+    // Every other control is seen too, so a press read after one the MIDI thread has not taken yet waits for it.
+    bool hand(const MoveInput& input, EngineHost& host);
 
     // Where the app is, as the table reads it.
     bindings::Where where(uint32_t now_ms);
@@ -85,6 +90,9 @@ private:
     bool rest_job(bindings::Job job, const bindings::Use& u, const bindings::Where& w, uint32_t now); // move_jobs_rest.cpp
     bool chop_pad(const bindings::Use& u, uint8_t velocity, uint32_t now); // a Chop pad: its slice of the 32 in view
     // A shell job under its lock as one undo step (Shell::console(), shell/undo_scope.h's PageEdit).
+    // What each pad plays straight away (direct_pads.cpp), worked out on the MIDI thread under the shell's lock after
+    // every input and every pass of the lights.
+    void publish_direct(const Context& c, const bindings::Where& w);
     void edit(uint32_t now, const std::function<void(Context&)>& job);
     void look(uint32_t now, const std::function<void(Context&)>& job); // the same, nothing kept for undo
 
@@ -104,6 +112,10 @@ private:
     int volume_position = 100; // the Volume knob as the MPC's absolute main volume, 0-127
     int fader_position = 64;   // knob 7 as the MPC's absolute fader, 0-127
     std::array<int8_t, move_surface::pads> sounding {}; // the shell pad (0-31) a Move pad holds down + 1, 0 none
+    std::array<std::atomic<uint32_t>, move_surface::pads> direct {}; // valid | track << 16 | key, 0 none (direct_pads.cpp)
+    std::atomic<uint8_t> direct_response {1};
+    std::atomic<uint64_t> processed_ns {0}; // the last control's stamp the MIDI thread has taken
+    uint64_t other_ns = 0;                   // audio thread: the last control's stamp other than a pad
     std::atomic<unsigned> missing {0};
     mutable std::atomic<uint16_t> last_done {0}, last_absent {0};
 };

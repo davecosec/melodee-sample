@@ -4291,11 +4291,70 @@ int test_project(const std::string& path, const std::string& dir) {
     return 0;
 }
 
+// A Move pad straight to its sound (melodee/move/direct_pads.cpp): on the Device View a kit pad read in the audio
+// cycle sounds in the block rendered right after it (EngineHost::hand_note()), and the shell's own NoteOn for the same
+// press, once the MIDI thread has it, is dropped: one note, not two. With Shift held the pad has other jobs: nothing
+// goes straight to the engine. The failures, counted.
+unsigned move_direct() {
+    auto owned_host = std::make_unique<EngineHost>(); // large: on the heap, not the stack
+    auto& host = *owned_host;
+    auto owned_shell = std::make_unique<Shell>(host);
+    auto& shell = *owned_shell;
+    starter_project(shell.project(), shell.patterns());
+    shell.load_engine();
+    unsigned failed = 0;
+    auto check = [&](bool ok, const char* what) {
+        if (!ok) { std::printf("MOVE_JOBS failed: %s\n", what); ++failed; }
+    };
+    unsigned kit = track_count;
+    for (unsigned t = 0; t < track_count && kit == track_count; ++t)
+        if (shell.project().tracks[t].engine == EngineKind::Sampler && shell.project().tracks[t].pads[0].used()) kit = t;
+    check(kit < track_count, "the starter project has a kit");
+    if (kit == track_count) return failed;
+    SampleData data;
+    data.frames = 4410;
+    data.left.assign(data.frames, 0.5f); data.right.assign(data.frames, 0.5f);
+    check(host.offer_sample(shell.project().tracks[kit].pads[0].sample, &data), "the kit pad's sound offered");
+    move::MoveLayer layer(shell);
+    uint32_t now = 1000;
+    shell.console(now, [&](Context& c) { c.select_track(kit); c.open(PageId::Stage); });
+    std::array<int32_t, 2 * EngineHost::block> out {};
+    auto block = [&] {
+        host.render(out.data(), EngineHost::block, 1.0f);
+        int32_t peak = 0;
+        for (int32_t v : out) peak = std::max(peak, v == INT32_MIN ? INT32_MAX : std::abs(v));
+        return peak;
+    };
+    for (int n = 0; n < 4; ++n) block(); // the offered sound in
+    MoveLights lights;
+    layer.lights(lights, now); // the pads' jobs published (and lit)
+    MoveInput press;
+    press.kind = MoveInput::Kind::Pad; press.index = 0; press.down = true; press.value = 100; press.timestamp_ns = uint64_t(now) * 1000000;
+    check(block() == 0, "silent before the press");
+    check(layer.hand(press, host), "a kit pad on the Device View goes straight to the engine");
+    check(block() > 0, "it sounds in the block rendered right after it was read");
+    layer.input(press, now); // the MIDI thread's turn: the shell plays it as ever, its NoteOn dropped
+    now += 5;
+    block();
+    check(host.notes_handed() == 1 && host.handed_matched() == 1, "the shell's NoteOn for the handed press dropped, one note");
+    MoveInput release = press;
+    release.down = false; release.value = 0;
+    layer.input(release, now);
+    now += 5;
+    layer.input(move_key(move_surface::Button::Shift, true), now);
+    press.timestamp_ns = uint64_t(now) * 1000000;
+    check(!layer.hand(press, host), "Shift held: a pad does not go straight to the engine");
+    layer.input(move_key(move_surface::Button::Shift, false), now);
+    return failed;
+}
+
 // --melodee-move-jobs: the Move layer (melodee/move/) on a real shell: Ableton Move's controls, as the Move sends
 // them, do what docs/MOVE_CONTROLS.md says, and nothing reached here is a job the layer does not do yet.
 int move_jobs() {
-    EngineHost host;
-    Shell shell(host);
+    auto owned_host = std::make_unique<EngineHost>(); // the host and the shell are large: on the heap, not the stack
+    auto& host = *owned_host;
+    auto owned_shell = std::make_unique<Shell>(host);
+    auto& shell = *owned_shell;
     board_project(shell);
     load_sound(shell.project().tracks[10], EngineKind::Sampler, 0); // a kit on track 11
     move::MoveLayer layer(shell);
@@ -4638,6 +4697,7 @@ int move_jobs() {
     check(ui().page == PageId::Stage && ui().overview_new == 3, "Back on an empty pad: a new project, there at its first save");
     check(layer.jobs_missing() == 0, "every job reached is done");
     if (layer.jobs_missing()) std::printf("MOVE_JOBS missing: %u, last %s\n", layer.jobs_missing(), layer.last_missing().c_str());
+    failed += move_direct();
     std::printf("MOVE_JOBS failed=%u\n", failed);
     return failed ? 1 : 0;
 }

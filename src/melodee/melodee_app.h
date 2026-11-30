@@ -44,6 +44,7 @@ public:
     void surface(const SurfaceEvent& event) override;                   // MIDI thread
     void gamepad(const GamepadEvent& event) override;                   // MIDI thread: the console layer (melodee/console/)
     void move_input(const MoveInput& event) override;                  // MIDI thread: the Move layer (melodee/move/)
+    void move_now(const MoveInput& event) override;                    // audio thread: a Move pad straight to the sound
     void lights(SurfaceLights& lights, Clock::time_point now) override; // MIDI thread
     void move_lights(MoveLights& lights, Clock::time_point now) override; // MIDI thread: the Move's own (melodee/move/move_lights.h)
     void midi(const MidiPortInfo& port, const MidiPacket& packet) override; // MIDI thread: external MIDI in (parity phase 9)
@@ -127,6 +128,7 @@ private:
     MidiQueue<2, std::array<char, 40>> remote_stems; // `melodee-stems NAME`: STEMS from Song's export, as B2 there
     std::atomic<bool> panic_asked {false}; // `melodee-midi panic`
     bool power_known = false;
+    std::atomic<uint32_t> move_now_seen {0};      // the Move's controls the audio thread handed over (move_now())
     bool power_sheet_seen = false;           // service thread: the Exit sheet was open at the last pass
     bool power_off_asked = false;             // service thread: systemd asked to turn the MPC off
     std::atomic<bool> power_off_failed {false}; // it could not be asked (or this is not the MPC): leave for the stock app

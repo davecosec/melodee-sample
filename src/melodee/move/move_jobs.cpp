@@ -64,7 +64,7 @@ bool MoveLayer::pad_job(Job job, const Use& u, const Where& w, uint32_t now) {
     case J::Punch: case J::FlexPad:
         if (u.gesture != Gesture::Press) return true; // its let-go: input() ended it
         if (pad < 16) mpc_pad(pad, true, velocity, now); // the page's own pad: lights, modifiers, Seq Record
-        else if (job == J::PlayPad || job == J::PlayNote || job == J::PlayPitch) look(now, [&](Context& c) { c.play_pad(pad, velocity, true); });
+        else if (job == J::PlayPad || job == J::PlayNote || job == J::PlayPitch) look(now, [&](Context& c) { c.play_pad(pad, c.ui.settings.velocity(velocity), true); }); // the pad response, as Shell::pad()
         else return false; // the right 16 on the pages that take 16 pads: with those pages' own drawing (phase 3)
         sounding[size_t(u.index)] = int8_t(pad + 1);
         return true;

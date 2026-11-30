@@ -175,6 +175,9 @@ void MoveLayer::input(const MoveInput& e, uint32_t now) {
         look(now, [](Context& c) { c.back(); });
     }
     for (const auto& u : gestures.feed(e, at(now))) use(u, now);
+    // What the pads do now, for the audio thread's next press; and this control taken.
+    if (deliver) shell.view([&](const Context& c) { publish_direct(c, where_in(c)); return 0; });
+    processed_ns.store(e.timestamp_ns, std::memory_order_release);
 }
 
 void MoveLayer::tick(uint32_t now) {
@@ -213,6 +216,11 @@ void MoveLayer::lights(MoveLights& out, uint32_t now) {
         scene.sounding = &sounding;
         scene.mpc_pads = &shell.pads_lit();
         move_lights(scene, out);
+        publish_direct(c, scene.where);
+        return 0;
+    });
+}
+
 std::string MoveLayer::last_job() const { return job_name(Job(last_done.load(std::memory_order_relaxed))); }
 std::string MoveLayer::last_missing() const { return job_name(Job(last_absent.load(std::memory_order_relaxed))); }
 

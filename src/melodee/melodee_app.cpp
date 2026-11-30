@@ -184,6 +184,14 @@ void MelodeeApp::move_input(const MoveInput& event) {
     move_layer.input(event, now_ms());
 }
 
+// The Move's pads in the cycle that read them (melodee/move/direct_pads.cpp): a plain note sounds in this block. Not
+// while a remote tool's prompt owns the controls (move_input() drops the press then).
+void MelodeeApp::move_now(const MoveInput& event) {
+    move_now_seen.fetch_add(1, std::memory_order_relaxed);
+    if (session().prompting.load(std::memory_order_relaxed)) return;
+    move_layer.hand(event, host);
+}
+
 void MelodeeApp::midi(const MidiPortInfo& port, const MidiPacket& packet) {
     if (packet.size && packet.bytes[0] < 0xF8) touched.store(now_ms(), std::memory_order_relaxed); // notes, not the clock
     shell.midi(port, packet, now_ms());
