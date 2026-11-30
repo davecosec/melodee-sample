@@ -15,5 +15,9 @@ void draw_step_edit(Screen& s, const Snapshot& snap);
 void draw_overview(Screen& s, const Snapshot& snap);   // the Set Overview (page_set.cpp)
 void draw_song(Screen& s, const Snapshot& snap);
 void draw_mixer(Screen& s, const Snapshot& snap);
+void draw_knob_fx(Screen& s, const Snapshot& snap);    // the effects (page_fx.cpp)
+void draw_punch(Screen& s, const Snapshot& snap);
+void draw_flex(Screen& s, const Snapshot& snap);
+void draw_chain(Screen& s, const Snapshot& snap);
 
 } // namespace melodee::move_screens

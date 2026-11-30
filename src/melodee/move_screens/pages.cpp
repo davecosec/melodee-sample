@@ -14,6 +14,10 @@ PageDraw page_draw(PageId page) {
     case PageId::Overview: return draw_overview;
     case PageId::Song: return draw_song;
     case PageId::Mixer: case PageId::Tracks: case PageId::Sends: return draw_mixer;
+    case PageId::KnobFx: return draw_knob_fx;
+    case PageId::Punch: return draw_punch;
+    case PageId::FlexBeat: return draw_flex;
+    case PageId::Rack: case PageId::Bus: case PageId::Master: case PageId::PadFx: return draw_chain;
     default: return nullptr;
     }
 }
