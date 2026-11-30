@@ -14,6 +14,8 @@
 #include "melodee/pages/sampler_common.h"
 #include "melodee/shell/bindings.h"
 #include "melodee/shell/midi_config_rows.h"
+#include "melodee/shell/roll.h"
+#include "melodee/shell/step_edit.h"
 #include "melodee/shell/stems.h"
 #include "melodee/shell/update.h"
 #include <algorithm>
@@ -129,42 +131,74 @@ void draw_edit(Screen& s, const Snapshot& snap) {
     detail(s, track_name(snap, snap.ui.track), page.key);
 }
 
-// Roll: the notes round the cursor as bars, eight keys from the top row down over sixteen steps from the view's first;
-// the note in focus framed, the cursor's step and key marked.
+// Roll: the notes round the cursor as bars over sixteen steps from the view's first, the note in focus framed, the
+// cursor's step and row marked. A synth's rows are keys (a dot for the white ones, a bar for the black); a kit's are
+// its pads, each named in the gutter (the cursor's inverted), as the MPC's Roll gives a kit a lane a pad; 16 Levels on
+// a kit has a row a pitch of its pad.
 void draw_roll(Screen& s, const Snapshot& snap) {
     const auto& p = snap.pattern;
+    const auto& t = snap.track();
+    const auto& ui = snap.ui;
     const unsigned q = std::max(1u, p.q());
-    const int top_key = snap.ui.roll_top, first = std::max<int>(0, snap.ui.roll_view);
-    rail(s, "ROLL", number(snap.ui.step_cursor + 1), note_name(snap.ui.roll_key));
+    const int lane = roll_lane(t);
+    const bool kit = lane < 0 && (t.engine == EngineKind::Sampler || drum_pads(t));
+    const int cursor = int(roll_cursor(p, ui)), first = int(roll_first(p, ui)), focus = roll_focus(p, ui, lane);
+    const int key = ui.roll_key;
+    // A row's name: a kit's pad (its label, and its sample's short name where it has one), else the key.
+    auto pad_of = [&](int k) {
+        const int pad = t.engine == EngineKind::Sampler ? k - int(sampler_first_note) : drum_pad_of(k);
+        return pad >= 0 && pad < int(sampler_pads) ? pad : -1;
+    };
+    auto row_name = [&](int k, bool long_form) -> std::string {
+        if (!kit) return note_name(k);
+        const int pad = pad_of(k);
+        if (pad < 0) return note_name(k);
+        if (t.engine != EngineKind::Sampler) return key_label(t, k);
+        const auto name = melodee::pad_name(snap, unsigned(pad) % sampler_pads, !long_form);
+        if (long_form) return pad_label(unsigned(pad)) + (name.isEmpty() ? std::string() : " " + name_case(name).toStdString());
+        // The gutter's: the name, else without its spaces ("Brk9"), else the pad's label: never two rows alike.
+        std::string shown = name.isEmpty() ? pad_label(unsigned(pad)) : name_case(name).toStdString();
+        if (text_width(shown, Face::Narrow) > 20) shown.erase(std::remove(shown.begin(), shown.end(), ' '), shown.end());
+        return text_width(shown, Face::Narrow) > 20 ? pad_label(unsigned(pad)) : shown;
+    };
+    rail(s, "ROLL", number(cursor + 1), kit && pad_of(key) >= 0 ? pad_label(unsigned(pad_of(key))) : note_name(key));
     if (knob_view(s, snap, "ROLL")) return;
-    constexpr int keys = 8, steps = 16, kh = 6, sw = 6, lx = body_x + 4;
-    const int y0 = 1;
-    for (int k = 0; k < keys; ++k) { // the keys: a dot for the black ones
-        const int key = top_key - k, ky = y0 + k * kh;
-        const int pc = ((key % 12) + 12) % 12;
-        if (pc == 1 || pc == 3 || pc == 6 || pc == 8 || pc == 10) s.fill(body_x, ky + 1, 3, kh - 2);
-        else s.set(body_x + 1, ky + kh / 2);
-        if (key == snap.ui.roll_key) s.dotted_h(lx, ky + kh / 2, steps * sw);
+    const int rows = kit ? 6 : 8, rh = kit ? 8 : 6, gutter = kit ? 22 : 4, steps = 16, sw = kit ? 5 : 6;
+    const int lx = body_x + gutter + 1, y0 = kit ? 2 : 1;
+    const int top = std::clamp(int(ui.roll_top), key, key + rows - 1); // the cursor's row always in view
+    for (int r = 0; r < rows; ++r) {
+        const int k = top - r, ry = y0 + r * rh;
+        if (kit) { // the pad's name, the cursor's inverted; pads in fours, every other four's rows dotted under
+            const bool on = k == key;
+            if (on) s.fill(body_x, ry, gutter, rh);
+            if (k >= 0) s.name(body_x + 1, ry + 1, gutter - 2, row_name(k, false), Align::Left, !on, Face::Narrow);
+            if (pad_of(k) >= 0 && pad_of(k) / 4 % 2) s.dotted_h(lx, ry + rh - 1, steps * sw);
+        } else {
+            const int pc = ((k % 12) + 12) % 12;
+            if (pc == 1 || pc == 3 || pc == 6 || pc == 8 || pc == 10) s.fill(body_x, ry + 1, 3, rh - 2);
+            else s.set(body_x + 1, ry + rh / 2);
+            if (k == key) s.dotted_h(lx, ry + rh / 2, steps * sw);
+        }
     }
-    for (int st = 0; st <= steps; st += 4) s.dotted_v(lx + st * sw, y0, keys * kh);
-    const int cursor_col = snap.ui.step_cursor - first;
-    if (cursor_col >= 0 && cursor_col < steps) s.dotted_v(lx + cursor_col * sw + sw / 2, y0, keys * kh);
+    for (int st = 0; st <= steps; st += 4) s.dotted_v(lx + st * sw, y0, rows * rh);
+    const int cursor_col = cursor - first;
+    if (cursor_col >= 0 && cursor_col < steps) s.dotted_v(lx + cursor_col * sw + sw / 2, y0, rows * rh);
     const uint32_t from = uint32_t(first) * q, to = from + steps * q;
-    for (const auto& e : p.events) {
-        const int key = int(e.key) + e.pitch;
-        if (e.tick + e.length <= from || e.tick >= to || key > top_key || key <= top_key - keys) continue;
-        const int ky = y0 + (top_key - key) * kh;
+    for (size_t n = 0; n < p.events.size(); ++n) {
+        const auto& e = p.events[n];
+        const int row = roll_row(e, lane);
+        if (row < 0 || e.tick + e.length <= from || e.tick >= to || row > top || row <= top - rows) continue;
+        const int ry = y0 + (top - row) * rh;
         const int ex = lx + int((int64_t(e.tick) - int64_t(from)) * sw / int64_t(q));
         const int ew = std::max(2, int(int64_t(e.length) * sw / int64_t(q)) - 1);
-        const bool focus = key == snap.ui.roll_key && e.tick / q == unsigned(snap.ui.step_cursor);
-        if (focus) { s.fill(ex - 1, ky, ew + 2, kh, false); s.frame(ex - 1, ky, ew + 2, kh); }
-        else s.fill(ex, ky + 1, ew, kh - 2);
+        if (int(n) == focus) { s.fill(ex - 1, ry, ew + 2, rh, false); s.frame(ex - 1, ry, ew + 2, rh); }
+        else s.fill(ex, ry + 1, ew, rh - 2);
     }
-    if (snap.playing && snap.positions[snap.ui.track % track_count] >= 0) {
+    if (snap.playing && snap.positions[ui.track % track_count] >= 0) {
         const int col = int(unsigned(snap.position) / q) - first;
-        if (col >= 0 && col < steps) s.vline(lx + col * sw, y0, keys * kh);
+        if (col >= 0 && col < steps) s.vline(lx + col * sw, y0, rows * rh);
     }
-    detail(s, note_name(snap.ui.roll_key) + " step " + number(snap.ui.step_cursor + 1), "P" + number(snap.track().pattern % pattern_count + 1));
+    detail(s, kit ? row_name(key, true) : note_name(key) + " step " + number(cursor + 1), "P" + number(t.pattern % pattern_count + 1));
 }
 
 // Motion: the pattern across, each of K1-K3's lanes as its line (the one turned last solid, the others dotted), its
