@@ -403,7 +403,12 @@ bool MoveLayer::key_job(Job job, const Use& u, const Where& w, uint32_t now) {
     case J::BackToPlay: look(now, [](Context& c) { c.open(PageId::Stage); }); return true;
     case J::TypeBackspace: look(now, [](Context& c) { c.ui.name.erase(); }); return true;
     case J::TypeCancel: look(now, [](Context& c) { c.cancel_name(); }); return true;
-    case J::Quit: case J::ShiftSteps: case J::ShiftLock: case J::Uppercase: return true; // the runtime's, and Shift as it is
+    case J::Quit: // Shift + Back: back to the device's own app (Ableton's Move app), as the Exit sheet's LEAVE does it:
+        // stopped, the project saved first (where autosave is on), then away. The sheet opened on LEAVE, and its push.
+        look(now, [](Context& c) { c.ui.exit_open = true; c.ui.exit_asked = false; c.ui.exit_off = false; c.ui.exit_pick = 2; });
+        tap_unshifted(int(B::WheelPush), now);
+        return true;
+    case J::ShiftSteps: case J::ShiftLock: case J::Uppercase: return true; // Shift as it is
     case J::Octave: case J::PadBank: case J::SliceStep:
         tap_unshifted(int(u.control == Control::Minus || u.control == Control::Left ? B::Minus : B::Plus), now);
         return true;
