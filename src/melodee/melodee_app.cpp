@@ -280,6 +280,7 @@ void MelodeeApp::lights(SurfaceLights& lights, Clock::time_point) {
     }
     if (console_home.load(std::memory_order_relaxed) && console.home(now_ms())) console_home.store(false, std::memory_order_relaxed); // the Brick starts on Step Edit (D7)
     console.tick(now_ms()); // held keys repeat, held sticks scroll
+    move_layer.tick(now_ms()); // the Move's holds that came due
     shell.lights(lights, now_ms());
 }
 
@@ -753,6 +754,9 @@ std::string MelodeeApp::status() const {
          + " melodee_guard=" + std::to_string(host.guard_steals()) + "/" + std::to_string(host.guard_blocks()) // voices stolen / blocks eased
          + " melodee_update=" + std::to_string(int(const_cast<melodee::Shell&>(shell).updates().phase())) // UpdatePhase
          + " melodee_update_offer=" + std::to_string(int(update_offered.load()))
+         // The Move layer (melodee/move/): the last job it did, and the table's jobs it does not do yet.
+         + " melodee_move_job=" + move_layer.last_job() + " melodee_move_missing=" + std::to_string(move_layer.jobs_missing())
+         + " melodee_move_missing_last=" + move_layer.last_missing() + " melodee_move_bank=" + std::to_string(move_layer.bank())
          + " " + shell.summary();
 }
 

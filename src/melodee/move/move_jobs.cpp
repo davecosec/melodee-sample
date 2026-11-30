@@ -1,0 +1,385 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Kerem Kilic (Ellic Studio)
+// The Move layer's jobs (melodee/move/move_layer.h): each table row's job (melodee/move/bindings.h) on
+// melodee-sample's shell, as docs/MOVE_CONTROLS.md says it. A job the MPC has is its own surface events where
+// the page reads them (the page and its undo see the press they know); else the shell's jobs, under its lock.
+// A job that returns false is not done yet (the plan's phase 2): the layer counts it (jobs_missing()).
+#include "melodee/move/move_layer.h"
+#include "melodee/pages/pages.h"
+#include "melodee/model/sampler.h"
+#include "melodee/shell/bindings.h"
+#include "melodee/shell/erase_copy.h"
+#include "melodee/shell/context.h"
+#include "melodee/shell/history_jobs.h"
+#include "melodee/shell/mute_mode.h"
+#include "melodee/shell/new_track.h"
+#include "melodee/shell/shell.h"
+#include "melodee/shell/shift_pads.h"
+#include "melodee/shell/step_edit.h"
+#include "melodee/shell/track_colours.h"
+#include "melodee/shell/track_copy.h"
+#include "runtime/app.h"
+#include <algorithm>
+
+namespace melodee::move {
+
+using namespace bindings;
+using B = SurfaceButton;
+using J = Job;
+
+namespace {
+
+// The shell's pad (0-31) a Move pad plays: a kit's two banks side by side, notes up the layout's pads.
+unsigned shell_pad(int physical) { return kit_pad(uint8_t(physical)); }
+
+// The track a track button picks in the bank of four (Row 1 the top button: the bank's first track).
+unsigned bank_track(unsigned bank, int button) { return (bank * 4 + unsigned(button)) % track_count; }
+
+// The first pattern of `t` with nothing in it, or -1.
+int empty_pattern(const Context& c, unsigned t) {
+    for (unsigned p = 0; p < pattern_count; ++p)
+        if (c.patterns.at[t % track_count][p].empty() && p != c.project.tracks[t % track_count].pattern) return int(p);
+    return -1;
+}
+
+} // namespace
+
+// ---------------------------------------------------------------- pads
+
+bool MoveLayer::pad_job(Job job, const Use& u, const Where& w, uint32_t now) {
+    if (u.control != Control::Pad && u.control != Control::PadPressure) return false;
+    const unsigned pad = shell_pad(u.index);
+    const uint8_t velocity = uint8_t(std::clamp(u.delta > 0 ? u.delta : 100, 1, 127));
+    switch (job) {
+    case J::PlayPad: case J::PlayNote: case J::PlaySlice: case J::RecordPad: case J::LaunchPattern: case J::KnobFxPad:
+    case J::Punch: case J::FlexPad: case J::SelectProject:
+        if (u.gesture != Gesture::Press) return true; // its let-go: input() ended it
+        if (pad < 16) mpc_pad(pad, true, velocity, now); // the page's own pad: lights, modifiers, Seq Record
+        else if (job == J::PlayPad || job == J::PlayNote) look(now, [&](Context& c) { c.play_pad(pad, velocity, true); });
+        else return false; // the right 16 on the pages that take 16 pads: with those pages' own drawing (phase 3)
+        sounding[size_t(u.index)] = int8_t(pad + 1);
+        return true;
+    case J::Aftertouch:
+        if (!sounding[size_t(u.index)]) return true;
+        look(now, [&](Context& c) { c.pressure(unsigned(sounding[size_t(u.index)] - 1), uint8_t(std::clamp(u.delta, 0, 127))); });
+        return true;
+    case J::SelectPadQuietly: // the MPC's Sample held + pad: the last pad, unheard
+        look(now, [&](Context& c) { auto& t = c.track(); t.last_pad = uint8_t((t.bank % sampler_banks * 16 + pad) % (sampler_banks * 16)); });
+        return true;
+    case J::TypeKey: {
+        const char key = typing_key(uint8_t(u.index), pad_layout());
+        if (!key) return true;
+        look(now, [&](Context& c) {
+            if (key == '\b') c.ui.name.erase();
+            else c.ui.name.insert(shift_down ? NameEntry::upper(key) : key);
+        });
+        return true;
+    }
+    case J::ClearPad: // Delete + pad: its notes, then the pad, then the gap closed (as the Move: at once)
+        edit(now, [&](Context& c) {
+            auto& t = c.track();
+            const unsigned kit = (t.bank % sampler_banks * 16 + pad) % (sampler_banks * 16);
+            const int key = int(sampler_first_note + kit);
+            const auto& events = c.pattern().events;
+            if (std::any_of(events.begin(), events.end(), [&](const Event& e) { return e.key == key; })) c.erase_pad_notes(kit);
+            else if (t.pads[kit].used()) c.delete_pad(kit);
+            else c.close_pad_gap(kit);
+        });
+        return true;
+    case J::MutePad:
+        edit(now, [&](Context& c) {
+            auto& t = c.track();
+            const unsigned kit = (t.bank % sampler_banks * 16 + pad) % (sampler_banks * 16);
+            set_pad_mute(c, c.ui.track, kit, !t.pad_muted(kit));
+        });
+        return true;
+    case J::CopyPad: // Copy held: the first pad the source, the next the copy
+        if (copy_from < 0) { copy_from = int(pad); return true; }
+        edit(now, [&](Context& c) {
+            auto& t = c.track();
+            const unsigned base = t.bank % sampler_banks * 16;
+            c.copy_pad(c.ui.track, (base + unsigned(copy_from)) % (sampler_banks * 16), (base + pad) % (sampler_banks * 16));
+        });
+        copy_from = -1;
+        return true;
+    case J::ClearKept: // Delete + pad on Pad FX
+        if (pad >= 16) return true;
+        button(int(B::Erase), true, now); mpc_pad(pad, true, 100, now); mpc_pad(pad, false, 0, now); button(int(B::Erase), false, now);
+        return true;
+    default: return false;
+    }
+    (void)w;
+}
+
+// ---------------------------------------------------------------- steps
+
+bool MoveLayer::step_job(Job job, const Use& u, const Where& w, uint32_t now) {
+    if (u.control != Control::Step) return false;
+    const unsigned step = unsigned(u.index) % 16;
+    switch (job) {
+    case J::ToggleStep: look(now, [&](Context& c) { step_button(c, step, 100, true); }); return true;
+    case J::ClearStep: look(now, [&](Context& c) { step_button(c, step, 0, false); }); return true;
+    case J::PickTrack:
+        look(now, [&](Context& c) {
+            c.select_track(step);
+            if (!c.track().used()) offer_new_track(c);
+        });
+        return true;
+    case J::MuteStep: edit(now, [&](Context& c) { c.set_mute(step, !c.project.tracks[step].mix.mute); }); return true;
+    case J::SoloStep: edit(now, [&](Context& c) { c.set_solo(step, !c.project.tracks[step].mix.solo); }); return true;
+    case J::TypeDigit: look(now, [&](Context& c) { c.ui.name.insert(char(step == 9 ? '0' : '1' + step)); }); return true;
+    case J::CopyTrack: case J::MoveTrack: { // a track button held + Copy (Shift + Copy: move) + step: from that track to the step's
+        const unsigned from = held_track >= 0 ? bank_track(track_bank, held_track) : 0;
+        if (job == J::CopyTrack) edit(now, [&](Context& c) { copy_track(c, from, step); });
+        else edit(now, [&](Context& c) { move_track(c, from, step); });
+        return true;
+    }
+    case J::ClearTrack:
+        look(now, [&](Context& c) { c.select_track(step); ask_clear_track(c); });
+        return true;
+    default: return false;
+    }
+    (void)w;
+}
+
+// ---------------------------------------------------------------- Shift + steps: the doors
+
+bool MoveLayer::door_job(Job job, const Use& u, const Where& w, uint32_t now) {
+    (void)u; (void)w;
+    switch (job) {
+    case J::Projects: look(now, [](Context& c) { shift_pad(c, 15); }); return true;  // the MPC's Shift + Pad 16
+    case J::Setup: look(now, [](Context& c) { shift_pad(c, 7); }); return true;      // Shift + Pad 8
+    case J::Mixer: // the Mixer, then Knob FX, Pad FX, Flex Beat and the Mixer again
+        look(now, [](Context& c) {
+            switch (c.ui.page) {
+            case PageId::Mixer: c.knob_fx_button(); break;
+            case PageId::KnobFx: c.open(PageId::Punch); break;
+            case PageId::Punch: c.open(PageId::FlexBeat); break;
+            default: c.open(PageId::Mixer); break;
+            }
+        });
+        return true;
+    case J::Tempo: case J::Groove:
+        look(now, [](Context& c) { if (c.ui.page == PageId::Tempo) c.back(); else c.open(PageId::Tempo); });
+        return true;
+    case J::Metronome: edit(now, [](Context& c) { c.set_click(c.ui.settings.click ? 0 : 1); }); return true;
+    case J::KeysAndScales:
+        look(now, [](Context& c) { if (c.ui.page == PageId::Keys) c.back(); else c.open(PageId::Keys); });
+        return true;
+    case J::FullVelocity: look(now, [](Context& c) { shift_pad(c, 0); }); return true;  // Shift + Pad 1: Full Level
+    case J::Repeat: tap_unshifted(int(B::NoteRepeat), now); return true;
+    case J::Looper:
+        look(now, [](Context& c) { if (c.ui.page == PageId::Looper) c.back(); else c.open(PageId::Looper); });
+        return true;
+    case J::Song: look(now, [](Context& c) { shift_pad(c, 11); }); return true;       // Shift + Pad 12
+    case J::DoubleLoop: look(now, [](Context& c) { shift_pad(c, 2); }); return true;  // Shift + Pad 3: Double Seq
+    case J::Quantize: edit(now, [](Context& c) { c.time_correct(); }); return true;
+    case J::NewPattern:
+        edit(now, [](Context& c) {
+            const int p = empty_pattern(c, c.ui.track);
+            if (p >= 0) c.pick(c.ui.track, unsigned(p));
+            else c.notice("No empty pattern");
+        });
+        return true;
+    default: return false; // Workflow, 16 Pitches: shell pages of their own (the plan's phase 2)
+    }
+}
+
+// ---------------------------------------------------------------- track buttons
+
+bool MoveLayer::track_job(Job job, const Use& u, const Where& w, uint32_t now) {
+    if (u.control != Control::TrackButton) {
+        // Plus and Minus on Session: the bank of four tracks.
+        if (job == J::TrackBank) { track_bank = (track_bank + 4 + (u.control == Control::Plus ? 1 : -1)) % 4; return true; }
+        return false;
+    }
+    const unsigned t = bank_track(track_bank, u.index);
+    if (u.gesture == Gesture::Press) held_track = u.index;
+    if (u.gesture == Gesture::Tap || u.gesture == Gesture::Release) held_track = -1;
+    switch (job) {
+    case J::SelectTrack:
+        look(now, [&](Context& c) {
+            if (c.ui.page == PageId::Patterns || c.ui.page == PageId::Project) c.open(PageId::Stage);
+            c.select_track(t);
+            if (!c.track().used()) offer_new_track(c);
+        });
+        return true;
+    case J::MuteTrack: edit(now, [&](Context& c) { c.set_mute(t, !c.project.tracks[t].mix.mute); }); return true;
+    case J::SoloTrack:
+        edit(now, [&](Context& c) { if (c.project.tracks[t].used()) c.set_solo(t, !c.project.tracks[t].mix.solo); });
+        return true;
+    case J::TrackOptions: look(now, [&](Context& c) { c.select_track(t); track_colour_open(c); }); return true;
+    default: return false;
+    }
+    (void)w;
+}
+
+// ---------------------------------------------------------------- knobs and the Volume knob
+
+bool MoveLayer::knob_job(Job job, const Use& u, const Where& w, uint32_t now) {
+    switch (job) {
+    case J::TurnKnob: case J::TurnKnobFine: case J::StepMotion: {
+        const bool fine = job == J::TurnKnobFine;
+        const int n = u.index;
+        if (n < 3) pot(unsigned(n), false, u.delta, fine, now);
+        else if (n < 6) pot(unsigned(n - 3), true, u.delta, fine, now);
+        else if (n == 6) { // the fader's job, as the MPC's absolute fader
+            fader_position = std::clamp(fader_position + u.delta, 0, 127);
+            SurfaceEvent event;
+            event.input.kind = SurfaceInput::Kind::Control;
+            event.input.index = uint8_t(SurfaceControl::Fader);
+            event.input.value = uint8_t(fader_position);
+            send(event, now);
+        }
+        return true; // knob 8: none (Kerem, 2026-11-30)
+    }
+    case J::ShowKnob: case J::ShowMeter: return true; // drawn by the Move's pages (phase 3)
+    case J::DeleteMotion: {
+        if (u.index >= 6) return true;
+        const unsigned card = unsigned(u.index % 3);
+        const bool shifted = u.index >= 3;
+        if (!deliver) return true;
+        const melodee::Binding b = shell.console_card(card, shifted);
+        edit(now, [&](Context& c) {
+            const int lane = binding_lane(c.track(), b);
+            if (lane >= 0) c.clear_lane(lane);
+        });
+        return true;
+    }
+    case J::MainVolume: {
+        volume_position = std::clamp(volume_position + u.delta, 0, 127);
+        SurfaceEvent event;
+        event.input.kind = SurfaceInput::Kind::Control;
+        event.input.index = uint8_t(SurfaceControl::MainVolume);
+        event.input.value = uint8_t(volume_position);
+        send(event, now);
+        return true;
+    }
+    default: return false;
+    }
+    (void)w;
+}
+
+// ---------------------------------------------------------------- the wheel
+
+bool MoveLayer::wheel_job(Job job, const Use& u, const Where& w, uint32_t now) {
+    switch (job) {
+    case J::BrowseTurn: case J::ListTurn: case J::ToPadsChoose: case J::KnobFxChoose: case J::SongCursor: case J::PickLoop:
+        wheel(u.delta, now);
+        return true;
+    case J::ListTurnFine: case J::JumpHit: case J::Playhead: // Shift + the wheel, as the MPC's
+        if (!shift_down) button(int(B::Shift), true, now);
+        wheel(u.delta, now);
+        if (!shift_down) button(int(B::Shift), false, now);
+        return true;
+    case J::BrowsePush: case J::ListPush: case J::ToPadsPlace: case J::KnobFxLoad: case J::LaunchScene: case J::SongPush:
+    case J::LoopSheet:
+        tap_unshifted(int(B::WheelPush), now);
+        return true;
+    case J::StarFile: // the MPC's Shift + B3 on Samples
+        if (!shift_down) button(int(B::Shift), true, now);
+        tap(int(B::TopRight), now);
+        if (!shift_down) button(int(B::Shift), false, now);
+        return true;
+    case J::ChopAmount: pot(2, true, u.delta, false, now); return true;
+    case J::ToPads: tap_unshifted(int(B::TopRight), now); return true; // TO PADS
+    case J::KnobFxAll:
+        if (!shift_down) button(int(B::Shift), true, now);
+        tap(int(B::TopMiddle), now);
+        if (!shift_down) button(int(B::Shift), false, now);
+        return true;
+    case J::BypassEffect:
+        if (w.screen == Screen::KnobFx) { look(now, [](Context& c) { c.knob_fx_bypass(); }); return true; }
+        return false; // the Device View's effect in focus (phase 2's Device View)
+    case J::PunchBank: tap_unshifted(int(u.delta < 0 || u.control == Control::Minus ? B::Minus : B::Plus), now); return true;
+    case J::KeepPunches: tap_unshifted(int(B::TopRight), now); return true;
+    case J::OpenChain: look(now, [](Context& c) { c.open_mixer_chain(false); }); return true;
+    case J::OpenBrowser:
+        look(now, [&](Context& c) {
+            if (c.track().engine == EngineKind::Plugin) c.open_plugin_picker(UiState::PluginTarget::Instrument);
+            else c.open(PageId::Samples);
+        });
+        return true;
+    case J::TypeDone: look(now, [](Context& c) { c.finish_name(); }); return true;
+    default: return false;
+    }
+}
+
+// ---------------------------------------------------------------- the transport and the other keys
+
+bool MoveLayer::key_job(Job job, const Use& u, const Where& w, uint32_t now) {
+    switch (job) {
+    case J::PlayStop: case J::PlaySong: {
+        bool playing = false;
+        look(now, [&](Context& c) { playing = c.host.playing(); });
+        tap_unshifted(int(playing ? B::Stop : B::Play), now);
+        return true;
+    }
+    case J::Restart: case J::RestartSong:
+        look(now, [](Context& c) { if (c.host.playing()) c.stop(); c.play(); });
+        return true;
+    case J::Record: case J::RecordAudio: case J::RecordSong: tap_unshifted(int(B::SeqRecord), now); return true;
+    case J::Recall: // the MPC's Shift + Seq Record
+        if (!shift_down) button(int(B::Shift), true, now);
+        tap(int(B::SeqRecord), now);
+        if (!shift_down) button(int(B::Shift), false, now);
+        return true;
+    case J::SamplingMode: tap_unshifted(int(B::SampleRecord), now); return true;
+    case J::AudioRecall:
+        if (!shift_down) button(int(B::Shift), true, now);
+        tap(int(B::SampleRecord), now);
+        if (!shift_down) button(int(B::Shift), false, now);
+        return true;
+    case J::SeqPages: tap_unshifted(int(B::Seq), now); return true;
+    case J::Fill: look(now, [](Context& c) { c.fill(true); }); filling = true; return true;
+    case J::MuteSelected: edit(now, [](Context& c) { c.set_mute(c.ui.track, !c.track().mix.mute); }); return true;
+    case J::UnmuteAll: edit(now, [](Context& c) { unmute_all(c); }); return true;
+    case J::Undo: look(now, [](Context& c) { c.undo(); }); return true;
+    case J::Redo: look(now, [](Context& c) { c.redo(); }); return true;
+    case J::UndoList: look(now, [](Context& c) { history_open(c); }); return true;
+    case J::DeleteCurrentPattern:
+        edit(now, [](Context& c) {
+            const unsigned t = c.ui.track, p = c.track().pattern;
+            c.edit_pattern(t, p, "Clear pattern", [&] { c.clear_pattern(t, p); });
+        });
+        return true;
+    case J::DuplicatePattern:
+        edit(now, [](Context& c) {
+            const unsigned t = c.ui.track, from = c.track().pattern;
+            const int to = empty_pattern(c, t);
+            if (to < 0) { c.notice("No empty pattern"); return; }
+            c.edit_pattern(t, unsigned(to), "Copy pattern", [&] { c.copy_pattern(t, from, unsigned(to)); });
+            c.pick(t, unsigned(to));
+        });
+        return true;
+    case J::ToggleSession:
+        look(now, [](Context& c) { c.open(c.ui.page == PageId::Patterns ? PageId::Stage : PageId::Patterns); });
+        return true;
+    case J::PeekSession:
+        peeking = true;
+        look(now, [](Context& c) { c.open(c.ui.page == PageId::Patterns ? PageId::Stage : PageId::Patterns); });
+        return true;
+    case J::Back: case J::LeaveChop:
+        look(now, [&](Context& c) {
+            if (c.ui.ask != UiState::Ask::None || c.ui.menu || c.ui.name.open() || c.ui.history || c.ui.colour_sheet) return;
+            c.back();
+        });
+        if (w.screen == Screen::List || w.screen == Screen::Typing) tap_unshifted(int(B::TopLeft), now); // a sheet's B1: back, cancel
+        return true;
+    case J::BackToPlay: look(now, [](Context& c) { c.open(PageId::Stage); }); return true;
+    case J::TypeBackspace: look(now, [](Context& c) { c.ui.name.erase(); }); return true;
+    case J::TypeCancel: look(now, [](Context& c) { c.cancel_name(); }); return true;
+    case J::Quit: case J::ShiftSteps: case J::ShiftLock: case J::Uppercase: return true; // the runtime's, and Shift as it is
+    case J::Octave: case J::PadBank: case J::SliceStep:
+        tap_unshifted(int(u.control == Control::Minus || u.control == Control::Left ? B::Minus : B::Plus), now);
+        return true;
+    case J::Bar: case J::Bar16: {
+        const int way = u.control == Control::Left ? -1 : 1;
+        look(now, [&](Context& c) { step_move(c, way * int(bar_steps) * (job == J::Bar16 ? 16 : 1)); });
+        return true;
+    }
+    default: return false;
+    }
+}
+
+} // namespace melodee::move

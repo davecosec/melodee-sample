@@ -1,16 +1,22 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 #pragma once
+#include "melodee/move/bindings.h"
+#include "melodee/move/pad_layout.h"
 #include "surface/move_surface.h"
 #include <array>
+#include <atomic>
+#include <chrono>
 #include <cstdint>
 #include <functional>
+#include <string>
 
 struct SurfaceEvent;
 
 namespace melodee {
 
 class Shell;
+class Context;
 
 namespace move {
 
@@ -18,41 +24,80 @@ namespace move {
 // pages and jobs as the MPC and the console (melodee-move's docs/ONE_MELODEE.md, Kerem, 2026-11-29). Off on the
 // MPC and the Brick: nothing here runs without a Move's input.
 //
-// The first map (the plan's phase 1), until the whole of melodee-move's MOVE_CONTROLS.md comes over:
-//   Pads           the left four columns are the MPC's 16 pads (bottom left pad 1); the right four wait for phase 2
-//   Wheel, push    the MPC's wheel and Push
-//   Knobs 1-3      K1-K3, turned as the console turns them (endless, the card's range); knobs 4-6 their Shift cards
-//   Row 1-3        B1-B3; Back is B1 too
-//   Shift Play Rec Sample Mute Loop Delete      Shift, the transport (Play stops while playing), Seq Record,
-//                  Sample Record, Mute, Loop, Erase
-//   Left / Right   Minus / Plus
-// input() runs on the MIDI thread and goes to the shell.
+// docs/MOVE_CONTROLS.md is the map, its table melodee/move/bindings.* (Gestures turn the Move's edges into
+// presses, taps, holds, double presses and turns; find() picks the row for what is used where). The layer works
+// out where the app is from the shell's state (where()), and does each row's job on the shell: as the MPC's own
+// surface events where the MPC has the job (the page sees the press it knows), else through the shell's jobs
+// under its lock (Shell::console()), each an undo step where it edits.
+//
+// The knobs (Kerem, 2026-11-30): knobs 1-3 are the page's K1-K3, 4-6 their Shift cards, 7 the fader's job;
+// knob 8 has none.
+//
+// input() and tick() run on the MIDI thread.
 class MoveLayer {
 public:
     explicit MoveLayer(Shell& shell) : shell(shell) {}
     void input(const MoveInput& event, uint32_t now_ms);
+    void tick(uint32_t now_ms); // every pass of the lights: holds that came due
+
+    // Where the app is, as the table reads it.
+    bindings::Where where(uint32_t now_ms);
+
     // The jobs walk and the tests: every surface event the layer makes goes to `record` too, and to the shell
     // only while `deliver`.
     std::function<void(const SurfaceEvent&)> record;
     bool deliver = true;
-    bool shift() const { return shift_held; }
+
+    // For the status line and the tests: the last job done, and jobs the table names that the layer does not
+    // do yet (the plan's phase 2), counted and the last one named.
+    std::string last_job() const;
+    unsigned jobs_missing() const { return missing.load(std::memory_order_relaxed); }
+    std::string last_missing() const;
+    unsigned bank() const { return track_bank; }
+    bool loop_mode() const { return looping; }
 
 private:
+    using Clock = bindings::Gestures::Clock;
+    void use(const bindings::Use& u, uint32_t now);
+    bool run(bindings::Job job, const bindings::Use& u, const bindings::Where& w, uint32_t now);
+
+    // MPC surface events, to the shell.
     void send(const SurfaceEvent& event, uint32_t now);
     void button(int b, bool down, uint32_t now);
     void tap(int b, uint32_t now);
+    void tap_unshifted(int b, uint32_t now); // Shift up around it while the Move's is held
     void wheel(int delta, uint32_t now);
-    void pad(unsigned move_pad, bool down, uint8_t velocity, uint32_t now);
-    void key(move_surface::Button b, bool down, uint32_t now);
-    void knob(unsigned n, int delta, uint32_t now);
+    void mpc_pad(unsigned pad, bool down, uint8_t velocity, uint32_t now);
+    void pot(unsigned card, bool shift, int delta, bool fine, uint32_t now);
+
+    // Jobs by area (move_jobs.cpp).
+    bool pad_job(bindings::Job job, const bindings::Use& u, const bindings::Where& w, uint32_t now);
+    bool step_job(bindings::Job job, const bindings::Use& u, const bindings::Where& w, uint32_t now);
+    bool door_job(bindings::Job job, const bindings::Use& u, const bindings::Where& w, uint32_t now);
+    bool track_job(bindings::Job job, const bindings::Use& u, const bindings::Where& w, uint32_t now);
+    bool knob_job(bindings::Job job, const bindings::Use& u, const bindings::Where& w, uint32_t now);
+    bool wheel_job(bindings::Job job, const bindings::Use& u, const bindings::Where& w, uint32_t now);
+    bool key_job(bindings::Job job, const bindings::Use& u, const bindings::Where& w, uint32_t now);
+    // A shell job under its lock as one undo step (Shell::console(), shell/undo_scope.h's PageEdit).
+    void edit(uint32_t now, const std::function<void(Context&)>& job);
+    void look(uint32_t now, const std::function<void(Context&)>& job); // the same, nothing kept for undo
 
     Shell& shell;
-    bool shift_held = false;
-    std::array<int8_t, move_surface::pads> sounding {}; // the MPC pad a Move pad holds down + 1, 0 none
+    bindings::Gestures gestures;
+    bool shift_down = false;
+    unsigned track_bank = 0;   // the bank of four tracks the track buttons pick from (0-3)
+    bool looping = false;      // Loop Mode: the pattern's bars on the steps
+    bool tracks_latched = false;
+    bool peeking = false;      // Note/Session held: the other one shown until let go
+    int copy_from = -1;        // Copy held: the pad copied from, until the next pad
+    int held_track = -1;       // the track button held (0-3), -1 none
+    bool filling = false;      // Loop held while playing: Fill until it is let go
+    int volume_position = 100; // the Volume knob as the MPC's absolute main volume, 0-127
+    int fader_position = 64;   // knob 7 as the MPC's absolute fader, 0-127
+    std::array<int8_t, move_surface::pads> sounding {}; // the shell pad (0-31) a Move pad holds down + 1, 0 none
+    std::atomic<unsigned> missing {0};
+    mutable std::atomic<uint16_t> last_done {0}, last_absent {0};
 };
-
-// The MPC pad (0-15) and bank step (0 this bank, 1 the next) a Move pad plays in the first map; -1 for none.
-int mpc_pad_of(unsigned move_pad, int& bank_step);
 
 } // namespace move
 } // namespace melodee

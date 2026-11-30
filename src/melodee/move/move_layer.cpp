@@ -3,21 +3,22 @@
 #include "melodee/move/move_layer.h"
 #include "melodee/shell/context.h"
 #include "melodee/shell/shell.h"
+#include "melodee/shell/undo_scope.h"
 #include "runtime/app.h"
 #include "surface/pads.h"
+#include <algorithm>
 
 namespace melodee::move {
 
+using namespace bindings;
 using B = SurfaceButton;
-using M = move_surface::Button;
 
-int mpc_pad_of(unsigned move_pad, int& bank_step) {
-    bank_step = 0;
-    if (move_pad >= move_surface::pads) return -1;
-    const unsigned row = move_surface::pad_row(move_pad), column = move_surface::pad_column(move_pad);
-    if (column >= 4) return -1; // the right half: the next bank, with the whole map (phase 2)
-    return int(row * 4 + column); // pad 1 bottom left, pad 13 top left, as the MPC prints them
-}
+namespace {
+// The layer's clock for Gestures: milliseconds as the MIDI thread counts them.
+Gestures::Clock::time_point at(uint32_t now) { return Gestures::Clock::time_point(std::chrono::milliseconds(now)); }
+} // namespace
+
+// ---------------------------------------------------------------- MPC surface events
 
 void MoveLayer::send(const SurfaceEvent& event, uint32_t now) {
     if (record) record(event);
@@ -37,6 +38,12 @@ void MoveLayer::tap(int b, uint32_t now) {
     button(b, false, now);
 }
 
+void MoveLayer::tap_unshifted(int b, uint32_t now) {
+    if (shift_down) button(int(B::Shift), false, now);
+    tap(b, now);
+    if (shift_down) button(int(B::Shift), true, now);
+}
+
 void MoveLayer::wheel(int delta, uint32_t now) {
     SurfaceEvent event;
     event.input.kind = SurfaceInput::Kind::Control;
@@ -45,63 +52,121 @@ void MoveLayer::wheel(int delta, uint32_t now) {
     send(event, now);
 }
 
-void MoveLayer::pad(unsigned move_pad, bool down, uint8_t velocity, uint32_t now) {
-    if (move_pad >= sounding.size()) return;
-    int pad = -1;
-    if (down) {
-        int bank_step = 0;
-        pad = mpc_pad_of(move_pad, bank_step);
-        if (pad < 0) return;
-        sounding[move_pad] = int8_t(pad + 1);
-    } else {
-        pad = sounding[move_pad] - 1; // the pad it pressed, whatever the map says now
-        sounding[move_pad] = 0;
-        if (pad < 0) return;
-    }
+void MoveLayer::mpc_pad(unsigned pad, bool down, uint8_t velocity, uint32_t now) {
+    pad %= 16;
     SurfaceEvent event;
-    event.pad = pad;
-    event.midi = {uint8_t(down ? 0x99 : 0x89), surface_pad_notes[size_t(pad)], uint8_t(down ? velocity : 0)};
+    event.pad = int(pad);
+    event.midi = {uint8_t(down ? 0x99 : 0x89), surface_pad_notes[pad], uint8_t(down ? velocity : 0)};
     send(event, now);
 }
 
-void MoveLayer::knob(unsigned n, int delta, uint32_t now) {
-    if (n < 3) shell.console_turn(n, false, delta, false, now);          // K1-K3
-    else if (n < 6) shell.console_turn(n - 3, true, delta, false, now);  // their Shift cards
+void MoveLayer::pot(unsigned card, bool shift, int delta, bool fine, uint32_t now) {
+    if (deliver) shell.console_turn(card, shift, delta, fine, now);
 }
 
-void MoveLayer::key(M b, bool down, uint32_t now) {
-    switch (b) {
-    case M::Shift: shift_held = down; button(int(B::Shift), down, now); return;
-    case M::WheelPush: button(int(B::WheelPush), down, now); return;
-    case M::Row1: case M::Back: button(int(B::TopLeft), down, now); return;
-    case M::Row2: button(int(B::TopMiddle), down, now); return;
-    case M::Row3: button(int(B::TopRight), down, now); return;
-    case M::Left: button(int(B::Minus), down, now); return;
-    case M::Right: button(int(B::Plus), down, now); return;
-    case M::Rec: button(int(B::SeqRecord), down, now); return;
-    case M::Sample: button(int(B::SampleRecord), down, now); return;
-    case M::Mute: button(int(B::Mute), down, now); return;
-    case M::Loop: button(int(B::Loop), down, now); return;
-    case M::Delete: button(int(B::Erase), down, now); return;
-    case M::Play: {
-        if (!down) return;
-        if (shift_held) { tap(int(B::Play), now); return; } // Shift + Play: the MPC's continue
-        const bool playing = shell.console(now, [](Context& c) { return c.host.playing(); });
-        tap(int(playing ? B::Stop : B::Play), now);
-        return;
-    }
-    default: return; // the rest with the whole map (phase 2)
-    }
+void MoveLayer::edit(uint32_t now, const std::function<void(Context&)>& job) {
+    if (!deliver) return;
+    shell.console(now, [&](Context& c) {
+        PageEdit step(c, B::WheelPush, false);
+        job(c);
+        step.finish();
+    });
 }
+
+void MoveLayer::look(uint32_t now, const std::function<void(Context&)>& job) {
+    if (deliver) shell.console(now, [&](Context& c) { job(c); });
+}
+
+// ---------------------------------------------------------------- where the app is
+
+Where MoveLayer::where(uint32_t now) {
+    Where w;
+    if (!deliver) return w;
+    shell.console(now, [&](Context& c) {
+        const auto& ui = c.ui;
+        const auto& t = c.track();
+        w.track = t.engine == EngineKind::Sampler ? Track::Kit : t.engine == EngineKind::Audio ? Track::Audio : Track::Synth;
+        if (ui.name.open()) { w.screen = Screen::Typing; return; }
+        if (ui.ask != UiState::Ask::None || ui.menu || ui.history || ui.colour_sheet || ui.levels_sheet || ui.exit_open) {
+            w.screen = Screen::List;
+            return;
+        }
+        switch (ui.page) {
+        case PageId::Patterns: case PageId::Scenes: w.screen = Screen::Session; return;
+        case PageId::Project: w.screen = Screen::Overview; return;
+        case PageId::Samples: case PageId::Sounds: case PageId::Plugins: case PageId::PluginPresets: w.screen = Screen::Browser; return;
+        case PageId::Chop: w.screen = ui.sheet_open ? Screen::ToPads : Screen::Chop; return;
+        case PageId::Record: w.screen = Screen::Sampling; return;
+        case PageId::Mixer: case PageId::Rack: case PageId::Bus: case PageId::Master: w.screen = Screen::Mixer; return;
+        case PageId::KnobFx: w.screen = Screen::KnobFx; return;
+        case PageId::Punch: w.screen = Screen::PadFx; return;
+        case PageId::FlexBeat: w.screen = Screen::Flex; return;
+        case PageId::Looper: w.screen = Screen::Looper; return;
+        case PageId::Song: w.screen = Screen::Song; return;
+        case PageId::Print: w.screen = Screen::Print; return;
+        case PageId::SettingsPage: case PageId::MidiConfig: case PageId::Tempo: case PageId::Keys: case PageId::About:
+        case PageId::TimeCorrect: case PageId::FaderPage: case PageId::CardAccess: case PageId::AutoSample:
+        case PageId::Stems: case PageId::InputConfig:
+            w.screen = Screen::List;
+            return;
+        default: break;
+        }
+        w.screen = tracks_latched ? Screen::Tracks : looping ? Screen::Loop : Screen::Play;
+    });
+    return w;
+}
+
+// ---------------------------------------------------------------- input
 
 void MoveLayer::input(const MoveInput& e, uint32_t now) {
-    switch (e.kind) {
-    case MoveInput::Kind::Pad: pad(e.index, e.down, e.value, now); return;
-    case MoveInput::Kind::Button: key(e.button(), e.down, now); return;
-    case MoveInput::Kind::Wheel: wheel(e.delta, now); return;
-    case MoveInput::Kind::Knob: knob(e.index, e.delta, now); return;
-    default: return; // pressure, steps, touches, the volume knob: phase 2
+    // Shift is the MPC's Shift as it goes down and up (the table reads it held too; its lock is Gestures').
+    if (e.kind == MoveInput::Kind::Button && e.button() == move_surface::Button::Shift) {
+        shift_down = e.down;
+        button(int(B::Shift), e.down, now);
+    }
+    // A pad let go ends what it started, whatever the table says now.
+    if (e.kind == MoveInput::Kind::Pad && !e.down && e.index < sounding.size() && sounding[e.index]) {
+        const unsigned pad = unsigned(sounding[e.index] - 1);
+        sounding[e.index] = 0;
+        if (pad < 16) mpc_pad(pad, false, 0, now);
+        else look(now, [&](Context& c) { c.play_pad(pad, 0, false); });
+    }
+    // Loop let go ends Fill.
+    if (filling && e.kind == MoveInput::Kind::Button && e.button() == move_surface::Button::Loop && !e.down) {
+        filling = false;
+        look(now, [](Context& c) { c.fill(false); });
+    }
+    // Note/Session let go after a peek: back to where it was.
+    if (peeking && e.kind == MoveInput::Kind::Button && e.button() == move_surface::Button::Menu && !e.down) {
+        peeking = false;
+        look(now, [](Context& c) { c.back(); });
+    }
+    for (const auto& u : gestures.feed(e, at(now))) use(u, now);
+}
+
+void MoveLayer::tick(uint32_t now) {
+    for (const auto& u : gestures.tick(at(now))) use(u, now);
+}
+
+void MoveLayer::use(const Use& u, uint32_t now) {
+    const Where w = where(now);
+    const Job job = resolve(w, u);
+    if (job == Job::Nothing) return;
+    if (run(job, u, w, now)) {
+        last_done.store(uint16_t(job), std::memory_order_relaxed);
+        if (u.gesture == Gesture::Press && u.control != Control::Pad && u.control != Control::Step) gestures.spend(u.control, u.index);
+    } else {
+        missing.fetch_add(1, std::memory_order_relaxed);
+        last_absent.store(uint16_t(job), std::memory_order_relaxed);
     }
 }
+
+bool MoveLayer::run(Job job, const Use& u, const Where& w, uint32_t now) {
+    return pad_job(job, u, w, now) || step_job(job, u, w, now) || door_job(job, u, w, now) || track_job(job, u, w, now)
+        || knob_job(job, u, w, now) || wheel_job(job, u, w, now) || key_job(job, u, w, now);
+}
+
+std::string MoveLayer::last_job() const { return job_name(Job(last_done.load(std::memory_order_relaxed))); }
+std::string MoveLayer::last_missing() const { return job_name(Job(last_absent.load(std::memory_order_relaxed))); }
 
 } // namespace melodee::move
