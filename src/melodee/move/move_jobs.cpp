@@ -307,7 +307,9 @@ bool MoveLayer::wheel_job(Job job, const Use& u, const Where& w, uint32_t now) {
             else c.open(PageId::Samples);
         });
         return true;
-    case J::TypeDone: look(now, [](Context& c) { c.finish_name(); }); return true;
+    case J::TypeDone: // the strip's character typed; on OK (where it starts), done
+        look(now, [&](Context& c) { if (c.ui.name.strip_push(shift_down)) c.finish_name(); });
+        return true;
     default: return false;
     }
 }
@@ -369,7 +371,8 @@ bool MoveLayer::key_job(Job job, const Use& u, const Where& w, uint32_t now) {
     case J::Back: case J::LeaveChop:
         look(now, [&](Context& c) {
             if (c.ui.tracks_shown != UiState::TracksShown::None) { c.ui.tracks_shown = UiState::TracksShown::None; return; } // the tracks first
-            if (c.ui.ask != UiState::Ask::None || c.ui.menu || c.ui.name.open() || c.ui.history || c.ui.colour_sheet) return;
+            if (c.ui.ask != UiState::Ask::None || c.ui.menu || c.ui.name.open() || c.ui.history || c.ui.colour_sheet
+                || c.ui.options != UiState::Options::None) return; // a sheet: its B1 below
             c.back();
         });
         if (w.screen == Screen::List || w.screen == Screen::Typing) tap_unshifted(int(B::TopLeft), now); // a sheet's B1: back, cancel

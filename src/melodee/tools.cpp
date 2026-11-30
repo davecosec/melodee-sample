@@ -12,6 +12,7 @@
 #include "melodee/console/frame.h"
 #include "melodee/move/move_layer.h"
 #include "melodee/shell/zoom_view.h"
+#include "melodee/shell/input_rows.h"
 #include "melodee/shell/settings.h"
 #include "melodee/console/words.h"
 #include "melodee/shell/menu.h"
@@ -4368,6 +4369,74 @@ int move_jobs() {
     check(ui().card_fine == 0, "Shift + knob 1 touched: its card in full");
     touch(0, true); touch(0, false);
     check(ui().card_fine == -1, "knob 1 touched alone: the card as it is");
+    // The options sheets: Shift held in a browser, Shift + the wheel's push on a kit's Play, Pad FX and Chop. The
+    // wheel walks the rows, its push does one, Back closes the sheet.
+    auto hold_shift = [&] { key(M::Shift, true); now += 500; layer.tick(now); key(M::Shift, false); };
+    shell.console(now, [](Context& c) { c.select_track(10); c.track().last_pad = 0; c.open(PageId::Samples); });
+    hold_shift();
+    check(ui().options == UiState::Options::Browser, "Shift held in the browser: its options");
+    turn(MoveInput::Kind::Wheel, 0, 2);
+    check(ui().options_row == 2, "the wheel walks the options");
+    press(M::Back);
+    check(ui().options == UiState::Options::None && ui().page == PageId::Samples, "Back closes the options, the browser stays");
+    shell.console(now, [](Context& c) { // the walk's kit has no audio: its first pad a free slot's length
+        c.open(PageId::Stage);
+        c.project.samples.edit(sample_slots - 1).frames = 96000;
+        c.track().pads[0].sample = uint16_t(sample_slots - 1);
+        c.track().last_pad = 0;
+    });
+    shifted([&] { press(M::WheelPush); });
+    check(ui().options == UiState::Options::Sample, "Shift + the wheel's push on a kit: Sample Options");
+    turn(MoveInput::Kind::Wheel, 0, 1);
+    {
+        const bool reverse = project().tracks[10].pads[0].reverse;
+        press(M::WheelPush);
+        check(ui().options == UiState::Options::None && project().tracks[10].pads[0].reverse != reverse, "Sample Options' REVERSE");
+    }
+    shell.console(now, [](Context& c) { c.open(PageId::Punch); });
+    shifted([&] { press(M::WheelPush); });
+    check(ui().options == UiState::Options::Punch, "Shift + the wheel's push on Pad FX: its options");
+    turn(MoveInput::Kind::Wheel, 0, 2);
+    {
+        const bool quantize = project().punch_quantize;
+        press(M::WheelPush);
+        check(project().punch_quantize != quantize && ui().options == UiState::Options::Punch, "Pad FX's QUANTIZE, the options kept open");
+    }
+    press(M::Back);
+    shell.console(now, [](Context& c) {
+        c.open(PageId::Chop);
+        c.ui.chop_sample = uint16_t(sample_slots - 1);
+        c.ui.chop_from = 0; c.ui.chop_to = 0;
+        c.ui.slices.whole(0, 96000);
+        for (unsigned k = 1; k < 8; ++k) c.ui.slices.add(1600 * k, 96000, max_slices);
+    });
+    shifted([&] { press(M::WheelPush); });
+    check(ui().options == UiState::Options::Slice, "Shift + the wheel's push on Chop: Slice options");
+    turn(MoveInput::Kind::Wheel, 0, 3);
+    press(M::WheelPush);
+    check(ui().options == UiState::Options::None && ui().slices.count == 1, "Slice options' REMOVE ALL CUTS");
+    shell.console(now, [](Context& c) { c.ui.slices = {}; c.open(PageId::Stage); });
+    // The typing strip: the wheel from OK onto A, its push types it; back onto OK, its push is done.
+    shell.console(now, [](Context& c) { c.name_track(c.ui.track); c.ui.name.set("AB"); });
+    turn(MoveInput::Kind::Wheel, 0, 1);
+    press(M::WheelPush);
+    check(std::string(ui().name.text) == "ABA", "the strip's push types its character");
+    turn(MoveInput::Kind::Wheel, 0, -1);
+    press(M::WheelPush);
+    check(!ui().name.open() && std::string(project().tracks[10].name) == "ABA", "OK on the strip: done");
+    // Record's rows: the wheel walks them, the push on LENGTH its next length.
+    shell.console(now, [](Context& c) { c.open(PageId::Record); c.ui.input_row = 0; });
+    turn(MoveInput::Kind::Wheel, 0, 4);
+    check(ui().input_row == input_length, "the wheel on Record walks its rows");
+    {
+        const auto length = ui().settings.input.length;
+        press(M::WheelPush);
+        check(ui().settings.input.length != length, "the push on LENGTH: the next length");
+    }
+    turn(MoveInput::Kind::Wheel, 0, -3);
+    press(M::WheelPush);
+    check(ui().input_row == input_gain && ui().input_turning, "the push on GAIN: the wheel turns it");
+    shell.console(now, [](Context& c) { c.ui.input_turning = false; c.open(PageId::Stage); });
     check(layer.jobs_missing() == 0, "every job reached is done");
     if (layer.jobs_missing()) std::printf("MOVE_JOBS missing: %u, last %s\n", layer.jobs_missing(), layer.last_missing().c_str());
     std::printf("MOVE_JOBS failed=%u\n", failed);

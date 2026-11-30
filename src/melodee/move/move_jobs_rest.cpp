@@ -7,6 +7,8 @@
 #include "melodee/model/slice_banks.h"
 #include "melodee/pages/pages.h"
 #include "melodee/shell/context.h"
+#include "melodee/shell/input_rows.h"
+#include "melodee/shell/options_sheet.h"
 #include "melodee/shell/pad_bank.h"
 #include "melodee/shell/pads_in_view.h"
 #include "melodee/shell/shell.h"
@@ -117,6 +119,15 @@ bool MoveLayer::rest_job(Job job, const Use& u, const Where& w, uint32_t now) {
         edit(now, [&](Context& c) { song_copy_clip(c, from_lane, from_bar, lane, bar); });
         return true;
     }
+
+    // ------------------------------------------------ the options sheets, the typing strip, Record's rows
+    case J::BrowserOptions: look(now, [](Context& c) { options_open(c, UiState::Options::Browser); }); return true;
+    case J::PunchOptions: look(now, [](Context& c) { options_open(c, UiState::Options::Punch); }); return true;
+    case J::SliceOptions: look(now, [](Context& c) { options_open(c, UiState::Options::Slice); }); return true;
+    case J::SampleOptions: look(now, [](Context& c) { options_open(c, UiState::Options::Sample); }); return true;
+    case J::TypeTurn: look(now, [&](Context& c) { c.ui.name.strip_turn(u.delta); }); return true;
+    case J::InputTurn: look(now, [&](Context& c) { input_row_turn(c, u.delta); }); return true;
+    case J::InputPush: look(now, [](Context& c) { input_row_push(c); }); return true;
 
     // ------------------------------------------------ the rest
     case J::ClearRecall: look(now, [](Context& c) { c.capture_clear(); }); return true;

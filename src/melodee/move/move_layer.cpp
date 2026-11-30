@@ -90,7 +90,8 @@ Where MoveLayer::where(uint32_t now) {
         w.track = t.engine == EngineKind::Sampler ? (ui.pitches ? Track::Pitches : Track::Kit)
                 : t.engine == EngineKind::Audio ? Track::Audio : Track::Synth;
         if (ui.name.open()) { w.screen = Screen::Typing; return; }
-        if (ui.ask != UiState::Ask::None || ui.menu || ui.history || ui.colour_sheet || ui.levels_sheet || ui.exit_open) {
+        if (ui.ask != UiState::Ask::None || ui.menu || ui.history || ui.colour_sheet || ui.levels_sheet || ui.exit_open
+            || ui.options != UiState::Options::None) {
             w.screen = Screen::List;
             return;
         }
@@ -175,7 +176,9 @@ void MoveLayer::use(const Use& u, uint32_t now) {
     if (job == Job::Nothing) return;
     if (run(job, u, w, now)) {
         last_done.store(uint16_t(job), std::memory_order_relaxed);
-        if (u.gesture == Gesture::Press && u.control != Control::Pad && u.control != Control::Step) gestures.spend(u.control, u.index);
+        // A press whose job is done: its let-go is no tap. Shift's own press only holds it (its Hold has jobs).
+        if (u.gesture == Gesture::Press && u.control != Control::Pad && u.control != Control::Step && u.control != Control::Shift)
+            gestures.spend(u.control, u.index);
     } else {
         missing.fetch_add(1, std::memory_order_relaxed);
         last_absent.store(uint16_t(job), std::memory_order_relaxed);
