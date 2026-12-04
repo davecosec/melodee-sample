@@ -248,8 +248,9 @@ Width is in the Menu.
 
 ## Build
 
-Two repositories. The strip, the submixes and the meters are ellic-core
-(`core/`), shared with melodee-move. The page is here.
+One repository now. The strip, the submixes and the meters are ellic-core
+(`core/`), flattened here from the upstream shared with melodee-move. The
+page is here.
 
 Today all mixing is one function, `EngineHost::render()`
 (`core/src/melodee/engine/engine_host.cpp`): a track's level and pan are

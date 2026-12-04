@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 # Melodee on the sample-base runtime: the base layers come from the base/
-# submodule, the engine, model and files from the core/ submodule
-# (ellic-core, shared with melodee-move), Melodee's screens and main.cpp
-# from src/. The build is base/base.mk.
+# submodule, the engine, model and files from core/ (ellic-core, flattened
+# into this repository; shared with melodee-move upstream), Melodee's screens
+# and main.cpp from src/. The build is base/base.mk.
 BASE_SRC := base/src
 TARGET := build/melodee
 APP_SOURCES := $(wildcard src/*.cpp src/*/*.cpp src/*/*/*.cpp)
