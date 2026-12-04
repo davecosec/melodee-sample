@@ -93,6 +93,51 @@ void set_looper(Context& c, bool on) {
     c.notice(on ? "Looper on" : "Looper off");
 }
 
+// The loops a pedal's job acts on: the selected one, or all four (MidiConfig::loop_target).
+static unsigned pedal_target(Context& c, unsigned n) {
+    return c.ui.settings.midi.loop_target ? n % loop_tracks : unsigned(c.ui.loop) % loop_tracks;
+}
+static unsigned pedal_count(const Context& c) { return c.ui.settings.midi.loop_target ? loop_tracks : 1u; }
+
+// The same ask on one loop or every loop; `playing` skips loops that are not playing or overdubbing.
+static bool pedal_do(Context& c, Do what, bool playing) {
+    bool done = false;
+    for (unsigned n = 0; n < pedal_count(c); ++n) {
+        unsigned loop = pedal_target(c, n);
+        if (playing) {
+            auto state = c.host.looper().view(loop).state;
+            if (state != Looper::State::Playing && state != Looper::State::Overdub) continue;
+        }
+        looper_do(c, what, loop);
+        done = true;
+    }
+    return done;
+}
+
+void looper_pedal(Context& c, PedalJob job) {
+    if (job != PedalJob::Next && job != PedalJob::Save && !c.project.looper.on) {
+        c.notice("Looper off: B3 turns it on");
+        return;
+    }
+    switch (job) {
+    case PedalJob::Next:
+        c.ui.loop = uint8_t((unsigned(c.ui.loop) + 1) % loop_tracks);
+        c.notice("Loop " + std::to_string(unsigned(c.ui.loop) + 1));
+        break;
+    case PedalJob::Punch: pedal_do(c, Do::Primary, false); break;
+    case PedalJob::Overdub:
+        if (!pedal_do(c, Do::Primary, true)) c.notice(c.ui.settings.midi.loop_target ? "Loops: nothing playing"
+                                                                                    : "L" + std::to_string(unsigned(c.ui.loop) % loop_tracks + 1) + ": nothing playing");
+        break;
+    case PedalJob::Undo: pedal_do(c, Do::Undo, false); break;
+    case PedalJob::Save:
+        if (!c.store) { c.notice("Save: no card"); break; }
+        c.save_project();
+        c.notice("Saving project");
+        break;
+    }
+}
+
 void set_loop_mix(Context& c, unsigned loop, Binding::Kind kind, int value) {
     loop %= loop_tracks;
     auto& m = c.project.loop_mix[loop];

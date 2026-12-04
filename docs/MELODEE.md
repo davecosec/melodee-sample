@@ -577,6 +577,7 @@ a mix strip (level, pan, mute, solo, send and bus) and a chain of six.
   (blinking armed), orange overdubbing; the loop's colour playing, brighter
   on the beat, white on the bar; white for undo, dim for redo; red filling
   while a clear is held. Mute mode: a column mutes its loop track, Shift solos.
+- **Pedals**: MIDI Config’s Remote loop CC (value 1–4 selects, a press moves on), punch CC, overdub CC, undo CC and save CC, on the Remote channel, learned from any port; Remote loop target makes punch, overdub and undo act on one loop or all four. Source stays per loop (K1 SOURCE or `melodee-looper source`).
 - **Sources**: Input (Input Config's source after its gain), a track after
   its chain, another loop's track, or Mix (as Resample hears it: overdubbing
   from Mix replaces, a bounce). Each arrives a block late, Input a converter
@@ -2344,7 +2345,7 @@ selected track), Out channel, Track Channel (a track's own: plays it
 whichever is selected, and its notes go out there), Pad MIDI In / Out
 (Never, Always, Empty), Scale on White Keys (on a Scale or Chords track the white keys play the project's
 scale from the root on C4, the black keys nothing; `shell/scale_keys.h`), Sync In / Out (Off, MIDI Clock, MTC), Thru, Program
-Change (launches that pattern), CV/Sync Out with Base 1–8 and Division 1–24
+Change (launches that pattern), the Looper pedal rows (Remote loop CC, punch CC, overdub CC, undo CC, save CC, and a one-loop / all-loops target), CV/Sync Out with Base 1–8 and Division 1–24
 (pulses a quarter), the three takeover rows, MIDI Panic (Push: every note
 here ends, and All Sound Off, All Notes Off and pitch bend centre go out on
 every channel of every port) and Reset Factory Settings (B3 YES, B1 NO). The header shows IN / OUT as MIDI passes, EXT CLOCK or EXT MTC

@@ -153,6 +153,23 @@ loop, pad 1 bottom left:
 
 Mute mode on the Looper: a column's pads mute its loop track, Shift solos.
 
+**MIDI pedals** (2026-12-04): MIDI Config learns five CCs on the Remote
+channel, from any port, acted on the MIDI thread (`shell/midi_io.cpp`,
+`shell/looper_jobs.cpp`): **Remote loop CC** (value 1–4 picks L1–L4; a press
+moves to the next loop), **Remote punch CC** (the Push cycle), **Remote
+overdub CC** (punch in/out only while a loop plays), **Remote undo CC**, and
+**Remote save CC** (save the project with its loop files). **Remote loop
+target** makes punch, overdub and undo act on the selected loop or on all
+four. A press is a value of 64 or more; its release does nothing. Source is
+not a pedal row: each loop still picks its own with K1 SOURCE or
+`melodee-looper source`, so one loop can take the input, another a track,
+another Mix or a hardware input.
+
+Loops keep their own lengths: a take records its set length, and a 4-bar
+loop repeats twice under an 8-bar one rather than being extended. To make a
+single longer loop of the same audio, record it from another loop as its
+source (an 8-bar L2 from a 4-bar L1 captures two cycles).
+
 ## Engine (audio thread)
 
 `engine/looper.h` / `.cpp`: four loops, owned by the audio thread. The

@@ -4950,17 +4950,24 @@ void midi_and_sync() {
         Settings set;
         CHECK(set.midi.port == MidiPort::External && set.midi.in_channel == 0 && set.midi.out_channel == 1 && set.midi.pad_in &&
               set.midi.pad_out == PadMidiOut::Never && set.midi.sync_in == MidiSync::Off && !set.midi.cv_out && set.midi.cv_ppqn() == 2);
+        CHECK(set.midi.loop_cc == 0 && set.midi.punch_cc == 0 && set.midi.overdub_cc == 0 && set.midi.undo_cc == 0 &&
+              set.midi.save_cc == 0 && set.midi.loop_target == 0 && std::string(loop_target_name(0)) == "One loop" &&
+              std::string(loop_target_name(1)) == "All loops");
         set.midi.port = MidiPort::Usb; set.midi.in_channel = 10; set.midi.out_channel = 16; set.midi.pad_out = PadMidiOut::Empty;
         set.midi.sync_in = MidiSync::Clock; set.midi.sync_out = MidiSync::Mtc; set.midi.thru = true; set.midi.program_change = program_plugin;
         set.midi.cv_out = true; set.midi.cv_base = 4; set.midi.cv_division = 24; set.midi.pad_in = false;
         set.midi.preset_cc = 74; set.midi.preset_knob = knob_signed_bit_2; set.midi.send_program = true;
+        set.midi.loop_cc = 70; set.midi.punch_cc = 71; set.midi.overdub_cc = 72; set.midi.undo_cc = 73;
+        set.midi.save_cc = 74; set.midi.loop_target = 1;
         Settings back; back.read(set.text());
         CHECK(back.midi == set.midi && back.midi.cv_ppqn() == 96);
         Settings older; older.read("pad_response=2\nscreen=80\n");
         CHECK(older.midi == MidiConfig {} && older.pad_response == 2);
-        Settings bad; bad.read("cv_base=40\ncv_division=0\nmidi_out_channel=0\nmidi_in_channel=99\nprogram_change=9\n");
+        Settings bad; bad.read("cv_base=40\ncv_division=0\nmidi_out_channel=0\nmidi_in_channel=99\nprogram_change=9\n"
+                              "remote_loop_cc=200\nremote_loop_target=9\n");
         CHECK(bad.midi.cv_base == 8 && bad.midi.cv_division == 1 && bad.midi.out_channel == 1 && bad.midi.in_channel == 16);
         CHECK(bad.midi.program_change == program_plugin);
+        CHECK(bad.midi.loop_cc == 127 && bad.midi.loop_target == 1);
         Settings knob; knob.read("remote_preset_cc=200\nremote_preset_knob=9\n");
         CHECK(knob.midi.preset_cc == 127 && knob.midi.preset_knob == knob_signed_bit_2);
         CHECK(MidiConfig {}.preset_cc == 0 && MidiConfig {}.preset_knob == knob_binary_offset); // Off; Saadet's and the MiniLab 3's Relative1
@@ -4985,6 +4992,22 @@ void midi_and_sync() {
         midi_row_step(set, track, RemoteChannelRow, 1); CHECK(set.midi.remote_channel == 1);
         for (int n = 0; n < 200; ++n) midi_row_step(set, track, TrackCcRow, -1);
         CHECK(midi_row_value(set, track, TrackCcRow) == "Off");
+        // Looper pedals: Off until learned, a CC row each and the one/all target after them.
+        CHECK(std::string(midi_row_name(LoopCcRow)) == "Remote loop CC" && midi_row_value(set, track, LoopCcRow) == "Off");
+        CHECK(std::string(midi_row_name(PunchCcRow)) == "Remote punch CC" && midi_row_value(set, track, PunchCcRow) == "Off");
+        CHECK(std::string(midi_row_name(OverdubCcRow)) == "Remote overdub CC" && midi_row_value(set, track, OverdubCcRow) == "Off");
+        CHECK(std::string(midi_row_name(UndoCcRow)) == "Remote undo CC" && midi_row_value(set, track, UndoCcRow) == "Off");
+        CHECK(std::string(midi_row_name(SaveCcRow)) == "Remote save CC" && midi_row_value(set, track, SaveCcRow) == "Off");
+        CHECK(std::string(midi_row_name(LoopTargetRow)) == "Remote loop target" && midi_row_value(set, track, LoopTargetRow) == "One loop");
+        CHECK(midi_row_choices(LoopCcRow) == 128 && midi_row_choices(LoopTargetRow) == 2);
+        CHECK(midi_row_learns(LoopCcRow) && midi_row_learns(PunchCcRow) && midi_row_learns(OverdubCcRow) &&
+              midi_row_learns(UndoCcRow) && midi_row_learns(SaveCcRow) && !midi_row_learns(LoopTargetRow));
+        midi_row_step(set, track, LoopCcRow, 1); CHECK(set.midi.loop_cc == 1 && midi_row_value(set, track, LoopCcRow) == "1");
+        midi_row_set(set, track, LoopCcRow, 70); CHECK(set.midi.loop_cc == 70 && midi_row_choice(set, track, LoopCcRow) == 70);
+        midi_row_step(set, track, LoopTargetRow, 1); CHECK(set.midi.loop_target == 1 && midi_row_value(set, track, LoopTargetRow) == "All loops");
+        midi_row_step(set, track, LoopTargetRow, 1); CHECK(set.midi.loop_target == 0 && midi_row_value(set, track, LoopTargetRow) == "One loop");
+        midi_row_set(set, track, LoopTargetRow, 1); CHECK(set.midi.loop_target == 1 && midi_row_choice(set, track, LoopTargetRow) == 1);
+        midi_row_set(set, track, LoopTargetRow, 0); set.midi.loop_cc = 0;
         set.midi.remote_channel = 0; set.midi.track_cc = 102;
         midi_row_step(set, track, PadOutRow, -1); CHECK(set.midi.pad_out == PadMidiOut::Empty);
         midi_row_step(set, track, SyncOutRow, 1); CHECK(midi_row_value(set, track, SyncOutRow) == "MIDI Clock");
@@ -5186,6 +5209,19 @@ void midi_and_sync() {
         CHECK(remote_cc(remote, 16, 64, 0).kind == RemoteJob::Kind::Ignored && remote_cc(remote, 16, 64, 63).kind == RemoteJob::Kind::Ignored);
         CHECK(remote_cc(remote, 16, 65, 127).kind == RemoteJob::Kind::Record && remote_cc(remote, 16, 65, 0).kind == RemoteJob::Kind::Ignored);
         CHECK(remote_cc(remote, 15, 64, 127).kind == RemoteJob::Kind::None); // another channel: the tracks' sustain pedal
+        // The Looper's pedals: a loop CC picks by value 1-4 or moves on when pressed; the rest are presses.
+        CHECK(remote.loop_cc == 0 && remote.punch_cc == 0 && remote.overdub_cc == 0 && remote.undo_cc == 0 && remote.save_cc == 0);
+        remote.loop_cc = 70; remote.punch_cc = 71; remote.overdub_cc = 72; remote.undo_cc = 73; remote.save_cc = 74;
+        CHECK(remote_cc(remote, 16, 70, 127).kind == RemoteJob::Kind::LoopNext);
+        job = remote_cc(remote, 16, 70, 2);
+        CHECK(job.kind == RemoteJob::Kind::Loop && job.index == 1);
+        CHECK(remote_cc(remote, 16, 70, 4).index == 3);
+        CHECK(remote_cc(remote, 16, 70, 0).kind == RemoteJob::Kind::Ignored && remote_cc(remote, 16, 70, 5).kind == RemoteJob::Kind::Ignored);
+        CHECK(remote_cc(remote, 16, 71, 127).kind == RemoteJob::Kind::Punch && remote_cc(remote, 16, 71, 0).kind == RemoteJob::Kind::Ignored);
+        CHECK(remote_cc(remote, 16, 72, 127).kind == RemoteJob::Kind::Overdub);
+        CHECK(remote_cc(remote, 16, 73, 127).kind == RemoteJob::Kind::Undo);
+        CHECK(remote_cc(remote, 16, 74, 127).kind == RemoteJob::Kind::Save);
+        CHECK(remote_cc(remote, 15, 71, 127).kind == RemoteJob::Kind::None);
         remote.track_cc = 0;
         CHECK(remote_cc(remote, 16, 0, 3).kind == RemoteJob::Kind::None); // a CC row Off
         std::ostringstream text;
