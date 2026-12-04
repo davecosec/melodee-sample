@@ -31,8 +31,8 @@ AGPL-3.0-only. Its own `THIRD_PARTY.md` lists its sources.
 ## ellic-core
 
 Melodee's engine, model and shared files come from ellic-core
-(https://github.com/keremimo/ellic-core), flattened into `core/` here:
-Copyright (c) 2026 Kerem Kilic (Ellic Studio), MIT. Its licence is in release zips as
+(https://github.com/keremimo/ellic-core), the `core/` submodule: Copyright
+(c) 2026 Kerem Kilic (Ellic Studio), MIT. Its licence is in release zips as
 `licenses/ellic-core-LICENSE.txt`; its own `THIRD_PARTY.md` lists its
 sources.
 

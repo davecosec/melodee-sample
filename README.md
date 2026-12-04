@@ -162,9 +162,8 @@ self-test, a monkey test and the page previews (`build/melodee-preview/`).
 
 | Path | Contents |
 | --- | --- |
-| `src/melodee/` | The app: pages, shell, UI, web, plug-in hosting |
+| `src/melodee/` | The app: model, engines, pages, shell, design system |
 | `src/main.cpp` | Connects Melodee to the sample-base runtime |
-| `core/` | ellic-core (flattened here, upstream shared with melodee-move): engine, model, file formats, core tests |
 | `base/` | [sample-base](https://github.com/keremimo/sample-base) (git submodule): drivers, runtime, build, install scripts |
 | `tests/` | Engine, sequencer and shell tests, layout and release checks |
 | `tools/make_release.py`, `release/` | The SD card release zip |
