@@ -154,7 +154,11 @@ void pads(const LightScene& s, MoveLights& out) {
         for (unsigned at = 0; at < move_surface::pads; ++at)
             if (s.sounding && (*s.sounding)[at]) sounding_pads |= 1u << (unsigned((*s.sounding)[at] - 1) % 32);
     }
-    const bool play_screen = s.where.screen == Screen::Play || s.where.screen == Screen::Loop || s.where.screen == Screen::Tracks;
+    // A module's pages, and a note track's browser, have no pad rows of their own: the pads play Play's
+    // (bindings::under()), all 32, so they light as Play's, not as the MPC's sixteen.
+    const bool kit = t.engine == EngineKind::Sampler && !t.levels;
+    const bool plays_as_play = s.where.screen == Screen::Canvas || (s.where.screen == Screen::Browser && !kit);
+    const bool play_screen = s.where.screen == Screen::Play || s.where.screen == Screen::Loop || s.where.screen == Screen::Tracks || plays_as_play;
     for (unsigned at = 0; at < move_surface::pads; ++at) {
         MoveRgb shown = sh::off;
         const unsigned shell = kit_pad(uint8_t(at));
