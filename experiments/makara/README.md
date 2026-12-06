@@ -1,12 +1,12 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
-# lo-fly for Melodee
+# Makara for Melodee
 
-lo-fly (Ellic Studio) as a CLAP instrument for Melodee on the MPC Sample,
+Makara (Ellic Studio) as a CLAP instrument for Melodee on the MPC Sample,
 with its own panel on the MPC's screen through Melodee's screen SDK
 ([sdk/melodee-screen](../../sdk/melodee-screen/),
 [docs/PLUGIN_SCREENS.md](../../docs/PLUGIN_SCREENS.md)). No JUCE: a plain
-CLAP wrapper around lo-fly's own engine (`lofly::Synth`) and presets, built
-from the lo-fly repository's `dsp/`. In any other host it is the same
+CLAP wrapper around Makara's own engine (`makara::Synth`) and presets, built
+from the Makara repository's `dsp/`. In any other host it is the same
 instrument without an editor.
 
 | File | What |
@@ -14,29 +14,29 @@ instrument without an editor.
 | `plugin.cpp` | CLAP entry: parameters, notes, state, presets, remote-control pages, the screen extension |
 | `panel.cpp`, `panel.h` | the panel: 10 pages drawn into Melodee's 320 × 218 frame |
 | `store.h` | parameter values shared by the host calls, the audio thread and the screen |
-| `fonts.py` | National Park (OFL) into `build/lo-fly/gen/fonts.h`: seven sizes and weights, anti-aliased |
+| `fonts.py` | National Park (OFL) into `build/makara/gen/fonts.h`: seven sizes and weights, anti-aliased |
 | `preview.cpp` | hosts the plug-in on a Mac: writes each page and the strip as PNGs, measures render and draw times |
 
 ## Build
 
-Needs the lo-fly checkout beside this one (`LOFLY_DIR`, default
+Needs the Makara checkout beside this one (`MAKARA_DIR`, default
 `../lo-fly` from the repository root), zig (the MPC build), clang (the Mac
 build) and Python with Pillow (the fonts).
 
 ```sh
-cd experiments/lo-fly
+cd experiments/makara
 make fonts              # National Park (Google Fonts' repository, a fixed commit), once
-make                    # build/lo-fly/mpc/lo-fly/ (lo-fly.clap, Presets, FONTS.txt) and build/lo-fly/mac/lo-fly.clap
-make screens            # build/lo-fly/screens/*.png
+make                    # build/makara/mpc/makara/ (makara.clap, Presets, FONTS.txt) and build/makara/mac/makara.clap
+make screens            # build/makara/screens/*.png
 make bench              # render and draw times on this machine
 make presets            # every preset found, loaded and played once
 make validate           # clap-validator on the Mac bundle
 ```
 
-`LOFLY_REV` picks lo-fly's source: `HEAD` (the default) or a commit exports
-that commit's `dsp/` to `build/lo-fly/lofly-<commit>/`; `WORKTREE` copies
-the working tree's `dsp/` to `build/lo-fly/lofly-worktree/` on every make.
-Presets need lo-fly bd81974 or later.
+`MAKARA_REV` picks Makara's source: `HEAD` (the default) or a commit exports
+that commit's `dsp/` to `build/makara/makara-<commit>/`; `WORKTREE` copies
+the working tree's `dsp/` to `build/makara/makara-worktree/` on every make.
+Presets need Makara bd81974 or later.
 The MPC build is aarch64 Linux for glibc 2.28, with libc++ linked in; it
 exports `clap_entry` only.
 
@@ -50,7 +50,7 @@ Knobs are discs in K1 pink, K2 blue and K3 both inks, with a dotted track,
 the value's arc (one mark a setting for a choice) and a pointer. The wheel's
 choice sits on a stroke of pink marker; a chevron fades at the end of the
 list. The LOFI page draws the tape's wobble (the character's wow and
-flutter, as deep as Wobble × Amount) as a line that moves while lo-fly
+flutter, as deep as Wobble × Amount) as a line that moves while Makara
 sounds, and the level on two bars. ENGINE pages put one tick a converter
 sample under the cycle.
 
@@ -61,8 +61,8 @@ SIL OFL 1.1; its licence goes beside the plug-in as `FONTS.txt`.
 
 ## On the MPC
 
-Copy the folder `build/lo-fly/mpc/lo-fly` (`lo-fly.clap`, `Presets`, `FONTS.txt`) to
-`Melodee/Plugins` on the card. Pick lo-fly as a PLUGIN track's sound, then
+Copy the folder `build/makara/mpc/makara` (`makara.clap`, `Presets`, `FONTS.txt`) to
+`Melodee/Plugins` on the card. Pick Makara as a PLUGIN track's sound, then
 Stage **B1** to **PANEL**. The page's header shows the loaded preset's name.
 
 | Control | Action |
@@ -72,7 +72,7 @@ Stage **B1** to **PANEL**. The page's header shows the loaded preset's name.
 | Push | the page's section on or off (pink dot left of the title: on; pink ring: off) |
 | **K1**–**K3** | the three knobs at the bottom of the page |
 
-FX is lo-fly's rack: FX 1 to FX 4, left to right as the sound runs, each
+FX is Makara's rack: FX 1 to FX 4, left to right as the sound runs, each
 with its on/off lamp (pink: on; a ring: off).
 
 | Control | Action |
@@ -98,7 +98,7 @@ with its on/off lamp (pink: on; a ring: off).
 | FX | the lit slot | Mix | by type | by type | the effect menu |
 | VOICE | Voice Mode | Glide | Vintage | Volume | |
 
-Every lo-fly parameter (956) is a CLAP parameter: Melodee's **EDIT** pages
+Every Makara parameter (956) is a CLAP parameter: Melodee's **EDIT** pages
 show eleven pages of them first (`remote_pages` in `plugin.cpp`), then the
 rest by section.
 
@@ -106,11 +106,11 @@ rest by section.
 
 Stage **B1** **PRESETS** lists:
 
-- **Factory**: lo-fly's factory presets (24), inside the plug-in.
-- **User**: `.loflypreset` files in `Melodee/Plugins/lo-fly/Presets`, in
+- **Factory**: Makara's factory presets (24), inside the plug-in.
+- **User**: `.makarapreset` files in `Melodee/Plugins/makara/Presets`, in
   any subfolders (each subfolder is a folder in the list). Copy them from a
-  computer: lo-fly saves them on a Mac in
-  `~/Library/Audio/Presets/Ellic Studio/lo-fly`, a folder this plug-in also
+  computer: Makara saves them on a Mac in
+  `~/Library/Audio/Presets/Ellic Studio/makara`, a folder this plug-in also
   reads on a Mac.
 
 A preset sets every parameter, the modulation and the Step Gate patterns.

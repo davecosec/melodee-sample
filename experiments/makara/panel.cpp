@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 //
-// lo-fly's panel in Melodee (see panel.h). The look: a two-ink print on paper, as a risograph prints it. Blue carries
+// Makara's panel in Melodee (see panel.h). The look: a two-ink print on paper, as a risograph prints it. Blue carries
 // the lines and the type, fluorescent pink the fills; both multiply onto the paper, so they turn violet where they
 // cross, and the pink plate sits a fraction of a pixel off register. Areas under curves are a pink halftone screen.
-// Type is National Park. The pictures come from lo-fly's own code and values: the oscillator's cycle through the
+// Type is National Park. The pictures come from Makara's own code and values: the oscillator's cycle through the
 // converter, the built-in noises, the LoFi chain's response, the envelopes, the voices that sound.
 #include "panel.h"
 
-#include "lofly/builtin_noise.h"
-#include "lofly/hardware.h"
-#include "lofly/lofi_processor.h"
-#include "lofly/osc.h"
-#include "lofly/param_format.h"
+#include "makara/builtin_noise.h"
+#include "makara/hardware.h"
+#include "makara/lofi_processor.h"
+#include "makara/osc.h"
+#include "makara/param_format.h"
 
 #include <algorithm>
 #include <cmath>
@@ -22,10 +22,10 @@
 #include <string>
 #include <utility>
 
-namespace lofly_melodee {
+namespace makara_melodee {
 namespace {
 
-using lofly::ParamId;
+using makara::ParamId;
 
 struct Glyph {
     unsigned offset;
@@ -75,7 +75,7 @@ constexpr PageDef pages[] {
 constexpr int page_total = static_cast<int>(std::size(pages));
 
 
-ParamId eng(int n, lofly::EngineParam p) { return lofly::engineParam(n, p); }
+ParamId eng(int n, makara::EngineParam p) { return makara::engineParam(n, p); }
 std::array<ParamId, 4> env_ids(int n)
 {
     if (n == 0)
@@ -89,7 +89,7 @@ std::optional<ParamId> on_param(const PageDef& p)
     switch (p.pic) {
     case Pic::Lofi:
     case Pic::Tape: return ParamId::LofiOn;
-    case Pic::Engine: return eng(p.n, lofly::EngineParam::On);
+    case Pic::Engine: return eng(p.n, makara::EngineParam::On);
     case Pic::Noise: return ParamId::NoiseOn;
     case Pic::Filter: return ParamId::FilterOn;
     case Pic::Fx: // Push opens the effect menu; MUTE switches the lit effect
@@ -107,7 +107,7 @@ struct FxPick {
     const char* division = nullptr;
 };
 using FxPicks = std::array<FxPick, 2>;
-constexpr std::array<FxPicks, lofly::kFxTypes> fx_picks { {
+constexpr std::array<FxPicks, makara::kFxTypes> fx_picks { {
     { {} },                                                                                    // None
     { { { "reverb.decay", "DECAY" }, { "reverb.size", "SIZE" } } },                            // Reverb
     { { { "delay.time", "TIME", "delay.sync", "delay.division" }, { "delay.feedback", "FEEDBACK" } } },
@@ -133,18 +133,18 @@ struct FxIds {
     ParamId field = ParamId::Count, sync = ParamId::Count, division = ParamId::Count;
 };
 // Every slot's picks as parameter IDs, looked up once.
-const std::array<std::array<std::array<FxIds, 2>, lofly::kFxTypes>, lofly::kFxSlots>& fx_ids()
+const std::array<std::array<std::array<FxIds, 2>, makara::kFxTypes>, makara::kFxSlots>& fx_ids()
 {
     static const auto table = [] {
-        std::array<std::array<std::array<FxIds, 2>, lofly::kFxTypes>, lofly::kFxSlots> t {};
+        std::array<std::array<std::array<FxIds, 2>, makara::kFxTypes>, makara::kFxSlots> t {};
         auto find = [](int slot, const char* key) {
             if (!key)
                 return ParamId::Count;
-            const auto id = lofly::findParam("fx" + std::to_string(slot + 1) + "." + key);
+            const auto id = makara::findParam("fx" + std::to_string(slot + 1) + "." + key);
             return id ? *id : ParamId::Count;
         };
-        for (int s = 0; s < lofly::kFxSlots; ++s)
-            for (int type = 0; type < lofly::kFxTypes; ++type)
+        for (int s = 0; s < makara::kFxSlots; ++s)
+            for (int type = 0; type < makara::kFxTypes; ++type)
                 for (int k = 0; k < 2; ++k) {
                     const auto& pick = fx_picks[static_cast<std::size_t>(type)][static_cast<std::size_t>(k)];
                     auto& ids = t[static_cast<std::size_t>(s)][static_cast<std::size_t>(type)][static_cast<std::size_t>(k)];
@@ -159,17 +159,17 @@ const std::array<std::array<std::array<FxIds, 2>, lofly::kFxTypes>, lofly::kFxSl
 ParamId eq_scale(int slot)
 {
     static const auto ids = [] {
-        std::array<ParamId, lofly::kFxSlots> out {};
-        for (int s = 0; s < lofly::kFxSlots; ++s) {
-            const auto id = lofly::findParam("fx" + std::to_string(s + 1) + ".eq.scale");
+        std::array<ParamId, makara::kFxSlots> out {};
+        for (int s = 0; s < makara::kFxSlots; ++s) {
+            const auto id = makara::findParam("fx" + std::to_string(s + 1) + ".eq.scale");
             out[static_cast<std::size_t>(s)] = id ? *id : ParamId::Count;
         }
         return out;
     }();
-    return ids[static_cast<std::size_t>(std::clamp(slot, 0, lofly::kFxSlots - 1))];
+    return ids[static_cast<std::size_t>(std::clamp(slot, 0, makara::kFxSlots - 1))];
 }
 
-std::string value_text(ParamId id, float v) { return lofly::formatDisplayValue(spec_of(id), v); }
+std::string value_text(ParamId id, float v) { return makara::formatDisplayValue(spec_of(id), v); }
 std::string choice_name(const Store& s, ParamId id) { return value_text(id, s.get(id)); }
 
 // --- drawing ---
@@ -415,7 +415,7 @@ void wheel(Canvas& g, std::string_view s, bool prev, bool next, float a)
 float zero_of(ParamId id)
 {
     const auto& sp = spec_of(id);
-    return sp.min < 0.0f && sp.max > 0.0f ? lofly::toNormalized(sp, 0.0f) : 0.0f;
+    return sp.min < 0.0f && sp.max > 0.0f ? makara::toNormalized(sp, 0.0f) : 0.0f;
 }
 
 // "60.0 %" as "60.0" and "%"; a value that is not a number and a unit stays whole.
@@ -453,7 +453,7 @@ void knob(Canvas& g, float cx, float cy, ParamId id, const Store& s, const char*
     }
     if (k != 0)
         g.disc(cx, cy, 15.0f, blue, (k == 1 ? 0.35f : 0.55f) * a);
-    const int choices = spec.kind == lofly::ParamKind::Choice ? static_cast<int>(spec.choices.size()) : 0;
+    const int choices = spec.kind == makara::ParamKind::Choice ? static_cast<int>(spec.choices.size()) : 0;
     if (choices >= 2 && choices <= 32) {
         for (int i = 0; i < choices; ++i) {
             const float an = a0 + (a1 - a0) * static_cast<float>(i) / static_cast<float>(choices - 1);
@@ -566,10 +566,10 @@ void level_bars(Canvas& g, float level, float a)
 }
 
 // The character, the tape's wobble as a line (wow and flutter of the character, as deep as Wobble × Amount, moving
-// while lo-fly sounds), the level.
+// while Makara sounds), the level.
 void picture_lofi(Canvas& g, const Store& s, double spin, float level, float a)
 {
-    const auto& prof = lofly::characterProfile(static_cast<lofly::LofiCharacter>(s.index(ParamId::LofiCharacter)));
+    const auto& prof = makara::characterProfile(static_cast<makara::LofiCharacter>(s.index(ParamId::LofiCharacter)));
     const float wobble = s.get(ParamId::LofiWobble) * s.get(ParamId::LofiAmount);
     constexpr int n = 231;
     float xs[n], ys[n];
@@ -589,7 +589,7 @@ void picture_lofi(Canvas& g, const Store& s, double spin, float level, float a)
 // The LoFi chain's response, dB at `f` Hz: speaker band, tape loss, head bump, tone tilt (each scaled by Amount).
 float lofi_response(const Store& s, float f)
 {
-    const auto& p = lofly::characterProfile(static_cast<lofly::LofiCharacter>(s.index(ParamId::LofiCharacter)));
+    const auto& p = makara::characterProfile(static_cast<makara::LofiCharacter>(s.index(ParamId::LofiCharacter)));
     const float amount = s.get(ParamId::LofiAmount);
     auto log_lerp = [](float from, float to, float t) { return from * std::pow(to / from, std::clamp(t, 0.0f, 1.0f)); };
     auto low_pass = [&](float fc, float q) {
@@ -629,28 +629,28 @@ void picture_tape(Canvas& g, const Store& s, float a)
     print_curve(g, xs, ys, curve_n, bottom, a);
 }
 
-// One cycle of lo-fly's own oscillator at A4, through the engine's converter: its rate as steps (and one tick a
+// One cycle of Makara's own oscillator at A4, through the engine's converter: its rate as steps (and one tick a
 // sample under the picture), its bits as levels.
 void picture_engine(Canvas& g, const Store& s, int n, float a)
 {
     constexpr float cy = 97.0f, amp = 25.0f;
     constexpr int w = curve_n;
     g.dots_h(curve_x, curve_x + w, cy, 4.0f, blue, 0.7f * a);
-    if (s.index(eng(n, lofly::EngineParam::Type)) != 0) // Instrument or Sampler: the content comes from files
+    if (s.index(eng(n, makara::EngineParam::Type)) != 0) // Instrument or Sampler: the content comes from files
         return;
     constexpr float note = 440.0f, rate = note * w;
-    lofly::VaOsc osc;
+    makara::VaOsc osc;
     osc.reset(0.0f);
-    osc.configure(static_cast<lofly::OscWave>(s.index(eng(n, lofly::EngineParam::Wave))), s.get(eng(n, lofly::EngineParam::Timbre)), note, rate);
+    osc.configure(static_cast<makara::OscWave>(s.index(eng(n, makara::EngineParam::Wave))), s.get(eng(n, makara::EngineParam::Timbre)), note, rate);
     float cycle[w];
     for (int i = 0; i < 3 * w; ++i)
         cycle[i % w] = osc.next();
-    const auto mode = static_cast<lofly::HardwareMode>(s.index(eng(n, lofly::EngineParam::Hardware)));
+    const auto mode = static_cast<makara::HardwareMode>(s.index(eng(n, makara::EngineParam::Hardware)));
     float xs[w], ys[w];
-    const auto& hw = lofly::hardwareSpec(mode);
-    const bool converter = mode != lofly::HardwareMode::Off;
+    const auto& hw = makara::hardwareSpec(mode);
+    const bool converter = mode != makara::HardwareMode::Off;
     const float steps = converter ? hw.rateHz / note : 0.0f;
-    const float levels = converter ? std::pow(2.0f, static_cast<float>(hw.bits - 1)) / lofly::HardwareStage::kFullScale : 0.0f;
+    const float levels = converter ? std::pow(2.0f, static_cast<float>(hw.bits - 1)) / makara::HardwareStage::kFullScale : 0.0f;
     int held_step = -1;
     float held = 0.0f;
     for (int i = 0; i < w; ++i) {
@@ -674,7 +674,7 @@ void picture_engine(Canvas& g, const Store& s, int n, float a)
 
 const char* noise_name(int i)
 {
-    return i < 6 ? lofly::kNoiseTextureNames[static_cast<std::size_t>(i)].data() : lofly::kNoiseTransientNames[static_cast<std::size_t>(i - 6)].data();
+    return i < 6 ? makara::kNoiseTextureNames[static_cast<std::size_t>(i)].data() : makara::kNoiseTransientNames[static_cast<std::size_t>(i - 6)].data();
 }
 int noise_index(const Store& s)
 {
@@ -813,7 +813,7 @@ void picture_env(Canvas& g, const Store& s, int n, float a)
     }
 }
 
-// The effect menu's categories, as lo-fly's manual groups its effects: each a run of lo-fly's own type order, so the
+// The effect menu's categories, as Makara's manual groups its effects: each a run of Makara's own type order, so the
 // menu walks the types 0 (None) to 18 in order. Each category's column on the screen.
 struct FxCategory {
     const char* name;
@@ -826,7 +826,7 @@ constexpr FxCategory fx_categories[] {
     { "DISTORTION", 9, 2, 1 }, // Distortion, Bitcrusher
     { "MODULATION", 11, 8, 2 }, // Step Gate, Unison, Chorus, BBD Chorus, Flanger, Vintage Flanger, Phaser, Auto Pan
 };
-std::string_view fx_name(int type) { return lofly::kFxTypeNames[static_cast<std::size_t>(std::clamp(type, 0, lofly::kFxTypes - 1))]; }
+std::string_view fx_name(int type) { return makara::kFxTypeNames[static_cast<std::size_t>(std::clamp(type, 0, makara::kFxTypes - 1))]; }
 
 // An effect's name in a slot `w` wide on `base`: one line, else two at the space, in the larger size that fits.
 void tile_name(Canvas& g, float cx, float base, float w, std::string_view name, float a)
@@ -857,10 +857,10 @@ void fx_rack(Canvas& g, const Store& s, int lit)
 {
     constexpr float y = 38.0f, w = 71.0f, h = 46.0f, gap = (304.0f - 4.0f * w) / 3.0f;
     const bool rack_on = s.on(ParamId::FxOn);
-    for (int i = 0; i < lofly::kFxSlots; ++i) {
+    for (int i = 0; i < makara::kFxSlots; ++i) {
         const float x = 8.0f + static_cast<float>(i) * (w + gap);
-        const int type = s.index(lofly::fxParam(i, lofly::FxCommon::Type));
-        const bool on = s.on(lofly::fxParam(i, lofly::FxCommon::On));
+        const int type = s.index(makara::fxParam(i, makara::FxCommon::Type));
+        const bool on = s.on(makara::fxParam(i, makara::FxCommon::On));
         const float a = rack_on ? 1.0f : 0.5f;
         if (i > 0)
             g.seg(x - gap + 1.0f, y + h * 0.5f, x - 1.0f, y + h * 0.5f, 1.2f, blue, a);
@@ -889,15 +889,15 @@ void fx_rack(Canvas& g, const Store& s, int lit)
     if (!rack_on) {
         text_centre(g, np_label_font, 160.0f, 128.0f, "EFFECTS OFF", blue, 1, 0.8f);
     }
-    const int type = s.index(lofly::fxParam(lit, lofly::FxCommon::Type));
+    const int type = s.index(makara::fxParam(lit, makara::FxCommon::Type));
     if (type == 0) {
         text_centre(g, np_wheel_font, 160.0f, 114.0f, "None", blue, 0, 0.35f);
         return;
     }
-    const bool on = s.on(lofly::fxParam(lit, lofly::FxCommon::On));
+    const bool on = s.on(makara::fxParam(lit, makara::FxCommon::On));
     const auto name = fx_name(type);
     const char* state = !on ? "OFF"
-        : lofly::isSpatial(static_cast<lofly::FxType>(type)) ? (s.on(lofly::fxParam(lit, lofly::FxCommon::Send)) ? "SEND" : "INSERT")
+        : makara::isSpatial(static_cast<makara::FxType>(type)) ? (s.on(makara::fxParam(lit, makara::FxCommon::Send)) ? "SEND" : "INSERT")
                                                             : "";
     // The name and its state on one line, centred together (under the knobs' labels a word would read as one).
     const float name_w = static_cast<float>(text_width(np_wheel_font, name)), state_w = static_cast<float>(text_width(np_label_font, state, 1));
@@ -974,7 +974,7 @@ Panel::Panel(Store& store, void (*redraw)(void*), void* context)
     , context_(context)
 {
     (void)fx_ids();
-    const auto& noises = lofly::builtinNoises();
+    const auto& noises = makara::builtinNoises();
     for (int i = 0; i < 12; ++i) {
         const auto& b = i < 6 ? noises.textures[static_cast<std::size_t>(i)] : noises.transients[static_cast<std::size_t>(i - 6)];
         const int frames = i < 6 ? std::min(b.frames(), static_cast<int>(b.sampleRate * 1.5f)) : b.frames();
@@ -1009,8 +1009,8 @@ std::array<Panel::Knob, 3> Panel::knobs() const
     case Pic::Lofi: return { k(ParamId::LofiAmount, "AMOUNT"), k(ParamId::LofiDrive, "DRIVE"), k(ParamId::LofiWear, "WEAR") };
     case Pic::Tape: return { k(ParamId::LofiTone, "TONE"), k(ParamId::LofiWobble, "WOBBLE"), k(ParamId::LofiSpeaker, "SPEAKER") };
     case Pic::Engine:
-        return { k(eng(p.n, lofly::EngineParam::Timbre), "TIMBRE"), k(eng(p.n, lofly::EngineParam::Hardware), "HARDWARE"),
-            k(eng(p.n, lofly::EngineParam::Level), "LEVEL") };
+        return { k(eng(p.n, makara::EngineParam::Timbre), "TIMBRE"), k(eng(p.n, makara::EngineParam::Hardware), "HARDWARE"),
+            k(eng(p.n, makara::EngineParam::Level), "LEVEL") };
     case Pic::Noise: return { k(ParamId::NoiseLevel, "LEVEL"), k(ParamId::NoiseTune, "TUNE"), k(ParamId::NoiseStereo, "STEREO") };
     case Pic::Filter:
         return { k(ParamId::FilterCutoff, "CUTOFF"), k(ParamId::FilterResonance, "RESONANCE"), k(ParamId::FilterEnvAmount, "ENV AMOUNT") };
@@ -1023,14 +1023,14 @@ std::array<Panel::Knob, 3> Panel::knobs() const
             return { k(ParamId::Count, ""), k(ParamId::Count, ""), k(ParamId::Count, "") };
         const int type = fx_type(fx_slot_);
         std::array<Knob, 3> out { k(ParamId::Count, ""), k(ParamId::Count, ""), k(ParamId::Count, "") };
-        if (type != 0) { // K1 as lo-fly's editor has it: the EQ's Scale, Amount, a send's Level, else Mix
-            const auto t = static_cast<lofly::FxType>(type);
-            const auto mix = lofly::fxParam(fx_slot_, lofly::FxCommon::Mix);
-            if (t == lofly::FxType::ParametricEq)
+        if (type != 0) { // K1 as Makara's editor has it: the EQ's Scale, Amount, a send's Level, else Mix
+            const auto t = static_cast<makara::FxType>(type);
+            const auto mix = makara::fxParam(fx_slot_, makara::FxCommon::Mix);
+            if (t == makara::FxType::ParametricEq)
                 out[0] = k(eq_scale(fx_slot_), "SCALE");
-            else if (t == lofly::FxType::Multiband || t == lofly::FxType::AutoPan)
+            else if (t == makara::FxType::Multiband || t == makara::FxType::AutoPan)
                 out[0] = k(mix, "AMOUNT");
-            else if (lofly::isSpatial(t) && store_.on(lofly::fxParam(fx_slot_, lofly::FxCommon::Send)))
+            else if (makara::isSpatial(t) && store_.on(makara::fxParam(fx_slot_, makara::FxCommon::Send)))
                 out[0] = k(mix, "LEVEL");
             else
                 out[0] = k(mix, "MIX");
@@ -1058,7 +1058,7 @@ void Panel::controls(std::uint32_t ids[3]) const
 }
 
 bool Panel::fx_page() const { return pages[static_cast<std::size_t>(page_)].pic == Pic::Fx; }
-int Panel::fx_type(int slot) const { return store_.index(lofly::fxParam(slot, lofly::FxCommon::Type)); }
+int Panel::fx_type(int slot) const { return store_.index(makara::fxParam(slot, makara::FxCommon::Type)); }
 void Panel::close_menu() { menu_ = false; }
 
 std::uint32_t Panel::keys() const
@@ -1072,10 +1072,10 @@ bool Panel::input(const melodee_screen_input_t& in, bool& changed)
     const auto& p = pages[static_cast<std::size_t>(page_)];
     if (menu_) { // the effect menu takes the wheel, Push and Minus (back); Plus does nothing there
         switch (in.kind) {
-        case MELODEE_SCREEN_WHEEL: menu_item_ = std::clamp(menu_item_ + in.value, 0, lofly::kFxTypes - 1); return true;
+        case MELODEE_SCREEN_WHEEL: menu_item_ = std::clamp(menu_item_ + in.value, 0, makara::kFxTypes - 1); return true;
         case MELODEE_SCREEN_PUSH:
-            store_.set(lofly::fxParam(fx_slot_, lofly::FxCommon::Type), static_cast<float>(menu_item_));
-            store_.set(lofly::fxParam(fx_slot_, lofly::FxCommon::On), 1.0f);
+            store_.set(makara::fxParam(fx_slot_, makara::FxCommon::Type), static_cast<float>(menu_item_));
+            store_.set(makara::fxParam(fx_slot_, makara::FxCommon::On), 1.0f);
             changed = true;
             close_menu();
             return true;
@@ -1098,9 +1098,9 @@ bool Panel::input(const melodee_screen_input_t& in, bool& changed)
         if (p.pic == Pic::Fx) {
             const int type = fx_type(fx_slot_);
             if (in.shift) { // SHIFT + Push: a spatial effect between Insert and Send
-                if (!lofly::isSpatial(static_cast<lofly::FxType>(type)))
+                if (!makara::isSpatial(static_cast<makara::FxType>(type)))
                     return false;
-                const auto send = lofly::fxParam(fx_slot_, lofly::FxCommon::Send);
+                const auto send = makara::fxParam(fx_slot_, makara::FxCommon::Send);
                 store_.set(send, store_.on(send) ? 0.0f : 1.0f);
                 changed = true;
                 return true;
@@ -1120,7 +1120,7 @@ bool Panel::input(const melodee_screen_input_t& in, bool& changed)
         switch (p.pic) {
         case Pic::Lofi:
         case Pic::Tape: step_choice(ParamId::LofiCharacter, in.value); return true;
-        case Pic::Engine: step_choice(eng(p.n, lofly::EngineParam::Wave), in.value); return true;
+        case Pic::Engine: step_choice(eng(p.n, makara::EngineParam::Wave), in.value); return true;
         case Pic::Noise: {
             const int now = noise_index(store_), next = std::clamp(now + in.value, 0, 11);
             if (next != now) {
@@ -1138,14 +1138,14 @@ bool Panel::input(const melodee_screen_input_t& in, bool& changed)
             changed = store_.get(id) != before;
             return true;
         }
-        case Pic::Fx: fx_slot_ = std::clamp(fx_slot_ + in.value, 0, lofly::kFxSlots - 1); return true;
+        case Pic::Fx: fx_slot_ = std::clamp(fx_slot_ + in.value, 0, makara::kFxSlots - 1); return true;
         case Pic::Voice: step_choice(ParamId::VoiceMode, in.value); return true;
         }
         return false;
     case MELODEE_SCREEN_MUTE: { // the lit effect off or on
         if (!fx_page() || fx_type(fx_slot_) == 0)
             return false;
-        const auto id = lofly::fxParam(fx_slot_, lofly::FxCommon::On);
+        const auto id = makara::fxParam(fx_slot_, makara::FxCommon::On);
         store_.set(id, store_.on(id) ? 0.0f : 1.0f);
         changed = true;
         return true;
@@ -1153,8 +1153,8 @@ bool Panel::input(const melodee_screen_input_t& in, bool& changed)
     case MELODEE_SCREEN_ERASE: // the lit effect out of its slot
         if (!fx_page() || fx_type(fx_slot_) == 0)
             return false;
-        store_.set(lofly::fxParam(fx_slot_, lofly::FxCommon::Type), 0.0f);
-        store_.set(lofly::fxParam(fx_slot_, lofly::FxCommon::On), 1.0f);
+        store_.set(makara::fxParam(fx_slot_, makara::FxCommon::Type), 0.0f);
+        store_.set(makara::fxParam(fx_slot_, makara::FxCommon::On), 1.0f);
         changed = true;
         return true;
     default: return false;
@@ -1233,7 +1233,7 @@ void Panel::paint(const melodee_screen_frame_t& f)
         case Pic::Lofi:
         case Pic::Tape: choice_wheel(ParamId::LofiCharacter, choice_name(store_, ParamId::LofiCharacter)); break;
         case Pic::Engine: {
-            const auto type = eng(p.n, lofly::EngineParam::Type), wave = eng(p.n, lofly::EngineParam::Wave);
+            const auto type = eng(p.n, makara::EngineParam::Type), wave = eng(p.n, makara::EngineParam::Wave);
             choice_wheel(wave, choice_name(store_, store_.index(type) != 0 ? type : wave));
             break;
         }
@@ -1265,7 +1265,7 @@ void Panel::paint(const melodee_screen_frame_t& f)
     }
     const auto ks = knobs();
     const float ky = strip ? knob_y_strip : knob_y_page;
-    const bool lit_on = p.pic != Pic::Fx || fx_type(fx_slot_) == 0 || store_.on(lofly::fxParam(fx_slot_, lofly::FxCommon::On));
+    const bool lit_on = p.pic != Pic::Fx || fx_type(fx_slot_) == 0 || store_.on(makara::fxParam(fx_slot_, makara::FxCommon::On));
     for (int i = 0; i < 3; ++i) {
         const auto& kn = ks[static_cast<std::size_t>(i)];
         knob(g, knob_x[static_cast<std::size_t>(i)], ky, kn.used ? kn.id : ParamId::Count, store_, kn.label, i, f.pots[i], f.pots_live[i] != 0,
@@ -1303,4 +1303,4 @@ bool Panel::draw(const melodee_screen_frame_t& f)
     return fresh;
 }
 
-} // namespace lofly_melodee
+} // namespace makara_melodee

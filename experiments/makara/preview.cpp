@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 //
-// lo-fly's panel without an MPC: hosts the plug-in through its clap_entry as Melodee would (params, notes, the screen
+// Makara's panel without an MPC: hosts the plug-in through its clap_entry as Melodee would (params, notes, the screen
 // extension), plays notes, presses Minus / Plus / the wheel / Push, and writes each screen as a PNG at twice its size.
 //
 //   preview OUTDIR      the screens
@@ -316,7 +316,7 @@ EventList chord(std::initializer_list<int> keys, uint16_t type = CLAP_EVENT_NOTE
 int shots(const std::string& dir)
 {
     Session s;
-    constexpr const char* sound = "Cassette Clouds"; // a factory preset: two engines, noise, Faded Tape, chorus, reverb
+    constexpr const char* sound = "Synth Strings Cassette"; // a factory preset with a sound on each engine
     if (!s.preset(sound)) {
         std::fprintf(stderr, "no preset %s\n", sound);
         return 1;
@@ -395,12 +395,12 @@ int shots(const std::string& dir)
     auto off = chord({ 48, 55, 60, 63, 67 }, CLAP_EVENT_NOTE_OFF);
     s.run(0.05, &off);
     shot("15-lofi-wheel");
-    s.preset("Arcade Daydream");
+    s.preset("Chip Triangle Lead");
     s.page(2);
-    shot("16-arcade-engine-1");
+    shot("16-chip-engine-1");
     s.page(8);
     s.input(MELODEE_SCREEN_WHEEL, -3);
-    shot("17-arcade-fx-1");
+    shot("17-chip-fx-1");
     s.strip = true;
     s.page(0);
     shot("18-strip-lofi");
@@ -456,9 +456,9 @@ int list_presets()
     // A user preset in a folder of its own, in the Presets folder beside this program (removed at the end).
     const auto folder = std::filesystem::path(library_path).parent_path() / "Presets" / "Preview";
     std::filesystem::create_directories(folder);
-    const auto user = folder / "Preview Test.loflypreset";
+    const auto user = folder / "Preview Test.makarapreset";
     if (FILE* f = std::fopen(user.c_str(), "w")) {
-        std::fputs("lofly-preset 1\nname Preview Test\ncategory Keys\nset lofi.character Tube Radio\nset filter.cutoff 900\n", f);
+        std::fputs("makara-preset 1\nname Preview Test\ncategory Keys\nset lofi.character Tube Radio\nset filter.cutoff 900\n", f);
         std::fclose(f);
     }
     struct Remove {
@@ -493,7 +493,7 @@ int list_presets()
         }
         std::error_code e;
         for (auto it = std::filesystem::recursive_directory_iterator(path, e); !e && it != std::filesystem::recursive_directory_iterator(); it.increment(e))
-            if (it->path().extension() == ".loflypreset") {
+            if (it->path().extension() == ".makarapreset") {
                 rx.found.clear();
                 provider->get_metadata(provider, CLAP_PRESET_DISCOVERY_LOCATION_FILE, it->path().c_str(), &rx.r);
                 for (const auto& [n, k] : rx.found)

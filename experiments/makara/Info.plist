@@ -5,11 +5,11 @@
     <key>CFBundleDevelopmentRegion</key>
     <string>English</string>
     <key>CFBundleExecutable</key>
-    <string>lo-fly</string>
+    <string>makara</string>
     <key>CFBundleIdentifier</key>
-    <string>com.ellicstudio.lofly.melodee</string>
+    <string>com.ellicstudio.makara.melodee</string>
     <key>CFBundleName</key>
-    <string>lo-fly</string>
+    <string>makara</string>
     <key>CFBundlePackageType</key>
     <string>BNDL</string>
     <key>CFBundleShortVersionString</key>

@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 //
-// lo-fly for Melodee: the values the host calls, the audio thread and the screen share. Every parameter is an atomic
-// plain value; the audio thread hands changed ones to lofly::Synth at the start of each block.
+// Makara for Melodee: the values the host calls, the audio thread and the screen share. Every parameter is an atomic
+// plain value; the audio thread hands changed ones to makara::Synth at the start of each block.
 #pragma once
 
-#include "lofly/params.h"
+#include "makara/params.h"
 
 #include <algorithm>
 #include <array>
@@ -16,9 +16,9 @@
 #include <string>
 #include <string_view>
 
-namespace lofly_melodee {
+namespace makara_melodee {
 
-// CLAP parameter ID: FNV-1a of the lo-fly key, so IDs stay the same when lo-fly adds parameters in between.
+// CLAP parameter ID: FNV-1a of the Makara key, so IDs stay the same when Makara adds parameters in between.
 constexpr std::uint32_t clap_id(std::string_view key)
 {
     std::uint32_t h = 2166136261u;
@@ -29,10 +29,10 @@ constexpr std::uint32_t clap_id(std::string_view key)
     return h & 0x7fffffffu;
 }
 
-inline const lofly::ParamSpec& spec_of(lofly::ParamId id) { return lofly::kParamSpecs[static_cast<std::size_t>(id)]; }
+inline const makara::ParamSpec& spec_of(makara::ParamId id) { return makara::kParamSpecs[static_cast<std::size_t>(id)]; }
 
 struct Store {
-    std::array<std::atomic<float>, lofly::kNumParams> values;
+    std::array<std::atomic<float>, makara::kNumParams> values;
     std::atomic<float> peak { 0.0f };       // the last block's output peak
     std::atomic<std::uint32_t> voices { 0 }; // bit n: voice n sounds
     std::atomic<bool> playing { false };    // the host's transport plays
@@ -40,20 +40,20 @@ struct Store {
 
     Store()
     {
-        for (const auto& s : lofly::kParamSpecs)
+        for (const auto& s : makara::kParamSpecs)
             values[static_cast<std::size_t>(s.id)].store(s.def, std::memory_order_relaxed);
     }
 
-    float get(lofly::ParamId id) const { return values[static_cast<std::size_t>(id)].load(std::memory_order_relaxed); }
+    float get(makara::ParamId id) const { return values[static_cast<std::size_t>(id)].load(std::memory_order_relaxed); }
 
     // Clamped to the range, whole numbers for stepped kinds; returns the value stored.
-    float set(lofly::ParamId id, float v)
+    float set(makara::ParamId id, float v)
     {
         const auto& s = spec_of(id);
         if (!std::isfinite(v))
             v = s.def;
         v = std::clamp(v, s.min, s.max);
-        if (lofly::isStepped(s.kind))
+        if (makara::isStepped(s.kind))
             v = std::round(v);
         values[static_cast<std::size_t>(id)].store(v, std::memory_order_relaxed);
         return v;
@@ -71,14 +71,14 @@ struct Store {
         preset_ = std::move(name);
     }
 
-    float normalized(lofly::ParamId id) const { return lofly::toNormalized(spec_of(id), get(id)); }
-    void set_normalized(lofly::ParamId id, float n) { set(id, lofly::fromNormalized(spec_of(id), std::clamp(n, 0.0f, 1.0f))); }
-    bool on(lofly::ParamId id) const { return get(id) >= 0.5f; }
-    int index(lofly::ParamId id) const { return static_cast<int>(std::lround(get(id))); }
+    float normalized(makara::ParamId id) const { return makara::toNormalized(spec_of(id), get(id)); }
+    void set_normalized(makara::ParamId id, float n) { set(id, makara::fromNormalized(spec_of(id), std::clamp(n, 0.0f, 1.0f))); }
+    bool on(makara::ParamId id) const { return get(id) >= 0.5f; }
+    int index(makara::ParamId id) const { return static_cast<int>(std::lround(get(id))); }
 
 private:
     mutable std::mutex preset_lock_;
     std::string preset_ = "Init";
 };
 
-} // namespace lofly_melodee
+} // namespace makara_melodee

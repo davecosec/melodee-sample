@@ -1,30 +1,30 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 //
-// lo-fly as a CLAP instrument without JUCE, for Melodee on the MPC Sample: lo-fly's own engine (lofly::Synth, from
-// the lo-fly repository's dsp/), every lo-fly parameter as a CLAP parameter, its state, and its panel on the MPC's
+// Makara as a CLAP instrument without JUCE, for Melodee on the MPC Sample: Makara's own engine (makara::Synth, from
+// the Makara repository's dsp/), every Makara parameter as a CLAP parameter, its state, and its panel on the MPC's
 // screen through Melodee's screen extension (panel.h). In any other host it is the same instrument without an editor.
 //
-//   parameters   all of lofly::kParamSpecs; ID = FNV-1a of the key (store.h), values plain, text from lo-fly's own
+//   parameters   all of makara::kParamSpecs; ID = FNV-1a of the key (store.h), values plain, text from Makara's own
 //                format; module = the section
-//   notes        CLAP notes (preferred) and MIDI: notes, bend, pressure, CC 1, sustain, other CCs as lo-fly controllers
+//   notes        CLAP notes (preferred) and MIDI: notes, bend, pressure, CC 1, sustain, other CCs as Makara controllers
 //   state        text records: every parameter by key, the modulation settings, Step Gate patterns, content file paths,
 //                the preset's name
-//   presets      CLAP preset discovery and preset-load: lo-fly's factory presets (inside the plug-in, "Factory") and
-//                .loflypreset files ("User": the Presets folder beside the plug-in; on a Mac also lo-fly's own folder)
+//   presets      CLAP preset discovery and preset-load: Makara's factory presets (inside the plug-in, "Factory") and
+//                .makarapreset files ("User": the Presets folder beside the plug-in; on a Mac also Makara's own folder)
 //   pages        CLAP remote controls for Melodee's EDIT pages
 #include "panel.h"
 #include "store.h"
 
-#include "lofly/audio_file.h"
-#include "lofly/builtin_noise.h"
-#include "lofly/fx_rack.h"
-#include "lofly/modulation.h"
-#include "lofly/param_format.h"
-#include "lofly/presets.h"
-#include "lofly/sfz.h"
-#include "lofly/synth.h"
-#include "lofly/wavetable.h"
+#include "makara/audio_file.h"
+#include "makara/builtin_noise.h"
+#include "makara/fx_rack.h"
+#include "makara/modulation.h"
+#include "makara/param_format.h"
+#include "makara/presets.h"
+#include "makara/sfz.h"
+#include "makara/synth.h"
+#include "makara/wavetable.h"
 
 #include <clap/clap.h>
 
@@ -41,10 +41,10 @@
 #include <string>
 #include <vector>
 
-namespace lofly_melodee {
+namespace makara_melodee {
 namespace {
 
-using lofly::ParamId;
+using makara::ParamId;
 
 // --- parameter IDs ---
 
@@ -56,8 +56,8 @@ const std::vector<IdEntry>& id_table()
 {
     static const auto table = [] {
         std::vector<IdEntry> t;
-        t.reserve(lofly::kNumParams);
-        for (const auto& s : lofly::kParamSpecs)
+        t.reserve(makara::kNumParams);
+        for (const auto& s : makara::kParamSpecs)
             t.push_back({ clap_id(s.key), static_cast<int>(s.id) });
         std::sort(t.begin(), t.end(), [](const IdEntry& a, const IdEntry& b) { return a.id < b.id; });
         return t;
@@ -128,12 +128,12 @@ struct Plugin {
     const clap_host_preset_load* host_preset_load = nullptr;
 
     Store store;
-    std::unique_ptr<lofly::Synth> synth = std::make_unique<lofly::Synth>();
+    std::unique_ptr<makara::Synth> synth = std::make_unique<makara::Synth>();
     std::unique_ptr<Panel> panel;
 
     // Audio thread.
-    std::array<float, lofly::kNumParams> applied {};
-    std::vector<lofly::Event> events;
+    std::array<float, makara::kNumParams> applied {};
+    std::vector<makara::Event> events;
     std::vector<float> spare; // the right channel when the host gives one output channel
     double rate = 48000.0;
     std::uint32_t since_redraw = 0;
@@ -144,15 +144,15 @@ struct Plugin {
 
     // Main thread: what the engines play from files, the modulation settings and gate patterns.
     std::mutex content_lock;
-    std::array<lofly::EngineContent, lofly::kNumEngines> content {};
-    lofly::ModSettings mod {};
-    lofly::FxPatterns patterns {};
+    std::array<makara::EngineContent, makara::kNumEngines> content {};
+    makara::ModSettings mod {};
+    makara::FxPatterns patterns {};
 
     static constexpr std::size_t max_events = 2048;
 
     void apply_all()
     {
-        for (const auto& s : lofly::kParamSpecs) {
+        for (const auto& s : makara::kParamSpecs) {
             const float v = store.get(s.id);
             synth->setParam(s.id, v);
             applied[static_cast<std::size_t>(s.id)] = v;
@@ -164,7 +164,7 @@ Plugin& of(const clap_plugin* p) { return *static_cast<Plugin*>(p->plugin_data);
 Plugin& of(const void* p) { return of(static_cast<const clap_plugin*>(p)); }
 
 const char* const features[] { CLAP_PLUGIN_FEATURE_INSTRUMENT, CLAP_PLUGIN_FEATURE_SYNTHESIZER, CLAP_PLUGIN_FEATURE_STEREO, nullptr };
-const clap_plugin_descriptor descriptor { CLAP_VERSION_INIT, "com.ellicstudio.lofly.melodee", "lo-fly", "Ellic Studio",
+const clap_plugin_descriptor descriptor { CLAP_VERSION_INIT, "com.ellicstudio.makara.melodee", "Makara", "Ellic Studio",
     "https://ellicstudio.com", "", "", "0.1.0", "A polyphonic lo-fi instrument, with its panel on the MPC Sample in Melodee", features };
 
 // --- events ---
@@ -183,7 +183,7 @@ void midi_event(Plugin& s, std::uint32_t at, const std::uint8_t data[3])
     if (s.events.size() + 4 > Plugin::max_events)
         return;
     const std::uint8_t kind = data[0] & 0xf0, ch = data[0] & 0x0f, d1 = data[1] & 0x7f, d2 = data[2] & 0x7f;
-    using E = lofly::Event;
+    using E = makara::Event;
     switch (kind) {
     case 0x90:
         s.events.push_back(d2 > 0 ? E::noteOn(at, d1, static_cast<float>(d2) / 127.0f, ch) : E::noteOff(at, d1, 0.0f, ch));
@@ -236,14 +236,14 @@ void read_events(Plugin& s, const clap_input_events* in, bool notes)
             const auto ch = static_cast<std::uint8_t>(ev->channel >= 0 && ev->channel < 16 ? ev->channel : 0);
             if (ev->key < 0 || ev->key > 127) { // every key
                 if (h->type != CLAP_EVENT_NOTE_ON)
-                    s.events.push_back(h->type == CLAP_EVENT_NOTE_CHOKE ? lofly::Event::allSoundOff(h->time) : lofly::Event::allNotesOff(h->time));
+                    s.events.push_back(h->type == CLAP_EVENT_NOTE_CHOKE ? makara::Event::allSoundOff(h->time) : makara::Event::allNotesOff(h->time));
                 break;
             }
             const auto key = static_cast<std::uint8_t>(ev->key);
             if (h->type == CLAP_EVENT_NOTE_ON)
-                s.events.push_back(lofly::Event::noteOn(h->time, key, static_cast<float>(std::clamp(ev->velocity, 0.0, 1.0)), ch));
+                s.events.push_back(makara::Event::noteOn(h->time, key, static_cast<float>(std::clamp(ev->velocity, 0.0, 1.0)), ch));
             else
-                s.events.push_back(lofly::Event::noteOff(h->time, key, static_cast<float>(std::clamp(ev->velocity, 0.0, 1.0)), ch));
+                s.events.push_back(makara::Event::noteOff(h->time, key, static_cast<float>(std::clamp(ev->velocity, 0.0, 1.0)), ch));
             break;
         }
         case CLAP_EVENT_MIDI: midi_event(s, h->time, reinterpret_cast<const clap_event_midi*>(h)->data); break;
@@ -277,7 +277,7 @@ clap_process_status process(const clap_plugin* p, const clap_process* pr)
     }
     if (s.jump.exchange(false, std::memory_order_acquire))
         s.synth->jumpToTargets();
-    // Events past the block's end would never sound; lo-fly wants them sorted, as CLAP gives them.
+    // Events past the block's end would never sound; Makara wants them sorted, as CLAP gives them.
     const auto frames = pr->frames_count;
     for (auto& e : s.events)
         e.offset = std::min(e.offset, frames > 0 ? frames - 1 : 0);
@@ -285,7 +285,7 @@ clap_process_status process(const clap_plugin* p, const clap_process* pr)
     const auto& out = pr->audio_outputs[0];
     float* left = out.data32[0];
     float* right = out.channel_count > 1 ? out.data32[1] : nullptr;
-    if (!right) { // a mono output: lo-fly still renders stereo
+    if (!right) { // a mono output: Makara still renders stereo
         if (s.spare.size() < frames)
             return CLAP_PROCESS_ERROR;
         right = s.spare.data();
@@ -298,7 +298,7 @@ clap_process_status process(const clap_plugin* p, const clap_process* pr)
     for (std::uint32_t f = 0; f < frames; ++f)
         peak = std::max(peak, std::max(std::fabs(left[f]), std::fabs(right[f])));
     std::uint32_t voices = 0;
-    for (int v = 0; v < lofly::Synth::kVoicePool; ++v)
+    for (int v = 0; v < makara::Synth::kVoicePool; ++v)
         if (s.synth->voice(v).isActive())
             voices |= 1u << v;
     s.store.peak.store(peak, std::memory_order_relaxed);
@@ -323,18 +323,18 @@ clap_process_status process(const clap_plugin* p, const clap_process* pr)
 
 // --- params ---
 
-uint32_t params_count(const clap_plugin*) { return static_cast<uint32_t>(lofly::kNumParams); }
+uint32_t params_count(const clap_plugin*) { return static_cast<uint32_t>(makara::kNumParams); }
 bool params_info(const clap_plugin*, uint32_t index, clap_param_info* info)
 {
-    if (index >= static_cast<uint32_t>(lofly::kNumParams))
+    if (index >= static_cast<uint32_t>(makara::kNumParams))
         return false;
-    const auto& s = lofly::kParamSpecs[index];
+    const auto& s = makara::kParamSpecs[index];
     *info = {};
     info->id = clap_id(s.key);
     info->flags = CLAP_PARAM_IS_AUTOMATABLE;
-    if (lofly::isStepped(s.kind))
+    if (makara::isStepped(s.kind))
         info->flags |= CLAP_PARAM_IS_STEPPED;
-    if (s.kind == lofly::ParamKind::Choice)
+    if (s.kind == makara::ParamKind::Choice)
         info->flags |= CLAP_PARAM_IS_ENUM;
     std::snprintf(info->name, sizeof(info->name), "%.*s", static_cast<int>(s.name.size()), s.name.data());
     std::snprintf(info->module, sizeof(info->module), "%s", module_of(s.key).c_str());
@@ -356,7 +356,7 @@ bool params_value_to_text(const clap_plugin*, ::clap_id id, double value, char* 
     const auto pid = param_of(id);
     if (!pid || !out || size == 0)
         return false;
-    const std::string text = lofly::formatDisplayValue(spec_of(*pid), static_cast<float>(value));
+    const std::string text = makara::formatDisplayValue(spec_of(*pid), static_cast<float>(value));
     std::snprintf(out, size, "%s", text.c_str());
     return true;
 }
@@ -365,7 +365,7 @@ bool params_text_to_value(const clap_plugin*, ::clap_id id, const char* text, do
     const auto pid = param_of(id);
     if (!pid || !text)
         return false;
-    const auto v = lofly::parseDisplayValue(spec_of(*pid), text);
+    const auto v = makara::parseDisplayValue(spec_of(*pid), text);
     if (!v)
         return false;
     *out = *v;
@@ -421,23 +421,23 @@ void record(std::string& out, std::string_view name, std::string_view value)
 bool state_save(const clap_plugin* p, const clap_ostream* stream)
 {
     auto& s = of(p);
-    std::string text = "lo-fly 1\n";
+    std::string text = "makara 1\n";
     char number[32];
-    for (const auto& spec : lofly::kParamSpecs) {
+    for (const auto& spec : makara::kParamSpecs) {
         std::snprintf(number, sizeof(number), "%.9g", static_cast<double>(s.store.get(spec.id)));
         record(text, "p:" + std::string(spec.key), number);
     }
     {
         std::lock_guard<std::mutex> held(s.content_lock);
         record(text, "preset", s.store.preset());
-        record(text, "modulation", lofly::serialize(s.mod));
-        for (int g = 0; g < lofly::kFxSlots; ++g)
-            record(text, "gate" + std::to_string(g + 1), lofly::patternToText(s.patterns.gates[static_cast<std::size_t>(g)]));
-        for (int e = 0; e < lofly::kNumEngines; ++e) {
+        record(text, "modulation", makara::serialize(s.mod));
+        for (int g = 0; g < makara::kFxSlots; ++g)
+            record(text, "gate" + std::to_string(g + 1), makara::patternToText(s.patterns.gates[static_cast<std::size_t>(g)]));
+        for (int e = 0; e < makara::kNumEngines; ++e) {
             const auto& c = s.content[static_cast<std::size_t>(e)];
             const std::string engine = "eng" + std::to_string(e + 1);
             record(text, engine + ".instrument", c.instrument ? c.instrument->path : "");
-            for (int slot = 0; slot < lofly::kSamplerSlots; ++slot)
+            for (int slot = 0; slot < makara::kSamplerSlots; ++slot)
                 record(text, engine + ".slot" + std::to_string(slot), c.slotPaths[static_cast<std::size_t>(slot)]);
         }
     }
@@ -466,7 +466,7 @@ bool state_load(const clap_plugin* p, const clap_istream* stream)
             break;
         text.append(buffer, static_cast<std::size_t>(got));
     }
-    if (text.rfind("lo-fly 1\n", 0) != 0)
+    if (text.rfind("makara 1\n", 0) != 0)
         return false;
     std::vector<std::pair<std::string, std::string>> records;
     std::size_t at = 9;
@@ -480,32 +480,32 @@ bool state_load(const clap_plugin* p, const clap_istream* stream)
         records.emplace_back(text.substr(at, space - at), text.substr(line + 1, size));
         at = line + 1 + size + 1;
     }
-    // Parameters missing from the state (added to lo-fly since) take their defaults.
-    for (const auto& spec : lofly::kParamSpecs)
+    // Parameters missing from the state (added to Makara since) take their defaults.
+    for (const auto& spec : makara::kParamSpecs)
         s.store.set(spec.id, spec.def);
     s.store.set_preset("Init");
-    lofly::ModSettings mod {};
-    lofly::FxPatterns patterns {};
-    std::array<std::string, lofly::kNumEngines> instruments {};
-    std::array<std::array<std::string, lofly::kSamplerSlots>, lofly::kNumEngines> slots {};
+    makara::ModSettings mod {};
+    makara::FxPatterns patterns {};
+    std::array<std::string, makara::kNumEngines> instruments {};
+    std::array<std::array<std::string, makara::kSamplerSlots>, makara::kNumEngines> slots {};
     for (const auto& [name, value] : records) {
         if (name.rfind("p:", 0) == 0) {
-            if (const auto id = lofly::findParam(std::string_view(name).substr(2)))
+            if (const auto id = makara::findParam(std::string_view(name).substr(2)))
                 s.store.set(*id, std::strtof(value.c_str(), nullptr));
         } else if (name == "preset")
             s.store.set_preset(value);
         else if (name == "modulation")
-            mod = lofly::parseModSettings(value).settings;
+            mod = makara::parseModSettings(value).settings;
         else if (name.size() == 5 && name.rfind("gate", 0) == 0 && name[4] >= '1' && name[4] <= '4') {
             auto& gate = patterns.gates[static_cast<std::size_t>(name[4] - '1')];
-            if (!lofly::patternFromText(value, gate))
-                gate = lofly::defaultGatePattern();
+            if (!makara::patternFromText(value, gate))
+                gate = makara::defaultGatePattern();
         } else if (name.size() > 4 && name.rfind("eng", 0) == 0 && name[3] >= '1' && name[3] <= '2') {
             const auto e = static_cast<std::size_t>(name[3] - '1');
             const auto field = std::string_view(name).substr(4);
             if (field == ".instrument")
                 instruments[e] = value;
-            else if (field.size() == 6 && field.substr(0, 5) == ".slot" && field[5] >= '0' && field[5] < '0' + lofly::kSamplerSlots)
+            else if (field.size() == 6 && field.substr(0, 5) == ".slot" && field[5] >= '0' && field[5] < '0' + makara::kSamplerSlots)
                 slots[e][static_cast<std::size_t>(field[5] - '0')] = value;
         }
     }
@@ -515,23 +515,23 @@ bool state_load(const clap_plugin* p, const clap_istream* stream)
         s.patterns = patterns;
         s.synth->setModSettings(s.mod);
         s.synth->setFxPatterns(s.patterns);
-        for (int e = 0; e < lofly::kNumEngines; ++e) {
+        for (int e = 0; e < makara::kNumEngines; ++e) {
             auto& c = s.content[static_cast<std::size_t>(e)];
             c = {};
             const auto& path = instruments[static_cast<std::size_t>(e)];
             if (!path.empty())
-                if (auto loaded = lofly::loadSfz(path); loaded.instrument)
+                if (auto loaded = makara::loadSfz(path); loaded.instrument)
                     c.instrument = std::move(loaded.instrument);
-            for (int slot = 0; slot < lofly::kSamplerSlots; ++slot) {
+            for (int slot = 0; slot < makara::kSamplerSlots; ++slot) {
                 const auto& file = slots[static_cast<std::size_t>(e)][static_cast<std::size_t>(slot)];
                 if (file.empty())
                     continue;
-                if (auto loaded = lofly::readAudioFile(file); loaded.sample) {
-                    c.slots[static_cast<std::size_t>(slot)] = std::make_shared<const lofly::SampleBuffer>(std::move(*loaded.sample));
+                if (auto loaded = makara::readAudioFile(file); loaded.sample) {
+                    c.slots[static_cast<std::size_t>(slot)] = std::make_shared<const makara::SampleBuffer>(std::move(*loaded.sample));
                     c.slotPaths[static_cast<std::size_t>(slot)] = file;
                 }
             }
-            s.synth->setEngineContent(e, std::make_unique<lofly::EngineContent>(c));
+            s.synth->setEngineContent(e, std::make_unique<makara::EngineContent>(c));
         }
         s.synth->collectGarbage();
     }
@@ -553,7 +553,7 @@ std::string& plugin_path() // the library's own path, from clap_entry.init()
     return path;
 }
 
-// The folders .loflypreset files are read from, those that exist.
+// The folders .makarapreset files are read from, those that exist.
 std::vector<std::string> user_preset_folders()
 {
     namespace fs = std::filesystem;
@@ -563,16 +563,16 @@ std::vector<std::string> user_preset_folders()
         if (fs::is_directory(folder, e))
             out.push_back(folder.string());
     };
-    if (!plugin_path().empty()) // beside the plug-in: on the MPC, Melodee/Plugins/lo-fly/Presets
+    if (!plugin_path().empty()) // beside the plug-in: on the MPC, Melodee/Plugins/makara/Presets
         add(fs::path(plugin_path()).parent_path() / "Presets");
 #ifdef __APPLE__
-    if (const char* home = std::getenv("HOME")) // where lo-fly's own editor saves them
-        add(fs::path(home) / "Library/Audio/Presets/Ellic Studio/lo-fly");
+    if (const char* home = std::getenv("HOME")) // where Makara's own editor saves them
+        add(fs::path(home) / "Library/Audio/Presets/Ellic Studio/Makara");
 #endif
     return out;
 }
 
-std::optional<lofly::Preset> read_preset_file(const char* path, std::string* error)
+std::optional<makara::Preset> read_preset_file(const char* path, std::string* error)
 {
     std::ifstream file(path, std::ios::binary);
     if (!file) {
@@ -581,19 +581,19 @@ std::optional<lofly::Preset> read_preset_file(const char* path, std::string* err
         return std::nullopt;
     }
     std::string text((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
-    auto parsed = lofly::parsePreset(text);
+    auto parsed = makara::parsePreset(text);
     if (!parsed.ok) {
         if (error)
-            *error = "Not a lo-fly preset";
+            *error = "Not a Makara preset";
         return std::nullopt;
     }
     return std::move(parsed.preset);
 }
 
 // Main thread: the preset's values, modulation and gate patterns; the next block takes them at once.
-void apply_preset(Plugin& s, const lofly::Preset& preset)
+void apply_preset(Plugin& s, const makara::Preset& preset)
 {
-    for (const auto& spec : lofly::kParamSpecs)
+    for (const auto& spec : makara::kParamSpecs)
         s.store.set(spec.id, preset.values[static_cast<std::size_t>(spec.id)]);
     {
         std::lock_guard<std::mutex> held(s.content_lock);
@@ -615,10 +615,10 @@ void apply_preset(Plugin& s, const lofly::Preset& preset)
 bool preset_from_location(const clap_plugin* p, uint32_t kind, const char* location, const char* key)
 {
     auto& s = of(p);
-    std::optional<lofly::Preset> preset;
+    std::optional<makara::Preset> preset;
     std::string error = "No such preset";
     if (kind == CLAP_PRESET_DISCOVERY_LOCATION_PLUGIN && key) {
-        if (const auto* factory = lofly::findFactoryPreset(key))
+        if (const auto* factory = makara::findFactoryPreset(key))
             preset = *factory;
     } else if (kind == CLAP_PRESET_DISCOVERY_LOCATION_FILE && location)
         preset = read_preset_file(location, &error);
@@ -635,11 +635,11 @@ bool preset_from_location(const clap_plugin* p, uint32_t kind, const char* locat
 const clap_plugin_preset_load preset_load_ext { preset_from_location };
 
 // Preset discovery: one provider, the factory presets inside the plug-in and the user's files.
-const clap_preset_discovery_provider_descriptor provider_descriptor { CLAP_VERSION_INIT, "com.ellicstudio.lofly.melodee.presets",
-    "lo-fly presets", "Ellic Studio" };
-const clap_universal_plugin_id plugin_id { "clap", "com.ellicstudio.lofly.melodee" };
+const clap_preset_discovery_provider_descriptor provider_descriptor { CLAP_VERSION_INIT, "com.ellicstudio.makara.melodee.presets",
+    "Makara presets", "Ellic Studio" };
+const clap_universal_plugin_id plugin_id { "clap", "com.ellicstudio.makara.melodee" };
 
-void describe(const clap_preset_discovery_metadata_receiver* r, const lofly::Preset& preset, uint32_t flags)
+void describe(const clap_preset_discovery_metadata_receiver* r, const makara::Preset& preset, uint32_t flags)
 {
     r->add_plugin_id(r, &plugin_id);
     r->set_flags(r, flags);
@@ -669,14 +669,14 @@ const clap_preset_discovery_provider* create_provider(const clap_preset_discover
     p.init = [](const clap_preset_discovery_provider* p) {
         auto& self = *static_cast<Provider*>(p->provider_data);
         const auto* indexer = self.indexer;
-        const clap_preset_discovery_filetype type { "lo-fly preset", "A lo-fly sound as text", lofly::kPresetExtension.data() + 1 };
+        const clap_preset_discovery_filetype type { "Makara preset", "A Makara sound as text", makara::kPresetExtension.data() + 1 };
         indexer->declare_filetype(indexer, &type);
-        const clap_preset_discovery_location factory { CLAP_PRESET_DISCOVERY_IS_FACTORY_CONTENT, "lo-fly Factory",
+        const clap_preset_discovery_location factory { CLAP_PRESET_DISCOVERY_IS_FACTORY_CONTENT, "Makara Factory",
             CLAP_PRESET_DISCOVERY_LOCATION_PLUGIN, nullptr };
         indexer->declare_location(indexer, &factory);
         self.folders = user_preset_folders();
         for (const auto& folder : self.folders) {
-            const clap_preset_discovery_location user { CLAP_PRESET_DISCOVERY_IS_USER_CONTENT, "lo-fly User",
+            const clap_preset_discovery_location user { CLAP_PRESET_DISCOVERY_IS_USER_CONTENT, "Makara User",
                 CLAP_PRESET_DISCOVERY_LOCATION_FILE, folder.c_str() };
             indexer->declare_location(indexer, &user);
         }
@@ -686,7 +686,7 @@ const clap_preset_discovery_provider* create_provider(const clap_preset_discover
     p.get_metadata = [](const clap_preset_discovery_provider*, uint32_t kind, const char* location,
                          const clap_preset_discovery_metadata_receiver* r) {
         if (kind == CLAP_PRESET_DISCOVERY_LOCATION_PLUGIN) {
-            for (const auto& preset : lofly::factoryPresets()) {
+            for (const auto& preset : makara::factoryPresets()) {
                 if (!r->begin_preset(r, preset.name.c_str(), preset.name.c_str()))
                     break;
                 describe(r, preset, CLAP_PRESET_DISCOVERY_IS_FACTORY_CONTENT);
@@ -740,11 +740,11 @@ bool remote_get(const clap_plugin*, uint32_t index, clap_remote_controls_page* p
         return false;
     const auto& r = remote_pages[index];
     *page = {};
-    std::snprintf(page->section_name, sizeof(page->section_name), "lo-fly");
+    std::snprintf(page->section_name, sizeof(page->section_name), "Makara");
     page->page_id = index;
     std::snprintf(page->page_name, sizeof(page->page_name), "%s", r.name);
     for (std::size_t k = 0; k < r.keys.size(); ++k)
-        page->param_ids[k] = r.keys[k] && lofly::findParam(r.keys[k]) ? clap_id(r.keys[k]) : CLAP_INVALID_ID;
+        page->param_ids[k] = r.keys[k] && makara::findParam(r.keys[k]) ? clap_id(r.keys[k]) : CLAP_INVALID_ID;
     page->is_for_preset = false;
     return true;
 }
@@ -820,8 +820,8 @@ bool init(const clap_plugin* p)
     s.host_preset_load = static_cast<const clap_host_preset_load*>(s.host->get_extension(s.host, CLAP_EXT_PRESET_LOAD));
     if (!s.host_preset_load)
         s.host_preset_load = static_cast<const clap_host_preset_load*>(s.host->get_extension(s.host, CLAP_EXT_PRESET_LOAD_COMPAT));
-    (void)lofly::builtinWavetables(); // built once, off the audio thread
-    (void)lofly::builtinNoises();
+    (void)makara::WavetableLibrary::instance(); // made here, off the audio thread (each table on first use)
+    (void)makara::builtinNoises();
     (void)id_table();
     s.panel = std::make_unique<Panel>(s.store, request_redraw, &s);
     s.events.reserve(Plugin::max_events);
@@ -844,7 +844,7 @@ void stop_processing(const clap_plugin*) {}
 void reset(const clap_plugin* p)
 {
     auto& s = of(p);
-    const std::array<lofly::Event, 1> panic { lofly::Event::allSoundOff(0) };
+    const std::array<makara::Event, 1> panic { makara::Event::allSoundOff(0) };
     float silence[2][16] {};
     s.synth->process(silence[0], silence[1], 16, panic);
 }
@@ -876,21 +876,21 @@ const clap_plugin_descriptor* factory_descriptor(const clap_plugin_factory*, uin
 const clap_plugin_factory factory { factory_count, factory_descriptor, create };
 
 } // namespace
-} // namespace lofly_melodee
+} // namespace makara_melodee
 
 extern "C" {
 CLAP_EXPORT const clap_plugin_entry clap_entry {
     CLAP_VERSION_INIT,
     [](const char* path) {
-        lofly_melodee::plugin_path() = path ? path : "";
+        makara_melodee::plugin_path() = path ? path : "";
         return true;
     },
     [] {},
     [](const char* id) -> const void* {
         if (!std::strcmp(id, CLAP_PLUGIN_FACTORY_ID))
-            return &lofly_melodee::factory;
+            return &makara_melodee::factory;
         if (!std::strcmp(id, CLAP_PRESET_DISCOVERY_FACTORY_ID) || !std::strcmp(id, CLAP_PRESET_DISCOVERY_FACTORY_ID_COMPAT))
-            return &lofly_melodee::preset_factory;
+            return &makara_melodee::preset_factory;
         return nullptr;
     },
 };
