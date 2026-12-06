@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 #include "melodee/shell/app_profile.h"
 #include "melodee/shell/shell.h"
+#include "melodee/shell/screen_view.h"
 #include "melodee/shell/stock_seq.h"
 #include "melodee/shell/features.h"
 #include "melodee/crash_log.h"
@@ -799,7 +800,9 @@ void Shell::wheel(int delta) {
         && ui_.page != PageId::Patterns && ui_.page != PageId::Roll && ui_.page != PageId::Chop // Patterns: locates by Q; Roll: marks notes; Chop: hit to hit
         && ui_.page != PageId::Scenes // Sequences: the sequence's colour (issue 119: it set Follow or Chance after a K1 / K3 turn)
         && !(ui_.page == PageId::Motion && ui_.motion_draw) // Motion, drawing: the page's (moves the point under the cursor)
-        && !(stock_sequencer() && ui_.page == PageId::StepEdit)) { // the stock app's: the place by 10 ticks
+        && !(stock_sequencer() && ui_.page == PageId::StepEdit) // the stock app's: the place by 10 ticks
+        && !(ui_.plugin_panel.screen && plugin_screen_place(*project_, ui_).entry >= 0 // a plug-in's own page: its
+             && plugin_screen_place(*project_, ui_).area == 0)) { // wheel, Shift and all (its screen reads in.shift)
         // Shift + wheel: fine edit of the last pot touched, one step a detent.
         ui_.shift_used = true;
         auto bindings = page_bindings(*project_, ui_, context_.pattern(), ui_.last_pot_shift);
