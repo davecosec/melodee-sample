@@ -162,7 +162,7 @@ std::string ask_detail(const Project& project, const UiState& ui, const Pattern&
     if (ui.ask == UiState::Ask::TakeCardBack) return "What the computer was writing may be lost.";
     if (ui.ask == UiState::Ask::ClearLoop) return "Its audio and its undo go.";
     if (ui.ask == UiState::Ask::LooperOff) return "Every loop goes, and L1-L4 with them.";
-    if (ui.ask == UiState::Ask::ClearPattern) return "Its notes and motion go; Shift + Minus brings them back.";
+    if (ui.ask == UiState::Ask::ClearPattern) return "Its notes, audio and motion go; Shift + Minus brings them back.";
     if (ui.ask == UiState::Ask::ClearTrack) return "Its sound and patterns go; Shift + Minus brings them back.";
     if (ui.ask == UiState::Ask::InstallUpdate) return "The project is saved first, then Melodee restarts.";
     if (ui.ask == UiState::Ask::Unfreeze) return "Its sound plays live again; prints stay until what made them changes.";
