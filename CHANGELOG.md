@@ -2,6 +2,18 @@
 
 Changes in Melodee for the Akai MPC Sample. Install and update steps, and the notes of earlier versions, are on the [releases page](https://github.com/keremimo/melodee-sample/releases).
 
+## Unreleased
+
+### Fixed
+
+- **Trim knobs jumped back on long samples** (#136). On a sample longer than about 6 minutes, **K1**-**K3** on Trim jumped back to the start past two thirds of their travel. They now follow the knob across samples up to 6 hours.
+- **Programs missing in big folders** (#140). The browser read only the first 4000 files of a folder, so programs and folders after them were not listed. It now lists them first, before the samples. A folder of more than 16384 rows shows its count with a **+**.
+- **Plug-in parameter names stayed after a preset** (#138). A CLAP plug-in that renames its parameters when a preset loads (Surge XT's macros) now shows the new names on **EDIT**, also when the project opens again.
+- **Pasting marked notes on Roll** (#137). After **SHIFT** + **ERASE** copied the marked notes, the encoder moved the notes with the cursor, so **Push** pasted them onto themselves. The encoder now moves only the cursor.
+- **Audio patterns could not be cleared** (#135). Clearing a pattern of an audio track (**Seq** + **ERASE** + pad) now clears its audio too, and the question says so. **Undo** brings it back.
+- **Sequence pad did not follow a follow action** (#132). When follow actions move the tracks into another sequence, that sequence becomes the one in hand and its pad lights.
+- **Clip Matrix imports: tempo and clip lengths** (#131). With the master tempo off, a Clip Matrix project now opens at its sequence's tempo, not the master tempo the MPC keeps beside it. A clip with Loop on is as long as its loop, not its start to end.
+
 ## 0.13.1 (2026-12-06)
 
 ### Fixed
