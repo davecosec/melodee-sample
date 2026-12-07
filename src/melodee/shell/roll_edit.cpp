@@ -82,6 +82,8 @@ bool roll_selection_wheel(Context& c, int way) {
     auto& ui = c.ui;
     const int lane = roll_lane(c.track());
     if (selected(c) && ui.erase) return roll_marks_quantize(c, way); // Erase + wheel: toward the grid
+    // Copied (Shift + Erase): the wheel walks the cursor to where Push pastes, and the marked notes stay (issue 137).
+    if (selected(c) && ui.copying == UiState::Copying::Notes && !ui.shift) return false;
     if (selected(c)) {
         if (ui.shift) ui.shift_used = true;
         c.touch_scope(pattern_scope(c.project, ui), marks_gesture | (ui.shift ? 1u : 0u));
