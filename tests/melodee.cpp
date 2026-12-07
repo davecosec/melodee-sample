@@ -1525,6 +1525,13 @@ void button_remap() {
         CHECK(sequence_length(*p, *b, 0, 4, 1920) == 480);
         p->tracks[2] = Track {}; b->at[0][4] = Pattern {}; // an unused track's pattern does not count
         CHECK(sequence_length(*p, *b, 0, 4, 1920) == 960);
+        // Issue 132: follow actions moved the tracks: the sequence they now play. SEQ 4 keeps P4 on tracks 0-1,
+        // SEQ 5 keeps P5 there; the one in hand while it fits, else the next that does.
+        p->scene = 3; p->tracks[0].pattern = 3; p->tracks[1].pattern = 3;
+        CHECK(sequence_playing(*p, 0) == 3);
+        p->tracks[0].pattern = 4; CHECK(sequence_playing(*p, 0) == -1);  // half way: none
+        p->tracks[1].pattern = 4; CHECK(sequence_playing(*p, 0) == 4);   // NEXT on both: SEQ 5
+        p->tracks[1].in_scene[4] = scene_off; CHECK(sequence_playing(*p, 0) == -1 && sequence_playing(*p, 2) == 4); // kept off: stopped
     }
     // The stock app's settings file shared (shell/stock_settings.h): the entries both apps have read and written in
     // place; nothing added, the line ends and every other entry as the stock app wrote them.

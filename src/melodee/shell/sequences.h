@@ -81,4 +81,25 @@ inline uint32_t sequence_length(const Project& project, const PatternBank& patte
     return longest ? longest : fallback;
 }
 
+// The sequence the tracks now play, after follow actions moved their patterns (issue 132): one keeping a pattern or
+// off for at least one used track, where each used track it keeps one for is on it (`stopped`: a follow action's STOP,
+// a bit a track). The one in hand when it still fits, else the first after it that does, going round; -1 none.
+inline int sequence_playing(const Project& project, uint32_t stopped) {
+    auto fits = [&](unsigned n) {
+        bool any = false;
+        for (unsigned t = 0; t < track_count; ++t) {
+            if (!project.tracks[t].used()) continue;
+            const int target = scene_target(project.tracks[t], n);
+            if (target == scene_plays_on) continue;
+            if (target != scene_now(project, t, stopped)) return false;
+            any = true;
+        }
+        return any;
+    };
+    const unsigned hand = project.scene % pattern_count;
+    for (unsigned k = 0; k < pattern_count; ++k)
+        if (fits((hand + k) % pattern_count)) return int((hand + k) % pattern_count);
+    return -1;
+}
+
 } // namespace melodee
