@@ -110,6 +110,7 @@ struct ClapInstance::Host
     clap_host host {};
     ClapInstance* owner = nullptr;
     std::atomic<bool> callback { false }, rescan { false }, latencyChanged { false };
+    std::atomic<bool> rescanInfo { false }; // rescan(CLAP_PARAM_RESCAN_INFO): the names to be read again (issue 138)
     std::atomic<bool> tailChanged { false };
     std::atomic<bool> remoteChanged { false }; // remote-controls changed(): its pages to be read again
     std::atomic<bool> process { false }; // request_process or request_flush: run the next block even if it sleeps
@@ -150,6 +151,9 @@ struct ClapInstance::Host
             [] (const clap_host* h, clap_param_rescan_flags flags) {
                 if ((flags & (CLAP_PARAM_RESCAN_VALUES | CLAP_PARAM_RESCAN_TEXT | CLAP_PARAM_RESCAN_ALL)) != 0)
                     of (h).rescan = true;
+                // A preset that names its macros (Surge XT): the new names take effect at once.
+                if ((flags & (CLAP_PARAM_RESCAN_INFO | CLAP_PARAM_RESCAN_ALL)) != 0)
+                    of (h).rescanInfo = true;
             },
             [] (const clap_host*, clap_id, clap_param_clear_flags) {},
             // request_flush: its next block takes the changes, run even if it sleeps (as request_process)
@@ -264,7 +268,19 @@ public:
         owner.anyPending.store (true, std::memory_order_release);
     }
     float getDefaultValue() const override { return (float) initial; }
-    String getName (int maximumLength) const override { return label.substring (0, maximumLength); }
+    String getName (int maximumLength) const override
+    {
+        std::lock_guard<std::mutex> held (labelLock);
+        return label.substring (0, maximumLength);
+    }
+    // A name the plug-in gave since (rescan INFO); true when it is a new one. Main thread.
+    bool rename (const String& now)
+    {
+        std::lock_guard<std::mutex> held (labelLock);
+        if (now == label) return false;
+        label = now;
+        return true;
+    }
     String getLabel() const override { return {}; }
     String getParameterID() const override { return String (id); }
     bool isAutomatable() const override { return (flags & (CLAP_PARAM_IS_HIDDEN | CLAP_PARAM_IS_READONLY)) == 0; }
@@ -303,7 +319,8 @@ public:
     void* const cookie;
     const uint32_t flags;
     const double minimum, maximum, initial;
-    const String label;
+    String label;                 // under `labelLock`: the rack's and the screen's threads read it
+    mutable std::mutex labelLock;
     const std::string module;
     std::atomic<float> value;
     std::atomic<bool> pending { false };
@@ -464,6 +481,20 @@ void ClapInstance::refreshValues()
     }
 }
 
+bool ClapInstance::refreshNames()
+{
+    if (params == nullptr) return false;
+    bool changed = false;
+    for (uint32_t i = 0, n = params->count (plugin); i < n; ++i)
+    {
+        clap_param_info p {};
+        if (! params->get_info (plugin, i, &p)) continue;
+        auto at = std::lower_bound (byId.begin(), byId.end(), std::pair<uint32_t, int> { p.id, INT_MIN });
+        if (at != byId.end() && at->first == p.id) changed |= parameters[(size_t) at->second]->rename (text (p.name));
+    }
+    return changed;
+}
+
 void ClapInstance::readLatency()
 {
     if (latency != nullptr && active)
@@ -477,6 +508,8 @@ void ClapInstance::idle()
     std::lock_guard<std::recursive_mutex> held (mainLock);
     if (host->callback.exchange (false)) plugin->on_main_thread (plugin);
     if (host->rescan.exchange (false)) refreshValues();
+    // New names: the pages are laid out again (pictures and page files find their controls by name).
+    if (host->rescanInfo.exchange (false) && refreshNames()) host->remoteChanged = true;
     if (host->latencyChanged.exchange (false)) readLatency();
 }
 
@@ -829,7 +862,9 @@ void ClapInstance::setStateInformation (const void* data, int size)
         return (int64_t) n;
     } };
     std::lock_guard<std::recursive_mutex> held (mainLock);
-    if (state->load (plugin, &stream)) refreshValues();
+    if (! state->load (plugin, &stream)) return;
+    refreshValues();
+    if (refreshNames()) host->remoteChanged = true; // a saved patch's own macro names, whether or not it asks a rescan
 }
 
 // ---------------------------------------------------------------------------------------------------------------

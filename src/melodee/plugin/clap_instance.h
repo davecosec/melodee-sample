@@ -136,6 +136,7 @@ private:
                   bool clapNotes, bool midiNotes, double rate, int block);
     void readParameters();          // main thread, under `mainLock`
     void refreshValues();           // main thread, under `mainLock`: every cached value from the plug-in
+    bool refreshNames();            // main thread, under `mainLock`: every name from the plug-in; true if one changed
     double readTailSeconds() const; // CLAP permits this query on the main or audio thread
     void readLatency();             // main thread, under `mainLock`
     void stopProcessing();          // main thread, the audio thread no longer running it
