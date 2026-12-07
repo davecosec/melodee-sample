@@ -172,8 +172,10 @@ struct Binding {
     // range wider than the pot's 128 places would otherwise step over it (ZONES' TUNE went -1, +1), and a card
     // whose middle is "none" (a trim, a tune, a pan) must turn back to it by hand.
     int at(int position) const {
-        if (min < 0 && max > 0 && position == (-min * 127 + (max - min) / 2) / (max - min)) return 0;
-        return min + (position * (max - min) + 63) / 127;
+        // In 64 bits: a trim's range is the sample's frames, and (frames * 127) passes INT_MAX from 6:23 at 44.1 kHz.
+        const int64_t span = int64_t(max) - min;
+        if (min < 0 && max > 0 && position == (-int64_t(min) * 127 + span / 2) / span) return 0;
+        return int(min + (int64_t(position) * span + 63) / 127);
     }
 };
 

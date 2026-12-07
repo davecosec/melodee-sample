@@ -312,6 +312,13 @@ void bindings() {
     CHECK(mix[0].kind == Binding::Kind::Send && mix[0].id == 0 && mix[2].kind == Binding::Kind::Send && mix[2].id == 2);
     auto mix_shift = page_bindings(project, ui, pattern, true);
     CHECK(mix_shift[0].kind == Binding::Kind::Pan && mix_shift[0].at(0) == -50 && mix_shift[0].at(127) == 50);
+    { // issue 136: a trim card across a 6-hour take at 96 kHz follows the pot all the way (no int overflow)
+        const int frames = int(stream_most_seconds * 96000u);
+        Binding end {Binding::Kind::PadEnd, 0, 1, frames, frames};
+        CHECK(end.at(0) == 1 && end.at(127) == frames);
+        for (int p = 1; p < 128; ++p) CHECK(end.at(p) > end.at(p - 1));
+        CHECK(end.at(90) > frames / 2);
+    }
     { // Held keys: Pad Bank held puts the selected track's strip on K1-K3 on any page, over Knob FX too.
         UiState held = ui; held.page = PageId::Roll; held.pad_bank = true;
         auto strip = page_bindings(project, held, pattern);

@@ -40,9 +40,14 @@
 #include "melodee/shell/step_lane.h"
 #include "melodee/model/generators.h"
 #include "melodee/shell/roll.h"
+#include "melodee/shell/sample_memory.h"
 #include <algorithm>
+#include <climits>
 
 namespace melodee {
+// Trim and chop cards hold frames in an int (zoom_view.h handle_card): the longest sample a pad takes
+// (stream_most_seconds) at Settings' highest rate must fit it.
+static_assert(uint64_t(stream_most_seconds) * Settings::rates.back() <= uint64_t(INT_MAX), "trim cards: frames past int");
 namespace {
 using Kind = Binding::Kind;
 
