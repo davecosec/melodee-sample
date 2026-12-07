@@ -13113,6 +13113,9 @@ void sample_lists() {
     std::string whole;
     CHECK(part_of_file("/media/card/Kits/Kit.xpm#3", &whole) && whole == "/media/card/Kits/Kit.xpm");
     CHECK(part_of_file("/content/Projects/Kits/Kalim.XPJ#k2") && part_of_file("/media/card/Kit.xty#1.4"));
+    // Issue 140: a folder's rows are cut only after sorting, past more than the old 4000; a cut list counts with "+".
+    CHECK(browse_rows_most > 4000 && browse_read_most > browse_rows_most);
+    CHECK(browse_count(5200) == "5200" && browse_count(browse_rows_most) == std::to_string(browse_rows_most) + "+");
     CHECK(part_of_file("/media/card/Melodee/Samples/Piano.sf2#12", &whole) && whole == "/media/card/Melodee/Samples/Piano.sf2");
     CHECK(!part_of_file("/content/Samples/Phrases/KeysPh-Kalim1 G#m90 MP.WAV"));
     CHECK(!part_of_file("/media/card/Melodee/Samples/C# Loops/Strings.wav") && !part_of_file("/media/card/Melodee/Samples/Kit.xpm#"));

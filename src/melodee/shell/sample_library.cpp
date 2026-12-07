@@ -512,7 +512,7 @@ void list_into(const std::string& folder, std::vector<SampleFile>& out, bool car
     std::error_code error;
     if (folder.empty() || !fs::is_directory(folder, error)) return;
     for (auto it = fs::directory_iterator(folder, fs::directory_options::skip_permission_denied, error);
-         !error && it != fs::directory_iterator() && out.size() < 4000; it.increment(error)) {
+         !error && it != fs::directory_iterator() && out.size() < browse_read_most; it.increment(error)) {
         SampleFile f;
         if (entry_of(*it, f, card_top)) out.push_back(std::move(f));
     }
@@ -689,6 +689,7 @@ void SampleLibrary::scan() {
             if (shelf && !maker.empty() && maker_of(a) != maker_of(b)) return maker_of(a) < maker_of(b);
             return a.folder != b.folder ? a.folder : a.name != b.name ? a.name < b.name : a.path < b.path;
         });
+    if (files.size() > browse_rows_most) files.resize(browse_rows_most); // sorted first: the plain files past it go (browse_count)
     std::vector<packs::Soon> later; // in the rows' order: those at the top first
     if (!probed && has_folders && !in_list && !folder.empty()) later.push_back({folder, packs::Read::Shelf}); // before its rows
     for (const auto& f : files) {

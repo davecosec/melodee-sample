@@ -181,7 +181,7 @@ void draw_list(Paint& p, const Snapshot& s) {
     auto drive_chip = chip(drive_name(drive), c);
     drive_chip.spare = true; // a long folder name keeps its room: B2 names the other drive
     h.left.push_back(drive_chip);
-    auto place = pill(folder_title(s) + juce::String::fromUTF8(" \xc2\xb7 ") + juce::String(s.files.size()), c);
+    auto place = pill(folder_title(s) + juce::String::fromUTF8(" \xc2\xb7 ") + juce::String(browse_count(s.files.size())), c);
     place.shorter = folder_title(s); // a long name keeps its room: JUMP counts the rows too
     h.left.push_back(place);
     if (track.engine == EngineKind::Sampler) { // a kit: the pad Push loads onto, the last one hit
