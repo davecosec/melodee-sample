@@ -116,19 +116,25 @@ void Context::midi_learn(unsigned row) {
     if (midi_learning() && ui.midi_learn_row == row) { ui.midi_learn_until = 0; notice(ui::Icon::Din, "Learn off"); return; }
     ui.midi_learn_row = uint8_t(row);
     ui.midi_learn_until = std::max<uint32_t>(now + learn_ms, 1);
-    const bool pedal = row == PlayCcRow || row == RecordCcRow || row == PunchCcRow || row == OverdubCcRow ||
-                       row == UndoCcRow || row == SaveCcRow;
+    const bool pedal = row == PlayCcRow || row == RecordCcRow || row == LoopCcRow || row == PunchCcRow ||
+                       row == LoopPlayCcRow || row == LoopStopCcRow || row == OverdubCcRow || row == UndoCcRow ||
+                       row == SaveCcRow;
     notice(ui::Icon::Din, row == PresetCcRow ? "Turn knob right" : pedal ? "Press pedal" : "Move control");
 }
 
-bool Context::midi_learning() const { return ui.midi_learn_until && now < ui.midi_learn_until && ui.page == PageId::MidiConfig; }
+bool Context::midi_learning() const {
+    return ui.midi_learn_until && now < ui.midi_learn_until &&
+           (ui.page == PageId::MidiConfig || ui.page == PageId::LooperMidi);
+}
 
 void Context::learned_midi(unsigned row) {
     const auto& m = ui.settings.midi;
     const unsigned cc = row == TrackCcRow ? m.track_cc : row == PatternCcRow ? m.pattern_cc : row == SceneCcRow ? m.scene_cc
                       : row == PlayCcRow ? m.play_cc : row == RecordCcRow ? m.record_cc
-                      : row == LoopCcRow ? m.loop_cc : row == PunchCcRow ? m.punch_cc : row == OverdubCcRow ? m.overdub_cc
-                      : row == UndoCcRow ? m.undo_cc : row == SaveCcRow ? m.save_cc : m.preset_cc;
+                      : row == LoopCcRow ? m.loop_cc : row == PunchCcRow ? m.punch_cc
+                      : row == LoopPlayCcRow ? m.loop_play_cc : row == LoopStopCcRow ? m.loop_stop_cc
+                      : row == OverdubCcRow ? m.overdub_cc : row == UndoCcRow ? m.undo_cc : row == SaveCcRow ? m.save_cc
+                      : m.preset_cc;
     notice(ui::Icon::Din, "CC " + std::to_string(cc) + " learned"); // the row, its channel and the knob's mode: on the page
     if (store) store->save_settings(ui.settings.text());
 }
@@ -361,17 +367,22 @@ void MidiIo::remote_knob(Context& c, unsigned channel, unsigned cc, unsigned val
             m.preset_cc = uint8_t(cc);
             m.preset_knob = guess_knob(learn.values);
             preset_last = -1;
+            m.remote_channel = uint8_t(channel);
         } else if (row == TrackCcRow) m.track_cc = uint8_t(cc);
         else if (row == PatternCcRow) m.pattern_cc = uint8_t(cc);
         else if (row == PlayCcRow) m.play_cc = uint8_t(cc);
         else if (row == RecordCcRow) m.record_cc = uint8_t(cc);
-        else if (row == LoopCcRow) m.loop_cc = uint8_t(cc);
-        else if (row == PunchCcRow) m.punch_cc = uint8_t(cc);
-        else if (row == OverdubCcRow) m.overdub_cc = uint8_t(cc);
-        else if (row == UndoCcRow) m.undo_cc = uint8_t(cc);
-        else if (row == SaveCcRow) m.save_cc = uint8_t(cc);
+        else if (row == LoopCcRow) { m.loop_cc = uint8_t(cc); m.loop_channel = uint8_t(channel); }
+        else if (row == PunchCcRow) { m.punch_cc = uint8_t(cc); m.punch_channel = uint8_t(channel); }
+        else if (row == LoopPlayCcRow) { m.loop_play_cc = uint8_t(cc); m.play_channel = uint8_t(channel); }
+        else if (row == LoopStopCcRow) { m.loop_stop_cc = uint8_t(cc); m.stop_channel = uint8_t(channel); }
+        else if (row == OverdubCcRow) { m.overdub_cc = uint8_t(cc); m.overdub_channel = uint8_t(channel); }
+        else if (row == UndoCcRow) { m.undo_cc = uint8_t(cc); m.undo_channel = uint8_t(channel); }
+        else if (row == SaveCcRow) { m.save_cc = uint8_t(cc); m.save_channel = uint8_t(channel); }
         else m.scene_cc = uint8_t(cc);
-        m.remote_channel = uint8_t(channel);
+        if (row != PresetCcRow && row != LoopCcRow && row != PunchCcRow && row != LoopPlayCcRow && row != LoopStopCcRow &&
+            row != OverdubCcRow && row != UndoCcRow && row != SaveCcRow)
+            m.remote_channel = uint8_t(channel);
         c.ui.midi_learn_until = 0;
         c.learned_midi(row);
         return;
@@ -407,6 +418,8 @@ void MidiIo::do_remote(Context& c, const RemoteJob& job) {
     case K::Loop: c.ui.loop = uint8_t(job.index % loop_tracks); c.notice("Loop " + std::to_string(unsigned(c.ui.loop) + 1)); break;
     case K::LoopNext: looper_pedal(c, PedalJob::Next); break;
     case K::Punch: looper_pedal(c, PedalJob::Punch); break;
+    case K::LoopPlay: looper_pedal(c, PedalJob::Play); break;
+    case K::LoopStop: looper_pedal(c, PedalJob::Stop); break;
     case K::Overdub: looper_pedal(c, PedalJob::Overdub); break;
     case K::Undo: looper_pedal(c, PedalJob::Undo); break;
     case K::Save: looper_pedal(c, PedalJob::Save); break;

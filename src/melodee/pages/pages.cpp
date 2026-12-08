@@ -63,6 +63,7 @@ const PageSpec& melodee_page_spec(PageId page) {
     case PageId::MidiConfig: return midi_config_page;
     case PageId::CardAccess: return card_access_page;
     case PageId::Looper: return looper_page;
+    case PageId::LooperMidi: return looper_midi_page;
     case PageId::Print: return print_page; // freeze plan F2c
     case PageId::AutoSample: return auto_sample_page;
     case PageId::Stems: return stems_page;

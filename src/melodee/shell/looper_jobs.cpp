@@ -114,6 +114,40 @@ static bool pedal_do(Context& c, Do what, bool playing) {
     return done;
 }
 
+// Play: a stopped loop goes on the next boundary; a stop already queued is taken back. Never stops what plays.
+static bool pedal_play(Context& c) {
+    bool done = false;
+    for (unsigned n = 0; n < pedal_count(c); ++n) {
+        unsigned loop = pedal_target(c, n);
+        auto v = c.host.looper().view(loop);
+        if (v.state == Looper::State::Stopped && v.pending != Looper::Pending::Play) {
+            looper_do(c, Do::Toggle, loop);
+            done = true;
+        } else if ((v.state == Looper::State::Playing || v.state == Looper::State::Overdub) && v.pending == Looper::Pending::Stop) {
+            looper_do(c, Do::Toggle, loop); // the stop waiting is called back
+            done = true;
+        }
+    }
+    return done;
+}
+
+// Stop: a loop that goes on stops on the next boundary; a recording take closes on its whole bars. A stop already
+// queued is kept. An armed loop is let go.
+static bool pedal_stop(Context& c) {
+    bool done = false;
+    for (unsigned n = 0; n < pedal_count(c); ++n) {
+        unsigned loop = pedal_target(c, n);
+        auto v = c.host.looper().view(loop);
+        if (v.pending == Looper::Pending::Stop) continue;
+        if (v.state == Looper::State::Playing || v.state == Looper::State::Overdub || v.state == Looper::State::Recording ||
+            v.state == Looper::State::Armed) {
+            looper_do(c, Do::Toggle, loop);
+            done = true;
+        }
+    }
+    return done;
+}
+
 void looper_pedal(Context& c, PedalJob job) {
     if (job != PedalJob::Next && job != PedalJob::Save && !c.project.looper.on) {
         c.notice("Looper off: B3 turns it on");
@@ -125,6 +159,14 @@ void looper_pedal(Context& c, PedalJob job) {
         c.notice("Loop " + std::to_string(unsigned(c.ui.loop) + 1));
         break;
     case PedalJob::Punch: pedal_do(c, Do::Primary, false); break;
+    case PedalJob::Play:
+        if (!pedal_play(c)) c.notice(c.ui.settings.midi.loop_target ? "Loops: nothing stopped"
+                                                                    : "L" + std::to_string(unsigned(c.ui.loop) % loop_tracks + 1) + ": nothing stopped");
+        break;
+    case PedalJob::Stop:
+        if (!pedal_stop(c)) c.notice(c.ui.settings.midi.loop_target ? "Loops: nothing playing"
+                                                                    : "L" + std::to_string(unsigned(c.ui.loop) % loop_tracks + 1) + ": nothing playing");
+        break;
     case PedalJob::Overdub:
         if (!pedal_do(c, Do::Primary, true)) c.notice(c.ui.settings.midi.loop_target ? "Loops: nothing playing"
                                                                                     : "L" + std::to_string(unsigned(c.ui.loop) % loop_tracks + 1) + ": nothing playing");

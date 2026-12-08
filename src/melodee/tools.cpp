@@ -1459,6 +1459,17 @@ const Preview previews[] {
      }},
     {"loopershift", [](Shell&, Snapshot& s) { looper_scene(s); s.ui.shift = true; }},
     {"looperoff", [](Shell&, Snapshot& s) { s.ui.page = PageId::Looper; }},
+    {"loopermidi", [](Shell&, Snapshot& s) { // Shift + B3: the pedal CCs, the loop select row in hand
+         looper_scene(s); s.ui.page = PageId::LooperMidi; s.ui.looper_midi_cursor = 2;
+         s.ui.settings.midi.remote_channel = 1;
+         s.ui.settings.midi.loop_cc = 70; s.ui.settings.midi.loop_channel = 1;
+         s.ui.settings.midi.punch_cc = 71; s.ui.settings.midi.punch_channel = 2;
+         s.ui.settings.midi.loop_play_cc = 72; s.ui.settings.midi.play_channel = 3;
+         s.ui.settings.midi.loop_stop_cc = 73; s.ui.settings.midi.stop_channel = 4;
+         s.ui.settings.midi.overdub_cc = 74; s.ui.settings.midi.overdub_channel = 5;
+         s.ui.settings.midi.undo_cc = 75; s.ui.settings.midi.undo_channel = 6;
+         s.ui.settings.midi.save_cc = 76; s.ui.settings.midi.save_channel = 7;
+     }},
     {"looperempty", [](Shell&, Snapshot& s) { // just turned on: one loop playing, three empty
          looper_scene(s);
          for (unsigned n = 1; n < loop_tracks; ++n) { s.loops[n].view = Looper::View {}; s.loops[n].view.ready = true; }

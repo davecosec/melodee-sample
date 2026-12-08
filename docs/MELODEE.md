@@ -585,14 +585,15 @@ a mix strip (level, pan, mute, solo, send and bus) and a chain of six.
   on the sheet too. **Push**: record → close → overdub ⇄ play, the sheet
   open or not; on a loop at another tempo it first fits it (Push again
   cancels), then overdubs. Shift + Knob FX opens the loop track's chain
-  (B1 back to the Looper).
+  (B1 back to the Looper). **Shift + B3 MIDI** (the sheet closed): the
+  Looper MIDI screen, the pedal CCs on one page (below).
 - **Pads** on the Looper: a column a loop. 13–16 record / overdub / play (as
   Push), 9–12 play or stop on the next boundary (again cancels; Shift: at
   once), 5–8 undo then redo, 1–4 held 0.6 s clear. Lights: red recording
   (blinking armed), orange overdubbing; the loop's colour playing, brighter
   on the beat, white on the bar; white for undo, dim for redo; red filling
   while a clear is held. Mute mode: a column mutes its loop track, Shift solos.
-- **Pedals**: MIDI Config’s Remote loop CC (value 1–4 selects, a press moves on), punch CC, overdub CC, undo CC and save CC, on the Remote channel, learned from any port; Remote loop target makes punch, overdub and undo act on one loop or all four. Source stays per loop (K1 SOURCE or `melodee-looper source`).
+- **Pedals**: **Looper MIDI** (Shift + B3 on the Looper) puts Looper MIDI on/off, the Remote channel, Remote loop CC (value 1–4 selects, a press moves on), punch CC, loop play CC, loop stop CC, overdub CC, undo CC, save CC, each row's channel and Remote loop target on one screen. A row's channel is Remote or 1–16 of its own, so pedals on different channels do different jobs. The wheel picks a row, K1 sets it, Minus / Plus step it, Push or B2 LEARN learns a CC from a pedal (its channel becomes that row's channel), and B3 CLEAR CC sets the row back to Off; B1 returns to the Looper. The same rows are on MIDI Config; they are heard from any port. Remote loop target makes punch, play, stop, overdub and undo act on one loop or all four. Source stays per loop (K1 SOURCE or `melodee-looper source`).
 - **Sources**: Input (Input Config's source after its gain), a track after
   its chain, another loop's track, or Mix (as Resample hears it: overdubbing
   from Mix replaces, a bounce). Each arrives a block late, Input a converter

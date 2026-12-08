@@ -1570,6 +1570,12 @@ std::array<Binding, 3> base_bindings(const Project& project, const UiState& ui, 
         auto row = [&](unsigned r) { return Binding {Kind::SettingRow, int16_t(r), 0, int(ui.settings.choices(r)) - 1, int(ui.settings.choice(r))}; };
         return {row(Settings::UsbDevOut), row(Settings::UsbDevLevel), row(Settings::UsbDevGain)};
     }
+    case PageId::LooperMidi: { // K1 the Looper pedal row under the wheel (Shift + B3 on the Looper)
+        unsigned row = looper_midi_row(ui.looper_midi_cursor), count = midi_row_choices(row);
+        if (!count) return {};
+        return {Binding {Kind::MidiRow, int16_t(row), 0, int(count) - 1, int(midi_row_choice(ui.settings, track, row))}, Binding {}, Binding {}};
+    }
+    case PageId::About: return {};
     case PageId::Mixer: return mixer_cards(project, ui, false);
     default: return favourite_bindings(track);
     }

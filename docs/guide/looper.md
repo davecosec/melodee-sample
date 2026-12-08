@@ -57,11 +57,18 @@ The pads control the loops too, one column per loop:
 
 Hold **LOOP** on any other page: the pads are this grid until you let go.
 
-A MIDI foot pedal can do the same jobs from any page. On **MIDI Config**
-(**SHIFT** + **Pad 8**), learn **Remote loop CC**, **Remote punch CC**,
-**Remote overdub CC**, **Remote undo CC** and **Remote save CC**; **Remote
-loop target** sets whether punch, overdub and undo act on the selected loop
-or all four. See [Example 8](midi-and-sync.md#example-8-control-the-looper-with-foot-pedals).
+A MIDI foot pedal can do the same jobs from any page. **SHIFT** + **B3** on
+the Looper opens **Looper MIDI**: **Looper MIDI** (on or off), the Remote
+channel, **Remote loop CC**, **Remote punch CC**, **Remote loop play CC**,
+**Remote loop stop CC**, **Remote overdub CC**, **Remote undo CC**, **Remote
+save CC**, each row's **channel**, and **Remote loop target** (the selected
+loop or all four). A row's channel is **Remote** (the Remote channel) or 1–16
+of its own, so pedals on different channels do different jobs. Turn the wheel
+to a row, press **Push** (or **B2 LEARN**), then press the pedal; the row takes
+its CC and channel. **K1** sets a row by hand, **− / +** step it, and **B3
+CLEAR CC** turns the selected CC row back off. The same rows are on **MIDI
+Config** (**SHIFT** + **Pad 8**). See
+[Example 8](midi-and-sync.md#example-8-control-the-looper-with-foot-pedals).
 
 **B3** (**MORE**) opens the loop's sheet. **B1** (**BACK**) closes it.
 **B2** (**COMMIT**) puts the loop onto the next empty pad of the selected

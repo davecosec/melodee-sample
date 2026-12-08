@@ -471,7 +471,7 @@ public:
     // PLUGIN track's as PRESETS' wheel turns them (loaded once the knob rests), a MIDI track's PROGRAM (sent at once).
     void remote_preset(int steps);
     // Push on a Remote CC row (midi_row_learns()): the next CCs in take it (MidiIo), for learn_ms or until Push again;
-    // midi_learning() while it waits (on MIDI Config only); learned_midi() once it has one.
+    // midi_learning() while it waits (on MIDI Config or Looper MIDI); learned_midi() once it has one.
     void midi_learn(unsigned row);
     bool midi_learning() const;
     void learned_midi(unsigned row);

@@ -41,6 +41,7 @@ enum class PageId : uint8_t { Stage, Keys, Sounds, Edit, Roll, Motion, Patterns,
                             Overview,                          // the Set Overview: a folder's projects on 32 pads, each keeping its pad (shell/set_overview.h)
                             Workflow,                          // the patterns' workflow settings in one list (shell/workflow.h)
                             UsbDevice,                         // SYSTEM, DEVICES, Push: the USB audio device on the port (USB host)
+                            LooperMidi,                        // the Looper's pedal CCs (Shift + B3 on the Looper)
                             Count };
 
 // Takeover (shell/takeover.h): a pot or the fader drives its value once it has
@@ -641,6 +642,7 @@ struct UiState {
     // the loop whose clear pad is held on the grid, since when; and the
     // loop whose chain FX Select shows (-1: the selected track's).
     uint8_t loop = 0, looper_view = 0;
+    uint8_t looper_midi_cursor = 0; // the Looper MIDI page's row under the wheel (Shift + B3 on the Looper)
     bool loop_sheet = false;
     uint32_t loop_down = 0;
     bool loop_held = false, loop_grip = false, loop_on_song = false;

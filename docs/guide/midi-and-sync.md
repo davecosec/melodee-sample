@@ -30,12 +30,16 @@ as MIDI passes.
 | Remote sequence CC | Launches a sequence. Value 0 is the first sequence. Default CC 104. |
 | Remote play CC | Off or a CC: a press plays, and stops while playing. See [Example 7](#example-7-start-and-stop-with-a-foot-pedal). |
 | Remote record CC | Off or a CC: a press does what **SEQ RECORD** does |
+| Looper MIDI | On or off: whether the Looper pedal rows are heard |
 | Remote loop CC | Off or a CC: value 1–4 selects L1–L4; a press (64 or more) moves to the next loop |
 | Remote punch CC | Off or a CC: a press does the Looper’s **Push** job (record, close, overdub ⇄ play) |
+| Remote loop play CC | Off or a CC: a press plays a stopped loop on the next boundary, and takes back a queued stop |
+| Remote loop stop CC | Off or a CC: a press stops a playing loop on the next boundary; a recording take closes on its whole bars |
 | Remote overdub CC | Off or a CC: a press punches in or out, only while a loop is playing |
 | Remote undo CC | Off or a CC: a press undoes, then redoes, the last overdub |
 | Remote save CC | Off or a CC: a press saves the project and its loop files |
-| Remote loop target | **One loop** or **All loops**: what punch, overdub and undo act on |
+| Remote loop/punch/play/stop/overdub/undo/save channel | **Remote** or 1–16: the channel each pedal row is heard on. **Remote** uses **Remote channel**, so each pedal can arrive on a channel of its own. |
+| Remote loop target | **One loop** or **All loops**: what punch, play, stop, overdub and undo act on |
 | Remote preset CC | Off or a CC: a knob that steps the selected track's presets. See [Example 6](#example-6-step-presets-with-a-knob). |
 | Remote preset knob | How that knob sends: Absolute, Binary offset, 2's complement, Signed bit or Signed bit 2 |
 | CV/sync out | On or off: clock pulses on the sync output. **CV/sync base** (1–8) and **CV/sync division** (1–24) set how many a quarter note. |
@@ -275,27 +279,34 @@ tracks, so use a pedal other than the sustain pedal, or another channel.
 ### Example 8: control the Looper with foot pedals
 
 Learn each pedal switch as one of the Looper rows, the same way as **Remote
-play CC**: open **MIDI** (**SHIFT** + **Pad 8**), turn to the row, press
-**Push**, then press the pedal. Keep all the Looper CCs on one **Remote
-channel**, and use CC numbers that are not already the track, pattern,
-sequence or transport CCs.
+play CC**: open **MIDI** (**SHIFT** + **Pad 8**) or **Looper MIDI**
+(**SHIFT** + **B3** on the Looper), turn to the row, press **Push**, then press
+the pedal. The row takes the pedal’s CC and channel. Its **channel** row is
+**Remote** (the Remote channel) or 1–16 of its own, so pedals on different
+channels do different jobs; use CC numbers that are not already the track,
+pattern, sequence or transport CCs.
 
 | Pedal switch learned as | A press does |
 | --- | --- |
 | **Remote loop CC** | Moves to the next loop. A controller that sends a value of 1–4 picks L1–L4 instead. |
 | **Remote punch CC** | The Looper’s **Push** job: record, close the take, then overdub ⇄ play |
+| **Remote loop play CC** | Plays a stopped loop on the next boundary; a stop already queued is taken back |
+| **Remote loop stop CC** | Stops a playing loop on the next boundary; a recording take closes on its whole bars |
 | **Remote overdub CC** | Punches in or out, but only on a loop that is already playing |
 | **Remote undo CC** | Undoes the last overdub; the next press redoes it |
 | **Remote save CC** | Saves the project and its loop files |
 
-**Remote loop target** chooses what **punch**, **overdub** and **undo** act
-on: **One loop** (the selected one) or **All loops** (L1–L4). Loop selection
-still works with **All loops**, but the jobs go to every loop; each loop keeps
-its own length, so a 4-bar loop can repeat twice under an 8-bar loop.
+**Looper MIDI** turns every pedal row off without losing its settings.
+
+**Remote loop target** chooses what **punch**, **play**, **stop**, **overdub**
+and **undo** act on: **One loop** (the selected one) or **All loops** (L1–L4).
+Loop selection still works with **All loops**, but the jobs go to every loop;
+each loop keeps its own length, so a 4-bar loop can repeat twice under an 8-bar
+loop.
 
 The Looper must be on (**B3 TURN ON**, or **SHIFT** + **LOOP** held). The
-pedal rows are on **MIDI Config**, so they work from any page, including the
-Looper’s own.
+pedal rows are on **Looper MIDI** and **MIDI Config**, so they work from any
+page, including the Looper’s own.
 
 ### Send program changes
 

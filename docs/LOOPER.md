@@ -159,17 +159,33 @@ loop, pad 1 bottom left:
 
 Mute mode on the Looper: a column's pads mute its loop track, Shift solos.
 
-**MIDI pedals** (2026-12-04): MIDI Config learns five CCs on the Remote
-channel, from any port, acted on the MIDI thread (`shell/midi_io.cpp`,
+**MIDI pedals** (2026-12-04; each on its own channel 2026-12-08): MIDI Config
+learns seven CCs from any port, acted on the MIDI thread (`shell/midi_io.cpp`,
 `shell/looper_jobs.cpp`): **Remote loop CC** (value 1–4 picks L1–L4; a press
-moves to the next loop), **Remote punch CC** (the Push cycle), **Remote
-overdub CC** (punch in/out only while a loop plays), **Remote undo CC**, and
-**Remote save CC** (save the project with its loop files). **Remote loop
-target** makes punch, overdub and undo act on the selected loop or on all
-four. A press is a value of 64 or more; its release does nothing. Source is
-not a pedal row: each loop still picks its own with K1 SOURCE or
+moves to the next loop), **Remote punch CC** (the Push cycle), **Remote loop
+play CC** (a stopped loop plays on the next boundary, and a queued stop is
+taken back), **Remote loop stop CC** (a playing loop stops on the next
+boundary; a recording take closes on its whole bars), **Remote overdub CC**
+(punch in/out only while a loop plays), **Remote undo CC**, and **Remote save
+CC** (save the project with its loop files). Each row has a **Remote loop
+channel**, **Remote punch channel**, **Remote loop play channel**, **Remote
+loop stop channel**, **Remote overdub channel**, **Remote undo channel** or
+**Remote save channel**: **Remote** uses MIDI Config's Remote channel, or 1–16
+puts that pedal on a channel of its own, so several pedals can arrive on one
+jack on different channels. **Looper MIDI** turns them all off. **Remote loop
+target** makes punch, play, stop, overdub and undo act on the selected loop or
+on all four. A press is a value of 64 or more; its release does nothing.
+Source is not a pedal row: each loop still picks its own with K1 SOURCE or
 `melodee-looper source`, so one loop can take the input, another a track,
 another Mix or a hardware input.
+
+**Shift + B3 MIDI** on the Looper (the sheet closed) opens **Looper MIDI** (`pages/looper_midi_page.cpp`):
+the master switch, the Remote channel, the seven pedal CCs, each row's own
+channel and the one/all target on one screen. The wheel picks a row, K1 sets
+it (its card), Minus / Plus step it, Push or B2 LEARN learns a CC from the
+pedal moved (the pedal's channel becomes that row's channel), and B3 CLEAR CC
+sets that row back to Off. Push on **Looper MIDI** turns every pedal row off
+or on. B1 returns to the Looper. The rows are the same ones MIDI Config holds.
 
 Loops keep their own lengths: a take records its set length, and a 4-bar
 loop repeats twice under an 8-bar one rather than being extended. To make a

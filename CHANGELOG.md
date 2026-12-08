@@ -2,6 +2,12 @@
 
 Changes in Melodee for the Akai MPC Sample. Install and update steps, and the notes of earlier versions, are on the [releases page](https://github.com/keremimo/melodee-sample/releases).
 
+## Unreleased
+
+### New
+
+- **Looper MIDI pedals on their own channels.** Each Looper pedal row can stay on the Remote channel or take a channel of its own, and **Remote loop play CC** and **Remote loop stop CC** join punch, overdub, undo and save. **Looper MIDI** (Shift + B3 on the Looper) puts every row on one screen.
+
 ## 0.14.2 (2026-12-10)
 
 ### Changed
@@ -144,7 +150,6 @@ Changes in Melodee for the Akai MPC Sample. Install and update steps, and the no
 - **Knob FX took a plug-in's knobs** (#130). With Knob FX on, **K1**-**K3** on a plug-in's own full page turned the Knob FX effect. They now turn the plug-in's parameters there, and are Knob FX's again when you leave the page.
 - **Soft key labels** (#120). With Sequences Off, **B1** on Roll, Motion and MOD reads **PATTERNS**, as it does on Patterns. On Song, **SHIFT** shows **JAMS** before any jam is kept. Labels no longer move up when you go to a page with page dots. On Patterns, **SHIFT** + **K1** reads **STEPS** and shows the length in sixteenths, so it no longer looks the same as **K1**.
 - **Shift + encoder changed a knob's value** (#119). After a knob was turned, **SHIFT** + encoder fine-edited that knob's value, also on another page and on Sequences, where it should set the sequence's colour. It now fine-edits only a knob turned on the page you are on, and on Sequences always sets the colour.
-
 ## 0.12.0 (2026-12-03)
 
 ### Changed: read this first

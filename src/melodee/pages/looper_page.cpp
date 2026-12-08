@@ -248,7 +248,8 @@ void draw(Paint& p, const Snapshot& s) {
     }
     bool making = on && (!s.looper_on || !v.ready); // the memory is being made
     if (!on || making) h.left.push_back(pill(Icon::Loop, making ? "LOADING" : "LOOPER OFF", making ? colour::amber : colour::mid));
-    SoftKeys keys {{"LOOPS", "MIX", "MORE"}, int(s.ui.looper_view % 2), loop_colour(loop)};
+    SoftKeys keys {{"LOOPS", "MIX", s.ui.shift ? "MIDI" : "MORE"}, int(s.ui.looper_view % 2), loop_colour(loop)};
+    if (s.ui.shift) keys.glyphs[2] = Icon::Din;
     if (!on) { keys = SoftKeys {{"", "", "TURN ON"}}; keys.glyphs[2] = Icon::Power; }
     if (making) keys = SoftKeys {{"", "", ""}};
     bool sheet = on && !making && s.ui.loop_sheet;
@@ -299,6 +300,7 @@ void soft(Context& c, int key) {
     auto& ui = c.ui;
     if (!c.project.looper.on) { if (key == 2) set_looper(c, true); return; }
     if (ui.loop_sheet) { loop_sheet_key(c, unsigned(key)); return; } // BACK, COMMIT, PLAY / STOP; Shift: CLEAR, + NOTE, at once
+    if (ui.shift && key == 2) { c.open(PageId::LooperMidi); return; } // Shift + B3: the Looper's pedal CCs
     if (key == 2) { ui.loop_sheet = true; return; }
     ui.looper_view = uint8_t(key);
 }
