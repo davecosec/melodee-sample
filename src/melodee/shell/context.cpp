@@ -1124,15 +1124,15 @@ void Context::apply(const Binding& b, int value) {
         break;
     }
     case Kind::ChopZoom: ui.chop_zoom = uint8_t(value); ui.chop_zoom_auto = false; ui.chop_focus = uint8_t(b.id % 2); ui.chop_view = {}; break;
-    case Kind::FileJump: ui.files_cursor = uint16_t(value); break;
+    case Kind::FileJump: ui.files_cursor = uint16_t(std::clamp(value, 0, std::max(int(ui.files_count) - 1, 0))); break; // a one-row list's range is 0..1 (issue 147)
     case Kind::BrowseStart: case Kind::BrowseEnd: // Samples' trim sheet (shell/browse_trim.h): heard once it is still
         if (b.id == 0 && browse_set(ui.browse, project, b.kind, value)) ui.browse.heard_at = std::max<uint32_t>(1, now + chop_heard_ms);
         break;
     case Kind::BrowseZoom:
         ui.browse.zoom = uint8_t(value); ui.browse.own_zoom = true; ui.browse.focus = uint8_t(b.id % 2); ui.browse.view = {};
         break;
-    case Kind::PluginJump: ui.plugins_cursor = uint16_t(value); break;
-    case Kind::ProjectJump: ui.project_cursor = uint16_t(value); break;
+    case Kind::PluginJump: ui.plugins_cursor = uint16_t(std::clamp(value, 0, std::max(int(ui.plugins_count) - 1, 0))); break;
+    case Kind::ProjectJump: ui.project_cursor = uint16_t(std::clamp(value, 0, std::max(int(ui.project_rows) - 1, 0))); break;
     case Kind::ProjectSort: ui.project_sort = uint8_t(value); break;
     case Kind::PadFine: pad().fine = int8_t(value); send_pad(ui.track, t.last_pad); record_pad_motion(PadParam::Fine, value); break;
     case Kind::PadPlayMode: pad().play = PadPlay(value); send_pad(ui.track, t.last_pad); break;
