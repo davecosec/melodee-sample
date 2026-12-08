@@ -278,6 +278,10 @@ its files are played as they are. FLAC, Ogg, AIFF and SoundFont samples are
 decoded into `Melodee/Cache` on the card the first time, which can take a
 while for a large library. After that the instrument opens at once.
 
+Up to 256 instrument notes, on all tracks together, read from the card at
+once. Past that, a new note takes the place of the oldest note already
+released, which fades out.
+
 On an instrument pad, Stage's **TRIM** page shows **ZONES**: the
 instrument's key and velocity zones over a keyboard. The key you play
 selects the zone. **K1** selects a zone, **K2** tunes it and **K3** sets its
