@@ -14,6 +14,8 @@ Changes in Melodee for the Akai MPC Sample. Install and update steps, and the no
 - **Audio patterns could not be cleared** (#135). Clearing a pattern of an audio track (**Seq** + **ERASE** + pad) now clears its audio too, and the question says so. **Undo** brings it back.
 - **Sequence pad did not follow a follow action** (#132). When follow actions move the tracks into another sequence, that sequence becomes the one in hand and its pad lights.
 - **Clip Matrix imports: tempo and clip lengths** (#131). With the master tempo off, a Clip Matrix project now opens at its sequence's tempo, not the master tempo the MPC keeps beside it. A clip with Loop on is as long as its loop, not its start to end.
+- **K1 JUMP went past a one-row list** (#147). In a list with one row, on the browser, the plug-in picker and the Project list, turning **K1** right showed `02/1` and **Push** loaded nothing. **K1** now stays on the last row.
+- **Reinstalling an expansion kept changed files** (#146). Installing an updated `.xpn` again skipped every file already on the card at the same size, so a changed mute group or a sample rendered again at the same length did not land. Files are now compared by their contents (CRC-32), and only the changed ones are written.
 
 ## 0.13.1 (2026-12-06)
 
