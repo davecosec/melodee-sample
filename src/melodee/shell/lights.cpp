@@ -296,6 +296,8 @@ void Shell::lights(SurfaceLights& lights, uint32_t now) {
         }
         if (auto note = store_->take_note()) context_.notice(*note); // an MPC 3 or Live Set export's outcome
         if (auto relinked = store_->take_relinked(); relinked && relinked->project == context_.project_path) context_.relink_samples(relinked->found, relinked->missing);
+        if (!start_seen) start_seen = now ? now : 1;
+        if (ui_.starting && (!store_->start_waits() || now - start_seen >= start_most_ms)) ui_.starting = false;
         if (leave_after_save >= 0 && int(store_->saves()) >= leave_after_save && !(library_ && library_->loops_busy())) { // loop files too
             if (!off_after_save) leave.store(true);
             else if (!ui_.exit_saved) { ui_.exit_saved = true; off_saved_at = now; } // the sheet says it is saved, then off

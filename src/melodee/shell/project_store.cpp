@@ -489,7 +489,9 @@ void ProjectStore::scan_sounds() {
 
 std::unique_ptr<LoadedProject> ProjectStore::take_loaded() {
     LoadedProject* l = nullptr;
-    return loaded.pop(l) ? std::unique_ptr<LoadedProject>(l) : nullptr;
+    if (!loaded.pop(l)) return nullptr;
+    start_waiting.store(false, std::memory_order_release);
+    return std::unique_ptr<LoadedProject>(l);
 }
 
 void ProjectStore::view(View& out) const { std::lock_guard<std::mutex> guard(lock); out = known; }
@@ -583,6 +585,7 @@ void ProjectStore::service(Hardware& hardware) {
             scan_sounds();
             scan();
             const auto& resume = !start.empty() && fs::exists(start, error) ? start : last;
+            bool handed = false; // a start project waits in `loaded` for take_loaded()
             if (!started && app_profile().stock_projects && !fs::exists(temp_file, error)) copy_factory_temp(); // none: the stock app's own
             if (!started && app_profile().stock_projects && fs::exists(temp_file, error)) { // the stock app's temp project, as it opens it
                 std::string link;
@@ -593,16 +596,17 @@ void ProjectStore::service(Hardware& hardware) {
                 if (!in || !fs::exists(link, error)) link.clear(); // no file of its own (yet, or any more)
                 auto* l = new LoadedProject {link, {}, read_file(temp_file), false, {}, {}, card_of(root)};
                 if (!l->bytes.empty()) load_stock(*l, temp_file);
-                if (l->bytes.empty() || !loaded.push(l)) delete l;
+                if (l->bytes.empty() || !(handed = loaded.push(l))) delete l;
             } else if (!started && !resume.empty() && fs::exists(resume, error)) {
                 auto* l = new LoadedProject {resume, {}, read_file(resume), false, {}, {}, card_of(root)};
                 if (!l->bytes.empty() && stock_project_path(resume)) load_stock(*l); // an .xpj as itself (app_profile.h)
-                if (l->bytes.empty() || !loaded.push(l)) delete l;
+                if (l->bytes.empty() || !(handed = loaded.push(l))) delete l;
             } else if (!started && app_profile().stock_projects && app_profile().blank_project) { // nothing to reopen: the MPC's blank
                 auto* l = new LoadedProject {{}, {}, app_profile().blank_project(), false, {}, {}, card_of(root)};
                 if (!l->bytes.empty()) load_stock(*l, {}, true);
-                if (l->bytes.empty() || !loaded.push(l)) delete l;
+                if (l->bytes.empty() || !(handed = loaded.push(l))) delete l;
             }
+            if (!started && !handed) start_waiting.store(false, std::memory_order_release); // nothing to open at start
             started = true;
         }
         std::lock_guard<std::mutex> guard(lock);

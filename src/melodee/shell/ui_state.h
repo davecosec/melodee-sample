@@ -120,6 +120,9 @@ struct UiState {
     // A project loading (Context::send_reload): the audio thread parked while it is built, then its samples read.
     // The Loading sheet covers the screen and owns the controls (main volume still turns) until both are done.
     bool loading = false;
+    // The project opened at start not in yet (ProjectStore::start_waits(), at most Shell::start_most_ms): with no boot
+    // animation over it, MelodeeApp::draw() draws no page, so the empty project's pages never show before it.
+    bool starting = false;
     uint32_t loading_since = 0;                 // ms
     uint16_t loading_total = 0, loading_left = 0; // what it has to read (a sample, an instrument's file) and what is not in yet
     // The same apart, as the sheet's rows count them: its samples, and its instruments' files (how many each

@@ -141,6 +141,9 @@ public:
     // with them taken out of it, as the stock app does (core drop_mpc_samples); ABORT leaves the project open as it is.
     void settle_missing(bool resolve);
     std::unique_ptr<LoadedProject> take_loaded(); // a loaded project, if one is waiting
+    // Any thread: the project opened at start not handed over by take_loaded() yet (false too once the store found
+    // none to open). An app without the boot animation draws no page meanwhile (shell/ui_state.h starting).
+    bool start_waits() const { return start_waiting.load(std::memory_order_acquire); }
     // A free name in the folder in view: "Project 3", or "<base> copy".
     std::string free_path(const std::string& base) const;
 
@@ -238,6 +241,7 @@ private:
     void write_settings(std::error_code& error);
     void scan_sounds();
     bool started = false;
+    std::atomic<bool> start_waiting {true};
     unsigned ticks = 0;
     // Service thread: what scan() read out of each project file, by its path, kept while the file's time and size
     // stand, so a scan does not parse every project of the folder again.

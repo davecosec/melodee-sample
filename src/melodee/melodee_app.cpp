@@ -589,6 +589,7 @@ void MelodeeApp::draw(juce::Graphics& g) {
     ui::use_face(ui::palette().face >= 0 ? unsigned(ui::palette().face) : frame->ui.settings.font); // LCD sets its own
     ui::Paint p(g);
     g.fillAll(ui::colour::bg);
+    if (!booting && frame->ui.starting) return; // the start project not in yet: no page of the empty one (ui_state.h)
     page_spec(frame->ui.page).draw(p, *frame);
     draw_overlays(p, *frame);
     if (booting) boot.draw(g, now); // its fade out, over the app; nothing once it has ended

@@ -115,7 +115,7 @@ public:
     Context& context() { return context_; }
     // The app's sample library (service thread); the shell follows its changes.
     void set_library(SampleLibrary* library) { library_ = library; context_.library = library; }
-    void set_store(ProjectStore* store) { store_ = store; context_.store = store; }
+    void set_store(ProjectStore* store) { store_ = store; context_.store = store; ui_.starting = store != nullptr; }
     void set_input(InputRoute* input) { input_ = input; context_.input = input; }
     void set_plugins(PluginRack* plugins) { context_.plugins = plugins; } // the app's plug-in rack (plugin/plugin_rack.h)
     void set_printer(PrintEngine* printer) { context_.printer = printer; } // the app's print engine (shell/print_engine.h)
@@ -236,6 +236,8 @@ private:
     void usage_tick(uint32_t now); // MIDI thread, from lights(): the page, the lesson, edits kept, the lines to the card
     void autosave_tick(uint32_t now); // MIDI thread, from lights()
     ProjectStore* store_ = nullptr;
+    uint32_t start_seen = 0; // when lights() first ran (ms): UiState::starting ends start_most_ms after it at the latest
+    static constexpr uint32_t start_most_ms = 15000; // no card, or a store that never looks: the pages after all
     InputRoute* input_ = nullptr;
     CardLink card_link;
     UpdateLink update_link;
