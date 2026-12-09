@@ -475,8 +475,8 @@ std::array<Binding, 3> mixer_cards(const Project& project, const UiState& ui, bo
     }
     shift_row = second;
     switch (block) {
-    case 1: { // EQ: the group's three bands
-        if (shift_row) return {};
+    case 1: { // EQ: the group's three bands; Shift: the strip's TRIM and WIDTH (the input's trim is on INPUT, the master's on its fader)
+        if (shift_row) return {kind == ChannelKind::Input || kind == ChannelKind::Master ? Binding {} : strip(StripPart::Trim), strip(StripPart::Width), Binding {}};
         const unsigned g = ui.mixer_eq_group % 3;
         return {strip(eq_part(g * 3)), strip(eq_part(g * 3 + 1)), strip(eq_part(g * 3 + 2))};
     }

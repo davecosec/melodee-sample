@@ -136,6 +136,10 @@ and 16 kHz, each ±12 dB. **K1**–**K3** set three bands at a time:
 
 ![EQ](../images/screens/mixereq.png)
 
+**SHIFT** + **K1** sets the channel's trim (before the EQ) and **SHIFT** +
+**K2** its width. On the input and the master, **SHIFT** + **K1** does
+nothing: the input's trim is **INPUT**'s **K1**, the master's is its fader.
+
 The curve shows the nine bands; the three in hand are shaded and drawn in
 the knobs' colours. Behind the curve, in grey, is what the channel plays
 now. Push the encoder to turn the EQ off or on; its values are kept. A band

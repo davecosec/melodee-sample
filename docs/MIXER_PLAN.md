@@ -220,13 +220,13 @@ Knobs by block:
 | Block | K1 | K2 | K3 | SHIFT + K1 | SHIFT + K2 | SHIFT + K3 |
 | --- | --- | --- | --- | --- | --- | --- |
 | SENDS | Send A | Send B | Send C | Pan | Output | Send D |
-| EQ (per group) | band 1 | band 2 | band 3 | – | – | – |
+| EQ (per group) | band 1 | band 2 | band 3 | Trim | Width | – |
 | COMP | Amount | Ratio | Speed | Key | Mix | Gain |
 | FX (the lit effect) | its first row | | | its second row | | |
 | INPUT | Trim | Monitor | Record | – | – | – |
 | Master COMP | Attack | Release | Amount | – | – | In Boost |
 
-Width is in the Menu.
+On the input and the master, **SHIFT** + **K1** on EQ is empty: the input's trim is INPUT's **K1**, the master's is its fader.
 
 ## What goes away, and where it went
 

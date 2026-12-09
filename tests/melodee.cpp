@@ -9940,6 +9940,27 @@ void track_move() {
         CHECK(!mixer_cards(*project, m, false)[0].bound()); // B1: its FX, an empty chain (the plus)
         m.mixer_block = 1;
         CHECK(mixer_cards(*project, m, false)[0].kind == Binding::Kind::Strip); // B2: its EQ
+        { // EQ's Shift row: K1 TRIM, K2 WIDTH of the strip; the input and the master: WIDTH only (their trim is on INPUT,
+          // the fader)
+            auto part = [](unsigned n, StripPart p) { return int(n << 8 | unsigned(p)); };
+            UiState e = m; e.mixer_block = 1;
+            for (unsigned n : {unsigned(bus_chain(1)), unsigned(strip_sub(2))}) {
+                pick_other(e, n);
+                auto eq = mixer_cards(*project, e, true);
+                CHECK(eq[0].kind == Binding::Kind::Strip && eq[0].id == part(n, StripPart::Trim));
+                CHECK(eq[1].kind == Binding::Kind::Strip && eq[1].id == part(n, StripPart::Width) && !eq[2].bound());
+            }
+            project->tracks[6].engine = EngineKind::Sampler; project->tracks[6].strip.width = 70;
+            UiState tr = e; tr.mixer_bank = 0; tr.track = 6;
+            auto eq = mixer_cards(*project, tr, true);
+            CHECK(eq[0].id == part(6, StripPart::Trim) && eq[1].id == part(6, StripPart::Width) && eq[1].value == 70);
+            CHECK(mixer_cards(*project, tr, false)[0].id == part(6, StripPart::Eq0)); // without Shift: the bands
+            for (unsigned n : {unsigned(strip_input), unsigned(master_chain)}) {
+                pick_other(e, n);
+                auto own = mixer_cards(*project, e, true);
+                CHECK(!own[0].bound() && own[1].id == part(n, StripPart::Width));
+            }
+        }
         m.mixer_block = 0;
         pick_other(m, strip_input);
         CHECK(fader_job(*project, m).binding.kind == Binding::Kind::RecGain);
