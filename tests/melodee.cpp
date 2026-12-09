@@ -122,6 +122,7 @@
 #include "melodee/model/sound_file.h"
 #include "melodee/shell/sound_list.h"
 #include "melodee/shell/key_pick.h"
+#include "melodee/shell/knob_fx_names.h"
 #include "melodee/ui/card_rows.h"
 #include "melodee/shell/button_jobs.h"
 #include "melodee/shell/page_stack.h"
@@ -4343,6 +4344,15 @@ void performance_effects() {
     CHECK(std::string(knob_fx_entry(0).name) == "Delay" && std::string(knob_fx_entry(27).name) == "Tape Emulator");
     CHECK(knob_fx_entry(8).kind == EffectKind::Filter && knob_fx_entry(8).param == 2 && knob_fx_entry(8).value == 2); // HP Filter
     for (unsigned e = 0; e < knob_fx_count(); ++e) CHECK(effect_info(knob_fx_entry(e).kind).built);
+    // D12-A: Knob FX shows the chain picker's names, a filter entry with its type, each name once; the stock profile
+    // keeps the MPC's.
+    CHECK(knob_fx_name(4) == "Room" && knob_fx_name(6) == "Reverb" && knob_fx_name(8) == "Filter HPF2" && knob_fx_name(9) == "Filter LPF2"
+          && knob_fx_name(11) == "Compressor" && knob_fx_name(15) == "Gate" && knob_fx_name(0) == "Echo");
+    for (unsigned e = 0; e < knob_fx_count(); ++e)
+        for (unsigned o = e + 1; o < knob_fx_count(); ++o) CHECK(knob_fx_name(e) != knob_fx_name(o));
+    app_profile().stock_knob_fx = true;
+    CHECK(knob_fx_name(4) == "Reverb Small" && knob_fx_name(8) == "HP Filter");
+    app_profile().stock_knob_fx = false;
     // New formats.
     ParamInfo ms {"LEFT", 0, 250, 0, Format::Ms}, hz {"LOW CUT", 20, 1000, 0, Format::Hertz}, sec {"TIME", 10, 100, 0, Format::Seconds};
     CHECK(show(ms, 12).value == "12" && show(ms, 12).unit == "ms" && show(hz, 1000).unit == "kHz" && show(sec, 25).value == "2.5");

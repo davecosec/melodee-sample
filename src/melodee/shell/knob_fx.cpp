@@ -12,6 +12,7 @@
 #include "melodee/engine/stock_knob_fx.h"
 #include "melodee/shell/app_profile.h"
 #include "melodee/shell/context.h"
+#include "melodee/shell/knob_fx_names.h"
 #include "melodee/shell/sample_library.h"
 #include "melodee/shell/stock_vst2.h"
 #include "melodee/plugin/plugin_rack.h"
@@ -40,7 +41,7 @@ void Context::knob_fx_button() {
         if (!k.kind) knob_fx_load(k.choice);
         ui.knob_cursor = k.choice;
         if (!stock_controls()) open(PageId::KnobFx); // the stock app: K1-K3 take the effect, the page stays
-        notice(std::string("Knob FX: ") + knob_fx_entry(k.choice).name);
+        notice("Knob FX: " + knob_fx_name(k.choice));
     } else {
         if (ui.page == PageId::KnobFx && !stock_controls()) back();
         notice("Knob FX off");

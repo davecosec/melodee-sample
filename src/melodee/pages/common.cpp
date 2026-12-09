@@ -22,6 +22,7 @@
 #include "melodee/engine/punch.h"
 #include "melodee/engine/arp.h"
 #include "melodee/engine/effect_info.h"
+#include "melodee/shell/knob_fx_names.h"
 #include "melodee/engine/engine_info.h"
 #include "melodee/engine/macros.h"
 #include "melodee/engine/take_recorder.h"
@@ -1102,7 +1103,7 @@ void frame(ui::Paint& p, const Snapshot& s, const ui::SoftKeys& keys, const ui::
     bool knob_fx = std::any_of(cards.begin(), cards.end(), [](const ui::KnobCard& c) { return c.knob_fx; });
     if (knob_fx && s.ui.page != PageId::KnobFx) { // the pots are Knob FX's: the header names its effect first
         auto shown = header;
-        auto name = juce::String(knob_fx_entry(s.project.knob_fx.choice).name).toUpperCase();
+        auto name = juce::String(knob_fx_name(s.project.knob_fx.choice)).toUpperCase();
         shown.left.insert(shown.left.begin() + std::min<size_t>(shown.lead, shown.left.size()), ui::chip(ui::Icon::Knob, name, ui::colour::text)); // after the states and the pads chip
         ui::header(p, shown);
     } else {
