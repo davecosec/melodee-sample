@@ -124,7 +124,10 @@ sample shows the tuner too; a multisampled instrument does not.
 **PLAY**: **K1** Mono or Poly, **K2** mute group, **K3** start offset.
 **SHIFT** + **K2**: Pad Link. **SHIFT** + **K3**: loop crossfade. New pads
 are Mono: a new hit stops the pad's last one, also in 16 Levels. Set Poly
-to play chords. An instrument loaded on an empty pad is Poly.
+to play chords. An instrument loaded on an empty pad is Poly. Under the
+waveform three panels show the settings: **VOICES** one head for Mono, four
+for Poly; **MUTE GROUP** the bank's pads, the group's pads lit and this pad
+white; **OFFSET** a ruler of a sixteenth note with the start offset marked.
 
 **COLOUR**: the bank's pads, each in its colour; the last pad you hit has
 a ring. **K1** or the encoder changes that pad's colour: **Track** (the
@@ -139,13 +142,15 @@ colours on every kit page.
 mode (Beats, Tones or Tape), **K3** how pitch follows. Only the kit's loops
 follow, samples with a steady beat; drum hits, even long ones such as a
 cymbal, keep their speed. To fit a pad with no steady beat, set its Warp.
+The light on **B2** is lit while the kit follows.
 
 ![FOLLOW](../images/screens/stagekitfollow.png)
 
 **CLOUD**: the selected pad plays as a grain cloud. Each pad has its own
 Cloud settings. **K1** position,
 **K2** grain size, **K3** density. **SHIFT** + **K1** scan, **SHIFT** +
-**K2** spread, **SHIFT** + **K3** Cloud on or off.
+**K2** spread, **SHIFT** + **K3** Cloud on or off. The light on **B2** is
+lit while the pad plays as a cloud.
 
 ![CLOUD](../images/screens/stagekitcloud.png)
 

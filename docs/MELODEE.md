@@ -363,7 +363,11 @@ beat; the meters show the mix.
     the band draws both curves, the one the pots set solid, the other dashed. While the pad sounds each of its
     voices draws a head on the waveform (the four newest; the newest with
     its wake, older ones at half), a voice cut by Mono or a mute group fading
-    out over 60 ms, and PLAY counts them ("3 VOICES"). Reversed, the head runs
+    out over 60 ms, and PLAY counts them ("3 VOICES"). PLAY (Full, not the stock app's Sample mode) gives the
+    waveform two thirds of the picture and draws its three cards under it: VOICES one head (Mono) or four (Poly),
+    MUTE GROUP the bank's pads as a 4 x 4 grid with the group's lit and the pad in hand white, OFFSET a sixteenth's
+    ruler with its quarters and the offset marked. FOLLOW and CLOUD light B2's LED while on (no header pill; the
+    stock app's Sample mode keeps the pills). Reversed, the head runs
     right to left; looping, a ghost stays a moment at the place it left, the
     loop flag lights as it goes round, and TRIM counts the passes. On CLOUD
     each grain of a held pad's cloud is a short pill in K2's shade from where
@@ -378,10 +382,12 @@ beat; the meters show the mix.
     under it, and the last four seconds of notes sent as a roll underneath;
     K1 port and K2 channel on the cards. PROGRAM:
     bank MSB, bank LSB and program (each Off until set), sent on a change
-    and when the track loads. CC: three controllers on K1–K3 with their
-    General MIDI names (74 Brightness, 71 Resonance, 1 Mod wheel at first),
+    and when the track loads; the picture is the 128 programs, sixteen a row, every eighth a shade up, the one
+    sent lit in the track's colour (none lit for Off); the numbers are the cards'. CC: three controllers on K1–K3,
+    each over its card as its General MIDI name (74 Brightness, 71 Resonance, 1 Mod wheel at first) and a fader of
+    its level; the numbers are the cards'.
     Shift + K picks a controller's number; they go out on a turn and record
-    as Motion.
+    as Motion. ARP and CHORD light B2's LED while on (no ✓ ON / OFF pill; the stock app's controls keep it).
   - **An empty track**: a carousel in two steps as on the MPC
     (`shell/new_track.h`), animated as the wheel moves: the types Drum,
     Keygroup, Plugin, MIDI; Push on Drum or MIDI opens its sources, B1 BACK
@@ -516,7 +522,9 @@ beat; the meters show the mix.
   P3, the file's `LVCF`), so the pattern plays that note at that cutoff
   (the pad's filter, Classic where it has none), as it was heard.
   Shift + 16 Levels goes round the types too. The pad lights show the
-  levels. − / + (16 Levels held) move Scale an octave (a synth's pads with
+  levels, and so does Pads while 16 Levels is on (not the stock app's 16 Levels, not Zones or Chords): Velocity
+  and Filter cells a ramp fill with the value, Tune the signed semitones (+3 st), Scale the note name (from the
+  sample root), the cell last hit lit. − / + (16 Levels held) move Scale an octave (a synth's pads with
   the track; a kit three down to five up, kept with the track), and a
   kit's Tune too.
   On a kit pad (no arp), a MIDI keyboard plays that pad on every key
@@ -673,9 +681,10 @@ hold to steer, Shift + Seq to zoom in**.
   pads light at once as the track's patterns in the bank in view (playing
   bright, queued blinking, with notes faint, empty dark) and the bank
   lights show that bank; after 0.3 s the **Sequence sheet** shows them as the
-  pads sit and beside them the chain: what plays now, over what comes next,
-  over what follows (a chain of more than three adds a count; each chained
-  pad carries its place), the tempo under them. Let go within 0.3 s with
+  pads sit and beside them the tempo: the cells say what plays (lit), what
+  waits (blinking) and a chain's order (each chained pad carries its place);
+  under the tempo only what the cells cannot say, NOW OFF for a track off in
+  the sequence in hand and OWN for a track on a pattern of its own. Let go within 0.3 s with
   nothing touched: a tap. While held:
   - a pad launches that pattern of the selected track (on its bar, Launch;
     stopped, at once); an empty one starts as long as the one playing. More pads
@@ -705,7 +714,7 @@ hold to steer, Shift + Seq to zoom in**.
   1 bottom left, pad 13 top left), so a cell is the pad that launches it.
   Each cell: the pattern number, ▶ while it plays, NEXT (a blinking ring)
   while it waits for its bar, tinted when it has notes, an arrow for a
-  follow action, an amber dot for a sequence with a tempo of its own, and a
+  follow action, a dot for a sequence with a tempo of its own, and a
   small dot for each other track in view (a ring: that track has notes in
   this pattern; filled: it plays it). Right: the eight tracks in view, each
   with ▶ and the pattern it plays and a progress bar (– when nothing
@@ -729,7 +738,8 @@ hold to steer, Shift + Seq to zoom in**.
   variation sheet: Thinner (the weakest notes by where they fall in the
   bar and how hard), Busier (a kit: softer hits beside a lane's; a line:
   passing notes in the project's key), Humanised, Reversed, Octave up and
-  down (not on a kit); the wheel picks, K1 the amount of the first three,
+  down (not on a kit), as a card sheet with the knob strip kept in view and
+  its title the pattern it makes (Into A3); the wheel picks, K1 the amount of the first three,
   B3 DO IT or Push makes it into the next empty pattern, which plays from
   the next bar (one undo); B1 BACK.
 - **Sequences setting** (Settings > SEQ > Sequences, `Settings::sequences`, key `sequences`, Off by default): Off is
@@ -1241,8 +1251,9 @@ B2 ALL lights every pattern with notes (again: none). K1 TAP: Post FX
 the print). K2 TAIL: Loop (two passes printed, the second kept, so a tail
 wraps into the start), Ring (one pass, then its tail until it falls
 silent, 10 s at most) or Cut (one pass). K3 is empty. Beside the pads:
-how many patterns are lit, what the prints take on the card, and the
-share of a block the track takes now (what freezing saves). B1 CANCEL,
+CARD, a bar of the card's used space with the prints' share in ice and
+their size in MB, and CPU, a bar of the track's load with the part freezing
+saves in ice and how much (−22 %); the cells count the lit patterns. B1 CANCEL,
 B3 FREEZE (Push too), Shift + B3 DEEP FREEZE (below). On a frozen track
 Shift + B1 UNFREEZE plays it live again at once (a deep-frozen one thaws)
 and closes the sheet; with no pattern lit B3 reads UNFREEZE and does the
@@ -2756,11 +2767,29 @@ while following.
   a synth, as Melodee Poly, PD and Chip turn into vibrato and brightness;
   off in Settings.
 - **Text size**: nothing on screen is drawn under 11 px (`ui::type::floor`
-  in `ui/tokens.h`; labels 11, body 13, lists 15, knob values 22), so the
+  in `ui/tokens.h`; labels 11, body 13, lists 15, knob values 22, and
+  `type::hero` 28 for the one big word or number a picture is about: a
+  preset's or progression's name, a chord, the tempo dial, a plug-in's
+  value), so the
   320 × 240 panel reads at arm's length. Text is never cut: where a page
   runs out of room it shows fewer things at a time (the mixer seven channels,
   Song six lanes, FX chains three devices), or a long
   capitalised name turns to title case in a narrow cell.
+- **One fact once**: a number that is the difference or count of numbers
+  already on screen (a kept or slice length, a list count, a zone count) is
+  not drawn; a setting a card shows is not said again in the header or the
+  picture. An on/off page setting is the LED on its page key (FOLLOW, CLOUD,
+  ARP, CHORD); an on/off card on a card sheet has an LED after its word
+  (ACCENT, SLIDE, TIE, BYPASS, TRANSPORT, PATTERN, OPEN AT START). The stock
+  app's looks (sample-purist) keep its words and pills.
+- **Colour roles**: amber is for waiting (a launch due, count-in, the
+  pattern edited while another plays, unsaved, a preset due); red is for
+  recording and for an ask that loses something (an ask that loses nothing,
+  such as New project with the project saved first or an update, has a white
+  ring); ice is a print or a freeze. Auto Sample and Stems, render jobs that
+  freeze nothing, use the track's colour. A state told by colour also has a
+  shape, for the LCD palette's one ink: the edited pattern's chip with no ▶
+  part (its track off) is an outline while apart.
 
 ## Sound engines
 

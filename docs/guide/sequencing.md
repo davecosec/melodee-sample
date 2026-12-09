@@ -145,7 +145,9 @@ track's place in its pattern, also on a track at another speed.
 
 - Turn the encoder to pick Thinner, Busier, Humanised, Reversed, Octave up
   or Octave down. Octave up and Octave down are not available on a kit.
-- **K1** sets the amount of Thinner, Busier and Humanised.
+  The sheet's title names the pattern the result goes into (**Into A3**).
+- **K1** sets the amount of Thinner, Busier and Humanised. Its card stays in
+  view under the sheet.
 - Push the encoder or press **B3** (**DO IT**) to write the result into the
   next empty pattern. It plays from the next bar. **B1** (**BACK**) closes
   the sheet.
@@ -194,12 +196,12 @@ on Patterns:
 - **SAMPLE RECORD** freezes or thaws patterns. See
   [Freeze a track](tracks.md#freeze-a-track).
 
-After 0.3 seconds the sheet shows the selected track's patterns: what plays
-now (**NOW**), what plays next (**NEXT**) and the tempo. With a chain,
-**AFTER** shows what follows, and a small number on a pad shows its place in
-the chain. With **SHIFT** held the sheet shows the sequences, and **OWN**
-shows a track that is not on the pattern the sequence in hand keeps for it.
-**NOW** shows **OFF** for a track that is off.
+After 0.3 seconds the sheet shows the selected track's patterns and the
+tempo. The pattern that plays is lit, the one that plays next blinks, and
+with a chain a small number on a pad shows its place in the chain. With
+**SHIFT** held the sheet shows the sequences, and **OWN** shows a track that
+is not on the pattern the sequence in hand keeps for it. **NOW** **OFF**
+shows a track that is off in the sequence in hand.
 
 ![SEQ held: the sheet](../images/screens/seqchain.png)
 
@@ -278,7 +280,8 @@ into the song. See [Record into the song](song.md#record-into-the-song).
 The header of Roll, Motion and Step Edit names the pattern they edit
 (**B4**). While the track plays another pattern (a launch waits for the
 pattern's end), it is amber, and beside it ▶ and the pattern you hear:
-**B4** **▶A1**. The cards
+**B4** **▶A1**. On a track that is off the chip has no ▶ part and is drawn
+as an outline. The cards
 that belong to one pattern name it too: **B4 LENGTH**, **B4 Q**.
 
 A MIDI keyboard playing the track writes notes on Roll and Step Edit as the
@@ -304,7 +307,8 @@ Roll is a piano roll. On a kit, each row is a pad.
 - **ERASE** pressed alone deletes the note under the cursor. **ERASE** + pad
   deletes every note of that pad's key (one undo).
 - Push the encoder for the note sheet: accent, slide, tie and delete as
-  cards. Turn the encoder to pick one and push it. **B1** closes it.
+  cards. A light after a card's word is lit while the note has it. Turn the
+  encoder to pick one and push it. **B1** closes it.
 - Press **ROLL** again for the note's **TRIG** cards: **K1** ratchet, **K2**
   ramp, **K3** trig condition, as on Step Edit. Press **ROLL** again to go
   back.

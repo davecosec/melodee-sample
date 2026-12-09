@@ -310,7 +310,8 @@ track's Stage **FX** shows the track's chain.
 - Push the encoder on the **+** to open the effect picker. Choose a family,
   then an effect.
 - Push the encoder on an effect to open its sheet: change, presets, bypass,
-  move and remove as cards, with bypass picked. Turn the encoder to pick one
+  move and remove as cards, with bypass picked. The light after **BYPASS**
+  (and **TRANSPORT**) is lit while it is on. Turn the encoder to pick one
   and push it. **B1** closes it. A plug-in effect's sheet also has
   **TRANSPORT**: whether the plug-in hears **PLAY** and **STOP** (see
   [Plug-in effects](plug-ins.md#plug-in-effects)).

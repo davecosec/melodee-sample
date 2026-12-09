@@ -78,7 +78,8 @@ In the list:
   drive keeps its own folder and row.
 - Push the encoder or press **B3** on a project to open its sheet. Its jobs
   are cards. The open project has Save, Save as new, Rename, Duplicate,
-  Move to folder, New folder here, Open at start and Delete. Another
+  Move to folder, New folder here, Open at start (a light after the word
+  is lit while it opens at start) and Delete. Another
   project has Load and **Load kit** (no patterns) first, which loads its
   first kit onto the selected track.
 - Save (or Load) is picked when the sheet opens. Turn the encoder to pick

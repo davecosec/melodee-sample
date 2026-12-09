@@ -52,13 +52,14 @@ The track's level, pan and sends are on the [mixer](mixer-and-effects.md#the-mix
 1/64T), **K3** octaves (1–4). **SHIFT** + **K1** gate, **SHIFT** + **K2**
 turns the arpeggiator on or off, **SHIFT** + **K3** hold. The arpeggiator is separate from
 **NOTE REPEAT**: Note Repeat plays every pad held together on each step.
+The light on the page's key is lit while the arpeggiator is on.
 
 ![ARP](../images/screens/stagearp.png)
 
 **CHORD**: one pad plays a chord from the scale. **K1** type (Triad, Dia 7,
 Sus2, Sus4, Power, Dia 9), **K2** voicing (Close, Open, Drop 2, Spread),
 **K3** inversion. **SHIFT** + **K1** turns chords on or off. **SHIFT** +
-**K3** hold.
+**K3** hold. The light on the page's key is lit while chords are on.
 
 ![CHORD](../images/screens/stagechord.png)
 
@@ -368,7 +369,9 @@ USB device by name), **K2** channel. The picture shows the notes going out.
 ![DEVICE](../images/screens/stagemidi.png)
 
 **PROGRAM**: bank MSB, bank LSB and program number. Melodee sends them
-when they change and when the track loads. **Off** sends none.
+when they change and when the track loads. **Off** sends none. The picture
+shows the 128 programs, sixteen a row, with the one sent lit; the cards say
+the numbers.
 
 **EDIT** (**B3**): every page of the MIDI track (see
 [Edit pages on a MIDI track](#edit-pages-on-a-midi-track)). Press **SAMPLE**
@@ -376,7 +379,8 @@ to go back to Stage.
 
 **CC**: three MIDI CCs on **K1**–**K3**. **SHIFT** + knob sets what the
 knob sends: a CC number, a 14-bit CC, pitch bend, channel pressure or an
-NRPN. Knob moves record as Motion.
+NRPN. Knob moves record as Motion. Each controller shows its General MIDI
+name over a bar of its level; the cards say the numbers.
 
 ![CC](../images/screens/stagemidicc.png)
 

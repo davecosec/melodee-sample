@@ -139,8 +139,10 @@ chain. This saves CPU. The pads still play the sound live.
 
 ![The PRINT sheet](../images/screens/print.png)
 
-Beside the pads the sheet shows how many patterns are lit, the space the
-prints take on the card, and the CPU the freeze saves. While the prints
+Beside the pads two bars show the card and the CPU. **CARD**: the card's
+used space, with the part the prints take in ice and their size in MB.
+**CPU**: the track's load, with the part the freeze saves in ice and how
+much that is (**−22 %**). While the prints
 are made, **B1** (**CANCEL**) calls them off. The track plays live until the
 prints are ready, then switches on a bar line.
 
