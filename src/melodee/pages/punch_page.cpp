@@ -45,8 +45,7 @@ void punch_draw(Paint& p, const Snapshot& s) {
     unsigned bank = s.project.punch_bank % punch_banks;
     int selected = s.ui.punch_selected, at = selected >= 0 ? s.ui.engaged_at(selected) : -1;
     bool latched = at >= 0 && s.ui.engaged[size_t(at)].latched;
-    Header h = header_of(s);
-    h.left.push_back(pill("PAD FX"));
+    Header h = header_of(s); // the pads chip names the page: PAD FX (shell/pad_job.h)
     h.left.push_back(pill(bank_name(bank), bank == 2 ? c : colour::mid));
     // Shift + B3 quantize off: the magnet says OFF (as Patterns' Rec Quantize), on the right (two chips at most on the left).
     if (!s.project.punch_quantize) h.right.push_back(pill(Icon::Magnet, "OFF", colour::dim));

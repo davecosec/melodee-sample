@@ -23,6 +23,7 @@ Changes in Melodee for the Akai MPC Sample. Install and update steps, and the no
 - **Sequence names cut short**. A cell on Sequences showed the first letters of a long name ("BREA" for BREAK). A cell now shows its name only when it fits whole; the sequence in hand is named in full beside the grid.
 - **Pad names shortened**. Long pad names lost letters ("Brk 5" for Break 5) on Pads, in the header and in the other pad grids. Names are now whole, on two lines where one is too short. A muted pad keeps its name, dimmed, with a speaker-off mark in place of MUTE.
 - **New-track cards cut mid-word**. On an empty track's Stage, the cards either side of the one in hand showed parts of words at the screen's edge ("ut jack", "Keygrou"). Their words now fade out before the edge; the glyph stays.
+- **PAD FX named twice**. The PAD FX header read PAD FX PAD FX. It now names the page once, with the effect bank beside it.
 
 ## 0.13.2 (2026-12-08)
 
