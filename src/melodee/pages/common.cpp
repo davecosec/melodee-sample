@@ -117,6 +117,10 @@ ui::HeaderItem bank_pill(const Snapshot& s) {
                     ui::colour::text);
 }
 
+ui::HeaderItem key_pill(const Snapshot& s) {
+    return ui::pill((juce::String(note_letter(s.project.root % 12)) + " " + scales()[s.project.scale % scales().size()].name).toUpperCase());
+}
+
 // The pattern the editors and the pattern cards edit: in the track's colour, amber while another one plays, and then
 // (step 10: a launch waiting for the pattern's end) the one heard beside it, a play glyph and its name: B5 ▶A1.
 ui::HeaderItem edit_pattern_chip(const Snapshot& s) {

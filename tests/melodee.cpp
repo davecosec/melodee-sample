@@ -5800,7 +5800,8 @@ void projects_and_polish() {
         t.chord_type = 5;
         CHECK(chord_notes(*p, t, 0, keys) == 4 && keys[3] == 74); // Dia 9
     }
-    // The project's key on a kit: Shift + K1 / K2 on Pads and Tempo; 16 Levels of type Scale on K2 / K3, even on an empty pad.
+    // The project's key on a kit: 16 Levels of type Scale on K2 / K3, even on an empty pad. Pads and Tempo only show it
+    // (D3: its two homes are Keys and 16 Levels SCALE), so their Shift row has none.
     {
         auto p = std::make_unique<Project>();
         auto bank = std::make_unique<PatternBank>();
@@ -5812,7 +5813,7 @@ void projects_and_polish() {
         for (PageId page : {PageId::Pads, PageId::Tempo}) {
             ui.page = page;
             auto shifted = page_bindings(*p, ui, pattern, true);
-            CHECK(shifted[0].kind == K::Root && shifted[1].kind == K::Scale && shifted[1].max == int(scales().size()) - 1);
+            for (const auto& b : shifted) CHECK(b.kind != K::Root && b.kind != K::Scale);
         }
         // 16 Levels held, on any page (no page of its own): K1 the type; of type Scale K2 the root and K3 the scale,
         // of the others the two ends. Let go, the page's own cards; of type Loop, none of its own.

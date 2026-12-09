@@ -26,7 +26,8 @@ void draw(Paint& p, const Snapshot& s) {
     char hand[4]; pad_label(track.last_pad, hand);
     auto hand_name = track.pads[track.last_pad % sampler_pads].used() ? pad_name(s, track.last_pad % sampler_pads) : juce::String("Empty");
     h.left.push_back(chip(juce::String(hand) + " " + hand_name, colour_of(s)));
-    auto bank_pill = pill(juce::String("BANK ") + char('A' + bank));
+    // Shift held: the project's key instead (D3: shown here, set on Keys and 16 Levels SCALE)
+    auto bank_pill = s.ui.shift ? key_pill(s) : pill(juce::String("BANK ") + char('A' + bank));
     bank_pill.spare = true; // a long sample name keeps its room: the bank lights say the bank too
     h.left.push_back(bank_pill);
     h.right.push_back(tag_of(s, s.ui.track));

@@ -2594,6 +2594,10 @@ const Preview previews[] {
          s.ui.page = PageId::Project; s.playing = true; s.ui.project_list = true; s.ui.project_cursor = 3; s.ui.move_open = true; s.ui.move_cursor = 1;
          preview_projects(s);
      }},
+    {"tempolongkey", [](Shell&, Snapshot& s) { // a long key and a long project name: the name gives way (D3)
+         s.ui.page = PageId::Tempo; s.project.root = 6; s.project.scale = 22; // F# 8-TONE SPAN
+         std::snprintf(s.project.name, sizeof(s.project.name), "%s", "Late Night Session Nine");
+     }},
     {"tempo", [](Shell&, Snapshot& s) { s.ui.page = PageId::Tempo; s.playing = true; s.ticks = ticks_per_quarter; s.ui.settings.click = 1; s.project.swing = 54; s.ui.turning = 0; s.ui.turned_at = s.now; }},
     {"captured", [](Shell&, Snapshot& s) { // Shift + Seq Record on Patterns (capture C): P3 took the last bars, the undo keys a moment
          s.ui.page = PageId::Patterns; s.ui.track = 0; s.playing = true;
@@ -3067,7 +3071,7 @@ const Preview previews[] {
     {"shiftkit", [](Shell&, Snapshot& s) { // a kit track on Pads: Save sample, Reverse, Copy pad; metronome on Rec
          s.ui.page = PageId::Pads; s.ui.track = 3; s.ui.shift = true; s.ui.settings.click = 2;
      }},
-    {"shifttempo", [](Shell&, Snapshot& s) { // Shift held on Tempo: the project's key
+    {"shifttempo", [](Shell&, Snapshot& s) { // Shift held on Tempo: no Shift row, the key only in the header (D3)
          s.ui.page = PageId::Tempo; s.ui.shift = true; s.project.root = 0; s.project.scale = chromatic_scale;
      }},
     {"levelsoctave", [](Shell&, Snapshot& s) { // 16 Levels by Tune on an instrument's pad, + pressed once: an octave up

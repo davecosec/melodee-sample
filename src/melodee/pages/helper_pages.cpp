@@ -24,7 +24,11 @@ void tempo_draw(Paint& p, const Snapshot& s) {
     // Push: BPM per pattern (each pattern number its own tempo, the one launched last leading) or one for the project.
     h.left.push_back(pill(s.project.seq_tempo ? juce::String(pattern_name(s.ui.lead_pattern)) : juce::String("PROJECT"),
                           s.project.seq_tempo ? colour::text : colour::mid));
-    h.right.push_back(label(s.project.name));
+    // The key the pads play in, set on Keys and 16 Levels SCALE (D3); a long key and name: the name goes first.
+    auto key = key_pill(s); key.spare = true;
+    h.left.push_back(key);
+    auto name = label(s.project.name); name.spare = true;
+    h.right.push_back(name);
     SoftKeys keys {{"HALF", "CLICK", "DOUBLE"}, -1, colour::text};
     keys.toggles = 2; keys.lit = s.ui.settings.click ? 2 : 0;
     keys.leds[1] = s.ui.settings.click == 2 ? colour::amber : colour::play;

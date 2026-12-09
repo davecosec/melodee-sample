@@ -904,7 +904,7 @@ std::array<Binding, 3> stage_bindings(const Project& project, const UiState& ui,
 }
 
 namespace {
-// The project's key: K1 and K2 wherever the pads can play in it.
+// The project's key: Keys' K1 and K2, 16 Levels SCALE's K2 and K3 (its two homes, D3).
 std::array<Binding, 3> project_key(const Project& project, Binding third = {}) {
     return {Binding {Binding::Kind::Root, 0, 0, 11, project.root},
             Binding {Binding::Kind::Scale, 0, 0, int(scales().size()) - 1, project.scale}, third};
@@ -1115,7 +1115,8 @@ std::array<Binding, 3> shift_bindings(const Project& project, const UiState& ui,
         if (stock_comp()) return {Binding {}, Binding {}, Binding {Kind::CompBoost, 0, 0, 127, int(std::lround(project.stock_comp.values[3] * 127.0f))}};
         return {Binding {}, Binding {}, Binding {Kind::CompBoost, 0, 0, 24, project.compressor.boost}};
     case PageId::Stage: return stage_bindings(project, ui, pattern, true);
-    case PageId::Pads: case PageId::Tempo: return project_key(project); // Shift + K1 / K2: the project's key, no synth track needed
+    // Pads and Tempo: no Shift row. The project's key is set on its two homes, Keys (Sample held on an instrument
+    // track) and 16 Levels' SCALE (D3, 2026-12-09); Tempo shows it in its header, Pads while Shift is held.
     case PageId::TimeCorrect: { // Shift: humanize, its velocity, the groove's amount (B2 GROOVE held + a pad picks the groove)
         auto feel = feel_cards(pattern, 0), more = feel_cards(pattern, 1);
         return {feel[2], more[0], more[2]};
