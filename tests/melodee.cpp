@@ -92,6 +92,8 @@
 #include "melodee/shell/place_bar.h"
 #include "melodee/shell/playheads.h"
 #include "melodee/shell/record_place.h"
+#include "melodee/shell/launch_place.h"
+#include "melodee/shell/seq_layer.h"
 #include "melodee/engine/voice_tap.h"
 #include "melodee/shell/input_choices.h"
 #include "melodee/shell/input_route.h"
@@ -14691,6 +14693,25 @@ void stock_sequencer_cards() {
     std::puts("stock sequencer cards ok");
 }
 
+// Seq Record while a launch waits (a new take on the next bar, shell/launch_place.h): a hit before the launched pattern
+// takes over lands as far before its top, in its last bar, not where the old pattern played; Seq + Stop's notice
+// names the sequence only with Sequences on.
+void take_before_launch() {
+    const uint32_t bar = 4 * ticks_per_quarter, length = 4 * bar;
+    // Bar 2 of a 4-bar pattern, a beat before the bar line the take starts on: the take's last bar, a beat from its end.
+    const uint32_t takeover = 2 * bar, heard = takeover - ticks_per_quarter;
+    CHECK(before_launch(heard, takeover, 1, 1) == -int(ticks_per_quarter));
+    CHECK(wrap_tick(before_launch(heard, takeover, 1, 1), length) == length - ticks_per_quarter);
+    CHECK(before_launch(takeover, takeover, 1, 1) == 0 && before_launch(takeover + 5, takeover, 1, 1) == 0); // taken over
+    CHECK(before_launch(heard, takeover, 2, 1) == -int(2 * ticks_per_quarter)); // x2: written ticks are twice the played
+    CHECK(before_launch(heard, takeover, 1, 2) == -int(ticks_per_quarter / 2));
+    // A kit lane of 3 beats: the hit a beat before the top is a beat before the lane's loop end.
+    CHECK(lane_tick(before_launch(heard, takeover, 1, 1), 0, length, 3 * ticks_per_quarter) == 2 * ticks_per_quarter);
+    CHECK(track_off_notice(0, true, 1) == "T1 off in SEQ 2" && track_off_notice(2, false, 0) == "T3 on in SEQ 1");
+    CHECK(track_off_notice(0, true, -1) == "T1 off" && track_off_notice(15, false, -1) == "T16 on"); // Sequences Off
+    std::puts("take before launch ok");
+}
+
 // A chain of sequences (shell/chain_jobs.cpp sequence_chain_tick): the next sequence is launched for the bar line in
 // the last bar of the one playing, read from EngineHost::ticks() between audio blocks, as the UI thread reads it. A
 // read on the bar line before the audio thread has played it is not in the last bar yet: the launch must not take
@@ -14731,6 +14752,7 @@ void sequence_chain_bar_line() {
 }
 
 int main() {
+    take_before_launch();
     sequence_chain_bar_line();
     pad_tuner_maths();
     expansion_covers();

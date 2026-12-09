@@ -607,15 +607,23 @@ void Context::record(int key, int velocity, int cutoff, uint8_t flags) {
     } else if (!host.heard_place(ui.track, hit_ns, position, ticks)) { position = host.position_of(ui.track); ticks = host.ticks(); }
     int playhead = early ? position : host.position_of(ui.track);
     if (playhead < 0) return;
+    uint32_t pass = early ? 0 : host.pass_of(ui.track);
+    // A launch waits (a new take, or Launch): the pattern written is the launched one, which starts from its top on
+    // that bar; the hit lands before its top, in its last bars, and the playhead counts the same way.
+    if (!early && launch_waits(ticks, position)) {
+        pass = 0;
+        if (!launch_waits(host.ticks(), playhead)) playhead = 0; // it took over meanwhile: at its top
+    }
     // A kit lane of its own length: the hit lands where its lane was, as the lane plays (shell/record_place.h).
-    const uint32_t loop = p.lane_length(uint8_t(key)), pass = early ? 0 : host.pass_of(ui.track);
+    const uint32_t loop = p.lane_length(uint8_t(key));
     const bool lane = loop < p.length;
     uint32_t at = lane_tick(position, pass, p.length, loop);
     bool ahead = early;
     if (ui.settings.rec_quantize) {
         uint32_t snapped = quantise_tick(p, at); // past the last step: the first, next time round
         if (snapped >= loop) snapped = 0;              // its lane's last step too
-        ahead = early || still_ahead(at, snapped, lane ? int(lane_tick(playhead, pass, p.length, loop)) : playhead, lane ? loop : p.length);
+        ahead = early || still_ahead(at, snapped, lane ? int(lane_tick(playhead, pass, p.length, loop)) : int(wrap_tick(playhead, p.length)),
+                                     lane ? loop : p.length);
         at = snapped;
     }
     Event e;
@@ -1738,6 +1746,7 @@ void Context::record_motion(int lane, int value, uint32_t snap) {
     auto& p = pattern();
     MotionPoint m;
     uint32_t at = uint32_t(std::max(host.position_of(ui.track), 0));
+    if (int before = 0; launch_waits(host.ticks(), before)) at = wrap_tick(before, p.length); // the launched pattern's last bars
     if (snap) at = (at / snap + 1) * snap; // where it is heard (issue 40: a quantized mute)
     m.tick = at % std::max<uint32_t>(p.length, 1);
     m.param = uint8_t(lane_param(lane)); m.pad = uint8_t(lane_pad(lane) % sampler_pads); m.value = int16_t(value);
@@ -1848,6 +1857,7 @@ void Context::clear_lane(int lane) {
 
 void Context::launch(unsigned t, unsigned p, LaunchAt at) {
     auto& tr = project.tracks[t % track_count];
+    launch_from[t % track_count] = host.playing() && !host.song_playing() ? launch_tick(at, t) : 0; // before lead_pattern moves
     if (!chaining) { // a pattern launched by hand: the chain ends
         tr.chain_count = 0; chain_queued[t % track_count] = false;
         if (chain_lead == int(t % track_count)) chain_lead = -1;

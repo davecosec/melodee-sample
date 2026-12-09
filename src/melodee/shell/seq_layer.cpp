@@ -23,9 +23,9 @@ unsigned playing_pattern(Context& c) {
     return c.host.playing() ? unsigned(c.host.pattern_of(t)) % pattern_count : c.track().pattern % pattern_count;
 }
 
-// That pattern of the selected track, on its bar while playing (Launch). An empty one starts as long as
-// the one playing, so a new idea fits what is there (Free while that one is: shell/free_length.h).
-void launch_one(Context& c, unsigned pattern) {
+// That pattern of the selected track, on its bar while playing (`at`: Launch, or a new take's next bar). An empty one
+// starts as long as the one playing, so a new idea fits what is there (Free while that one is: shell/free_length.h).
+void launch_one(Context& c, unsigned pattern, LaunchAt at) {
     unsigned t = c.ui.track % track_count, now = playing_pattern(c);
     pattern %= pattern_count;
     auto& target = c.patterns.at[t][pattern];
@@ -37,24 +37,27 @@ void launch_one(Context& c, unsigned pattern) {
         target.free = free_now;
         c.sync_pattern(t, pattern);
     }
-    const bool first = c.pick(t, pattern); // kept in the sequence in hand (model/scene_links.h)
+    const bool first = c.pick(t, pattern, at); // kept in the sequence in hand (model/scene_links.h)
     c.ui.pattern_bank = uint8_t(pattern / pattern_pads); // its bank in view (−/+ cross from one to the next)
     bool waits = c.host.playing() && pattern != now;
-    c.notice(name_of(pattern) + (target.empty() ? " new" : "") + (waits ? c.launch_wait(c.hand_launch(false), t) : "") +
+    c.notice(name_of(pattern) + (target.empty() ? " new" : "") + (waits ? c.launch_wait(at, t) : "") +
              (first ? " · SEQ " + std::to_string(c.project.scene % pattern_count + 1) + " kept" : ""));
 }
+void launch_one(Context& c, unsigned pattern) { launch_one(c, pattern, c.hand_launch(false)); }
 
 // Shift + pad (Seq + pad with Settings > SEQ > Seq + pad on Sequences): that sequence on every used track (shell/sequences.h), its tempo with it.
 void launch_column(Context& c, unsigned pattern) { c.launch_scene(pattern); }
 
-// Seq Record held with Seq: the next empty pattern, armed (recording at once while playing).
+// Seq Record held with Seq: the next empty pattern, armed (recording at once while playing). It starts on the next bar
+// whatever Launch says, as an edit's launch does (shell/launch_at.cpp); notes played before it land in its last bar
+// (Context::record).
 void new_take(Context& c) {
     unsigned t = c.ui.track % track_count;
     int empty = -1;
     for (unsigned n = 0; n < pattern_count && empty < 0; ++n)
         if (c.patterns.at[t][n].empty()) empty = int(n);
     if (empty < 0) { c.notice("No empty pattern left"); return; }
-    launch_one(c, unsigned(empty));
+    launch_one(c, unsigned(empty), LaunchAt::NextBar);
     if (c.ui.recording) return;
     if (c.host.playing()) c.seq_record();
     else c.ui.rec_armed = true;
@@ -173,18 +176,18 @@ bool seq_button(Context& c, SurfaceButton button) {
         if (ui.shift) return false; // undo / redo, as printed
         seq_step_pattern(c, button == B::Plus ? 1 : -1);
         return true;
-    case B::Stop: { // sequence links: the selected track off in the sequence in hand; again, back on its pattern
+    case B::Stop: { // sequence links: the selected track off in the sequence in hand (Sequences Off: off); again, back on its pattern
         if (ui.shift) return false; // as printed
         unsigned t = ui.track % track_count;
         if (!c.track().used()) { c.notice("Track " + std::to_string(t + 1) + " is empty"); return true; }
         if (c.host.song_playing()) { c.notice("Not while the song plays"); return true; }
-        const std::string seq = "SEQ " + std::to_string(c.project.scene % pattern_count + 1);
+        const int seq = sequences_on(ui) ? int(c.project.scene % pattern_count) : -1; // Sequences Off: no sequence to name
         if (c.track().off) {
             c.pick(t, c.track().pattern % pattern_count);
-            c.notice("T" + std::to_string(t + 1) + " on in " + seq);
+            c.notice(track_off_notice(t, false, seq));
         } else {
             c.pick_off(t);
-            c.notice("T" + std::to_string(t + 1) + " off in " + seq + c.launch_wait(c.hand_launch(false), t));
+            c.notice(track_off_notice(t, true, seq) + c.launch_wait(c.hand_launch(false), t));
         }
         return true;
     }

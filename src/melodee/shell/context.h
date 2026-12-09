@@ -351,6 +351,12 @@ public:
     // writes it on while the song plays; launch_wait(): for a notice (", next bar", ", in 3 bars"; stopped, none).
     LaunchAt hand_launch(bool sequence) const;
     uint32_t launch_tick(LaunchAt at, unsigned track) const;
+    // The tick each track's last launch sent while playing (not on Song) takes over on; Seq Record places a hit made
+    // before it in the launched pattern, before its top (launch_waits(), shell/launch_place.h).
+    std::array<uint32_t, track_count> launch_from {};
+    // The selected track's launch still waits at tick `ticks`: `position` is the launched pattern's place for a hit
+    // then (below 0: its last bars). False when none waits.
+    bool launch_waits(uint32_t ticks, int& position) const;
     unsigned song_launch_bar(LaunchAt at, unsigned track) const;
     std::string launch_wait(LaunchAt at, unsigned track) const;
     // Sequence links (model/scene_links.h, shell/scene_jobs.cpp): a pattern picked by hand, launched and kept in the

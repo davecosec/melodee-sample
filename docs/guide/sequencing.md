@@ -176,14 +176,17 @@ on Patterns:
   **SHIFT** + pad, set **Seq + pad** to **Sequences** in
   [Settings](settings.md) > **SEQ**. A pattern copy is then **SEQ** +
   **SHIFT** + held pad + pad.
-- **STOP** turns the selected track off in the sequence in hand, where a
-  launch would start. Press it again to turn the track back on.
+- **STOP** turns the selected track off where a launch would start (with
+  **Sequences** on, in the sequence in hand). Press it again to turn the
+  track back on.
 - **K1**–**K3** set the length, grid and swing of the selected track's
   pattern. The encoder sets the tempo. Push it to switch between whole BPM
   and tenths.
 - **B1**–**B3** open Sequences, Roll and Motion.
 - **PAD BANK** steps the bank A–H (**SHIFT**: back).
-- **SEQ RECORD** starts a new take in the track's next empty pattern.
+- **SEQ RECORD** starts a new take in the track's next empty pattern. While
+  playing, recording starts at once and the take starts at the next bar.
+  Notes you play before that bar land in the take's last bar.
 - **SAMPLE RECORD** freezes or thaws patterns. See
   [Freeze a track](tracks.md#freeze-a-track).
 

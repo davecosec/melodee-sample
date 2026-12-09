@@ -3,6 +3,7 @@
 #pragma once
 #include "melodee/shell/ui_state.h"
 #include "surface/controls.h"
+#include <string>
 
 // Seq (docs/MELODEE.md, Sequencing): tap to open the SEQUENCE hub (Sequences, Patterns, Roll, Motion: the one last
 // open; inside it home, Sequences; on Step Edit back to the page under it, shell/page_stack.h), hold to steer,
@@ -19,7 +20,10 @@
 //   wheel            the tempo (Push: whole BPM or tenths)
 //   K1-K3            length, Q, swing of the selected track's pattern (shell/bindings.cpp; Shift as on Patterns)
 //   B1-B3            Sequences, Roll, Motion
-//   Seq Record       a new take: the next empty pattern, armed (recording at once while playing)
+//   Seq Record       a new take: the next empty pattern, armed (recording at once while playing; it starts on the
+//                    next bar whatever Launch says)
+//   Stop             the selected track off where a launch would start (Sequences on: in the sequence in hand); again,
+//                    back on its pattern
 // After seq_sheet_ms the screen shows the Sequence sheet (pages/seq_sheet.cpp); a release
 // that quick with nothing touched is a tap. Shift + Seq: Step Edit. MIDI thread.
 namespace melodee {
@@ -39,6 +43,11 @@ bool seq_wheel(Context& c, int delta);
 void seq_step_pattern(Context& c, int way);
 // A pad while a pattern copy (Shift + Erase with Seq held) waits: the pattern to copy, then where.
 bool pattern_copy_pad(Context& c, unsigned pad);
+
+// Seq + Stop's notice: "T1 off in SEQ 2", "T1 on"; `sequence` the sequence in hand (0-based), -1 with Sequences Off.
+inline std::string track_off_notice(unsigned track, bool off, int sequence) {
+    return "T" + std::to_string(track + 1) + (off ? " off" : " on") + (sequence >= 0 ? " in SEQ " + std::to_string(sequence + 1) : "");
+}
 
 // Whether the screen shows the Sequence sheet now.
 inline bool seq_sheet_shown(const UiState& ui, uint32_t now) {
