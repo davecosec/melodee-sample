@@ -11,6 +11,8 @@
 #include "melodee/pages/common.h"
 #include "melodee/pages/pages.h"
 #include "melodee/pages/sampler_common.h"
+#include "melodee/model/scales.h"
+#include "melodee/shell/app_profile.h"
 #include "melodee/shell/sampler_map.h"
 #include "melodee/ui/waveform.h"
 #include "melodee/ui/pad_grid.h"
@@ -38,6 +40,36 @@ void draw(Paint& p, const Snapshot& s) {
     constexpr float w = (grid_w - 3 * gap) / 4, ch = (zone::picture_h - 8 - 3 * gap) / 4;
     auto lines = bank_lines(s.heads, bank); // what sounds: how far through, how strong
     constexpr PadGrid grid {zone::pad, top, w, ch, gap, gap};
+    // 16 Levels on: the sixteen levels of the pad in hand (the header's chip), not the kit's names: Velocity and
+    // Filter as a ramp and the value, Tune the semitones, Scale the notes. Zones (the zones' names) and Chords keep
+    // theirs; the stock app's levels its look.
+    auto kind = LevelsKind(track.levels_kind % unsigned(LevelsKind::Count));
+    if (drum_pads(track)) kind = LevelsKind::Velocity;
+    const bool level_cells = track.levels && !stock_levels() && track.levels_scale == Track::no_stock_scale
+                          && (kind == LevelsKind::Velocity || kind == LevelsKind::Filter || kind == LevelsKind::Tune || kind == LevelsKind::Scale);
+    if (level_cells) {
+        const auto pc = pad_colour(s, track.levels_pad % sampler_pads);
+        for (unsigned n = 0; n < 16; ++n) {
+            const PadCell at = grid.at(n);
+            const bool hit = s.ui.levels_hit == int(n), held = s.ui.held_pads & (1u << n);
+            p.fill(at.x, at.y, w, ch, hit ? pc : colour::surf, 3);
+            if (!hit && held) p.fill(at.x, at.y, w, ch, pc.withAlpha(0.25f), 3);
+            const Level level = levels_of(s.project, track, n);
+            juce::String text;
+            if (kind == LevelsKind::Velocity || kind == LevelsKind::Filter) {
+                const float fill = std::clamp(kind == LevelsKind::Velocity ? level.velocity / 127.0f : level.cutoff / 100.0f, 0.0f, 1.0f);
+                const float rh = (ch - 6) * fill;
+                if (rh > 0) p.fill(at.x + 3, at.y + ch - 3 - rh, w - 6, rh, (hit ? ink_on(pc) : pc).withAlpha(0.28f), 2);
+                text = juce::String(level.shown) + (kind == LevelsKind::Filter ? " %" : "");
+            } else if (kind == LevelsKind::Tune) {
+                text = (level.semitones > 0 ? juce::String("+") : level.semitones < 0 ? juce::String::fromUTF8("\xe2\x88\x92") : juce::String())
+                     + juce::String(std::abs(level.semitones)) + " st";
+            } else // the note heard: the sample counts as its own note (a C without one), moved by the level's semitones
+                text = juce::String(note_name(std::clamp(60 + levels_root_shift(s.project, track) + level.semitones, 0, 127)));
+            p.text(text, at.x + 6, at.y + ch - 24, w - 12, 20, plain(hit ? ink_on(pc) : colour::text, type::body, Weight::SemiBold));
+        }
+        return;
+    }
     for (unsigned n = 0; n < 16; ++n) {
         unsigned kit = bank * 16 + n;
         const PadCell at = grid.at(n);

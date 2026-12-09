@@ -125,21 +125,36 @@ void draw(Paint& p, const Snapshot& s) {
         p.fill(x, by, bw, 6, colour::quiet, 3);
         float done = ours && job.count ? (float(job.through) + (job.pattern >= 0 ? job.fraction : 0)) / float(job.count) : 0;
         if (done > 0) p.fill(x, by, bw * std::clamp(done, 0.0f, 1.0f), 6, colour::ice, 3);
-    } else {
-        fact(p, x, y, w, "PATTERNS", juce::String(picked), "of " + juce::String(notes), colour::text);
-        if (midi) {
-            fact(p, x, y + 44, w, "MIDI TRACKS", "Later", "", colour::amber);
-        } else {
-            double bytes = 0;
-            for (unsigned n = 0; n < pattern_count; ++n) if (s.sketches[t][n].notes && lit_at(n)) bytes += print_bytes(s, t, n, sheet.tail);
-            double mb = bytes / (1024.0 * 1024.0);
-            fact(p, x, y + 44, w, "CARD", mb >= 10 ? juce::String(int(std::lround(mb))) : juce::String(mb, 1), "MB", colour::text);
-            float load = s.machine.track_load[t];
-            float saved = frozen ? (s.live_load[t] > 0 ? std::max(0.0f, s.live_load[t] - load) : -1) : load;
-            fact(p, x, y + 88, w, "CPU", saved < 0 ? juce::String::fromUTF8("\xe2\x80\x94")
-                                                    : juce::String::fromUTF8("\xe2\x88\x92") + juce::String(int(std::lround(saved * 100))),
-                  saved < 0 ? juce::String() : juce::String("% of a block"), colour::ice);
-        }
+    } else if (midi) {
+        fact(p, x, y, w, "MIDI TRACKS", "Later", "", colour::amber);
+    } else { // as System draws them: the card's room and the CPU as bars, the share the prints take or free in ice.
+        // Which patterns and how many: the cells' (lit, the snowflake).
+        auto meter = [&](float my, Icon glyph, const char* caps, const juce::String& value, juce::Colour value_colour, float kept, float part) {
+            icon(p, glyph, x, my + 1, 12, colour::sec, 1.4f);
+            p.text(caps, x + 17, my, 60, 14, caps_text(colour::mid));
+            const auto vs = plain(value_colour, type::body, Weight::SemiBold);
+            const float vw = p.width(value, vs);
+            p.text(value, x + w - vw, my - 1, vw + 1, 16, vs);
+            const float by = my + 20;
+            p.fill(x, by, w, 6, colour::line, 3);
+            kept = std::clamp(kept, 0.0f, 1.0f); part = std::clamp(part, 0.0f, 1.0f - kept);
+            if (kept > 0) p.fill(x, by, w * kept, 6, colour::sec, 3);
+            if (part > 0) p.fill(x + w * kept, by, std::max(2.0f, w * part), 6, colour::ice, 3);
+        };
+        double bytes = 0;
+        for (unsigned n = 0; n < pattern_count; ++n) if (s.sketches[t][n].notes && lit_at(n)) bytes += print_bytes(s, t, n, sheet.tail);
+        const double mb = bytes / (1024.0 * 1024.0);
+        const auto& m = s.machine;
+        const float total = m.card && m.card_total ? float(m.card_total) : 0;
+        const float used = total > 0 ? 1 - float(m.card_free) / total : 0;
+        meter(y, Icon::Card, "CARD", (mb >= 10 ? juce::String(int(std::lround(mb))) : juce::String(mb, 1)) + " MB", colour::text, used,
+              total > 0 ? float(bytes) / total : 0);
+        // CPU: the track's share of a block, the part freezing frees in ice (frozen: what it freed).
+        const float load = m.track_load[t];
+        const float live = frozen ? s.live_load[t] : load;
+        const float saved = frozen ? (s.live_load[t] > 0 ? std::max(0.0f, s.live_load[t] - load) : -1) : load;
+        meter(y + 44, Icon::Chip, "CPU", saved < 0 ? juce::String::fromUTF8("\xe2\x80\x94") : juce::String::fromUTF8("\xe2\x88\x92") + juce::String(int(std::lround(saved * 100))) + " %",
+              saved < 0 ? colour::dim : colour::ice, saved < 0 ? load : std::max(0.0f, live - saved), std::max(0.0f, saved));
     }
     knob_strip(p, cards_of(s)); // K1 TAP, K2 TAIL (shell/bindings.cpp)
 }

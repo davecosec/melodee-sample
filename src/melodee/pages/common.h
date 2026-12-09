@@ -53,6 +53,7 @@ juce::Colour load_colour(float load);                   // a load's: green, ambe
 // the last word of it and which slice ("Break 5"). Never shortened: a cell
 // too narrow for it gives it two lines (cell_name).
 juce::String pad_name(const Snapshot& s, unsigned kit);
+juce::String pad_name(const Snapshot& s, const Track& track, unsigned kit); // another track's pad (Step Edit's sounds)
 // A name at the foot of a pad's cell (x, w the room across it, bottom its last line's foot): one line where it fits,
 // else broken at spaces over two, at the floor at least; returns the lines drawn.
 int cell_name(ui::Paint& p, const juce::String& name, float x, float bottom, float w, ui::Paint::Text style);

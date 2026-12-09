@@ -1234,8 +1234,9 @@ void play_soft(Context& c, int key) {
 
 // A pad's name: its sample's, or for pads sharing one sample (a chop), the
 // last word of it and which slice ("Break 5").
-juce::String pad_name(const Snapshot& s, unsigned kit) {
-    const auto& pads = s.track().pads;
+juce::String pad_name(const Snapshot& s, unsigned kit) { return pad_name(s, s.track(), kit); }
+juce::String pad_name(const Snapshot& s, const Track& track, unsigned kit) {
+    const auto& pads = track.pads;
     const auto& pad = pads[kit];
     if (!pad.used()) return {};
     juce::String name = s.project.samples[pad.sample % sample_slots].name;

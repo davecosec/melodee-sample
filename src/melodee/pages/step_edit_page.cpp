@@ -332,7 +332,8 @@ void draw_sounds(Paint& p, const Snapshot& s, juce::Colour c) {
                 p.fill(wx + b * bw, wy + (wh - bh) / 2, std::max(1.0f, bw - 0.6f), bh, ink, 0.5f);
             }
         }
-        const auto name = juce::String::fromUTF8(s.project.samples[sound.sample % sample_slots].name);
+        // Its name as Pads gives it: a sample on several pads (a chop's slices) numbered, "Break 5".
+        const auto name = pad_name(s, source, keygroup ? 0 : kit % sampler_pads);
         auto style = plain(picked ? ink_on(pc) : colour::text, type::small, Weight::SemiBold);
         p.text(name, x + 5, y + ch - 15, w - 10, 13, p.fit(name, style, w - 10, type::floor));
         if (s.project.chops[sound.sample % sample_slots].slices.count > 1) // chopped: its slices (B2 SLICES)

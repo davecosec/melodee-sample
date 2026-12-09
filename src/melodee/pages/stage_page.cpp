@@ -543,8 +543,10 @@ void wave_picture(Paint& p, const Snapshot& s, const StagePage& page) {
     const bool band = page.kind == StageKind::Filter || page.kind == StageKind::KitFilter;
     // Tune: the wave gives its foot to the tuner (shell/pad_tuner.h), the note a hit plays and its cents.
     const bool tuner = page.kind == StageKind::Tune && tuner_shown(s);
+    // Play: the wave gives a third of its height to its three values, each under its card's column.
+    const bool play_band = page.kind == StageKind::Play && !stock_sample_mode();
     const float full_h = wh;
-    if (band) wh = std::floor(full_h * 0.64f);
+    if (band || play_band) wh = std::floor(full_h * 0.64f);
     if (tuner) wh = full_h - 27;
     uint32_t frames = s.sample.frames, end = pad.end ? std::min(pad.end, frames) : frames, start = std::min(pad.start, end);
     float region_from = float(start) / frames, region_to = float(end) / frames;
@@ -696,6 +698,42 @@ void wave_picture(Paint& p, const Snapshot& s, const StagePage& page) {
         const bool kit_hand = page.kind == StageKind::KitFilter || (both && s.ui.shift);
         if (both) curve(kit_hand ? own : kit, true);
         curve(kit_hand ? kit : own, false);
+    }
+    if (play_band) { // K1 VOICES as heads (Mono one, Poly four), K2 MUTE GROUP as its pads in the bank, K3 OFFSET in a sixteenth
+        const float by = wy + wh + 4, bh = full_h - wh - 4, gap = 4, cw = (ww - 2 * gap) / 3;
+        for (unsigned k = 0; k < 3; ++k) p.fill(wx + float(k) * (cw + gap), by, cw, bh, colour::panel, 2);
+        const auto shade = [&](unsigned k) { return knob_shade(s.ui.track, k); };
+        { // VOICES: a head a voice, the newest bright
+            const unsigned n = pad.mono ? 1 : 4;
+            const float cx = wx + cw / 2, step = 9;
+            for (unsigned v = 0; v < n; ++v) {
+                const float hx = cx + (float(v) - float(n - 1) / 2) * step, top_y = by + 6 + float(n - 1 - v) * 3;
+                const auto ink = v + 1 == n ? shade(0) : shade(0).withAlpha(0.45f);
+                p.fill(hx - 1, top_y, 2, by + bh - 6 - top_y, ink, 1);
+                p.circle(hx, top_y, 2.5f, ink);
+            }
+        }
+        { // MUTE GROUP: the bank's pads as they sit, the group's lit, the pad in hand white; none: all dim
+            const unsigned bank = (t.last_pad % sampler_pads) / 16, self = t.last_pad % sampler_pads;
+            const float cell = std::floor((bh - 8 - 3 * 2) / 4);
+            const float gw = 4 * cell + 3 * 2;
+            const PadGrid mini {wx + cw + gap + (cw - gw) / 2, by + (bh - gw) / 2, cell, cell, 2, 2};
+            for (unsigned k = 0; k < 16; ++k) {
+                const unsigned n = bank * 16 + k;
+                const auto& other = t.pads[n];
+                const bool in_group = pad.group && other.group == pad.group;
+                const PadCell at = mini.at(k);
+                p.fill(at.x, at.y, cell, cell, n == self ? colour::text : in_group ? shade(1) : colour::line, 1.5f);
+            }
+        }
+        { // OFFSET: the sixteenth after the hit, quarters ticked, where the start waits
+            const float ox = wx + 2 * (cw + gap) + 8, ow = cw - 16, oy = by + bh / 2;
+            p.fill(ox, oy - 0.5f, ow, 1, colour::line);
+            for (int q = 0; q <= 4; ++q) p.fill(ox + ow * float(q) / 4 - 0.5f, oy - (q % 4 ? 3.0f : 6.0f), 1, q % 4 ? 6.0f : 12.0f, colour::dim);
+            const float at = ox + ow * float(pad.offset) / 100.0f;
+            p.fill(ox, oy - 1, at - ox, 2, shade(2), 1);
+            p.fill(at - 1, oy - 9, 2, 18, shade(2), 1);
+        }
     }
     if (page.kind == StageKind::Tune && !tuner) { // a pitch ruler under the wave: two octaves each way, the pad's pitch marked (K1)
         float ry = wy + wh - 8, cx = wx + ww / 2, per = ww / 50;
