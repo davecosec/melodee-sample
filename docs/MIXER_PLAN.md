@@ -211,7 +211,7 @@ The EQ and the compressor each have an on/off.
 | **B3** | **COMP**. On the master: the Compressor (**SHIFT** + **Pad 5**), same settings. |
 | **K1**–**K3** | The lit block. **SHIFT**: its second row. |
 | **MUTE** | As printed. Held or latched: a pad mutes its channel, **SHIFT** + pad solos. **SHIFT** + **MUTE**: unmute all. On FX, a tap: the lit effect off or on. |
-| **ERASE** | Held + a knob or the fader: that value back. Alone: the lit block flat; on FX the lit effect out (**SHIFT** + **ERASE**: a copy after it). Held + a track's pad: clear that track. |
+| **ERASE** | Held + a knob or the fader: that value back. Alone, on FX: the lit effect out (**SHIFT** + **ERASE**: a copy after it). Held + a track's pad: clear that track. |
 | **SEQ RECORD** | On: knob, fader and mute moves are recorded. |
 | **SHIFT** + **KNOB FX** | The channel's full effect page (built b31604f): every row of an effect, a plug-in's own screen. B1 **MIXER** back. |
 
