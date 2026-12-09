@@ -31,7 +31,7 @@ enum class PadContext : uint8_t {
     KeyCopy,      // Shift + Erase on a synth's play page, Roll or Step Edit: the key whose notes to copy, then where
     StepCopy,     // Shift + Erase on Step Edit, the pads on the steps: the step to copy, then where
     PadErase,     // Erase held on a kit: the pad, or its notes while playing
-    KeyErase,     // Erase held where the pads play a synth's keys: that key's notes, asked first
+    KeyErase,     // Erase held where the pads play a synth's keys: that key's notes (one undo)
     Page,         // the page's own job (pages/page.h pad_job)
 };
 

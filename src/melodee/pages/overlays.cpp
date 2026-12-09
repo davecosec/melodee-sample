@@ -219,6 +219,23 @@ void draw_notice(Paint& p, const Snapshot& s) {
         text = s.ui.copy_from < 0 ? juce::String("Copy: pick a key") : "Copy " + juce::String(key_label(s.track(), s.ui.copy_from)) + ": pick where";
     } else if (s.ui.copying == UiState::Copying::Steps) {
         text = s.ui.copy_from < 0 ? juce::String("Copy: pick a step") : "Copy step " + juce::String(s.ui.copy_from + 1) + ": pick where";
+    } else if (s.ui.notice[0] && s.ui.notice_undo != UiState::NoticeUndo::None && s.now - s.ui.notice_at < 3000) {
+        // D1-A: what an erase or change took (an erase with the bin glyph), and the undo keys, as Capture shows them.
+        p.fill(0, zone::header_y, zone::width, zone::header_h, colour::bg);
+        Header h = header_of(s);
+        h.left.clear(); // the header has room for two: what went and the undo keys
+        const auto gone = juce::String::fromUTF8(s.ui.notice).toUpperCase();
+        auto said = s.ui.notice_undo == UiState::NoticeUndo::Erased ? chip(Icon::Trash, gone, colour::text) : chip(gone, colour::text);
+        said.wraps = true;
+        h.left.push_back(said);
+        auto keys = pill(Icon::Undo, juce::String::fromUTF8("SHIFT \xe2\x88\x92"));
+        keys.spare = true; // a long name (a plug-in's) keeps its room: the keys give way rather than run under the tag
+        h.left.push_back(keys);
+        auto tag = tag_of(s, s.ui.track);
+        tag.engine = {}; tag.text = {};
+        h.right.push_back(tag);
+        header(p, h);
+        return;
     } else if (s.ui.notice[0] && s.now - s.ui.notice_at < 1500) {
         text = juce::String::fromUTF8(s.ui.notice); // notices may hold an en dash or a middle dot
         timed = true;

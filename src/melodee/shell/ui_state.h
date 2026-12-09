@@ -693,6 +693,10 @@ struct UiState {
     // some notices carry a file or plug-in name.
     char notice[96] {};
     uint32_t notice_at = 0;   // ms
+    // D1-A (one confirmation rule): a notice of what an erase or change undo restores, shown 3 s with the undo keys
+    // (SHIFT -) beside it (Context::undo_notice); Erased adds the bin glyph. notice() sets None.
+    enum class NoticeUndo : uint8_t { None, Erased, Changed };
+    NoticeUndo notice_undo = NoticeUndo::None;
 };
 // What the three pots turn changed under them (a new page of values): each picks its value up again.
 inline void release_pots(UiState& ui) { for (auto& pot : ui.pots) release(pot); }

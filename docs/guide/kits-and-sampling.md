@@ -635,10 +635,9 @@ slice note on a slice the chop no longer has is silent.
 
 Changing the chop type or amount, **SPLIT**, **MERGE**, **ERASE** + pad and
 **ERASE** + **CHOP** change which part of the sample a slice number plays.
-When recorded slice notes use the slices that would change, Melodee asks
-first (**Rechop?**, with how many notes change sound). **B3** (**RECHOP**)
-goes ahead; it asks once a visit to Chop. Undo (**SHIFT** + **−**) takes the
-change back.
+When recorded slice notes use the slices that would change, Melodee says how
+many changed sound (`3 slice hits changed`), once a visit to Chop. Undo
+(**SHIFT** + **−**) takes the change back.
 
 An MPC 3 export puts each slice that is played on a free pad of the kit and
 moves its notes there, as TO PADS would. If the kit has no free pad left, the

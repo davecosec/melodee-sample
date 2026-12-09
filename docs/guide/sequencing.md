@@ -116,8 +116,8 @@ Push the encoder to put every track back. The pads light as the cells.
 | --- | --- |
 | Pad | Launch the selected track's pattern (see [When a launch starts](#when-a-launch-starts); at once when stopped). |
 | Hold a pad + pad | Copy the pattern. |
-| **ERASE** + pad | Clear the pattern: its notes and Motion (asks first). |
-| **ERASE** alone | Clear the selected track's pattern the same way (asks first). |
+| **ERASE** + pad | Clear the pattern: its notes and Motion (one undo). |
+| **ERASE** alone | Clear the selected track's pattern the same way. |
 | **SHIFT** + **ERASE** | Copy a pattern: press the pattern, then where it goes (on this or another track). |
 | **SHIFT** + pad | The printed **SHIFT** jobs. |
 | Encoder | Select the previous / next track. |
@@ -169,7 +169,7 @@ on Patterns:
   it, then the next one starts.
 - Hold a pad and press another to copy the pattern. Hold a pad, step the
   bank and press a pad to copy across banks.
-- **ERASE** + pad clears the pattern's notes and Motion (asks first).
+- **ERASE** + pad clears the pattern's notes and Motion (one undo).
   **SHIFT** + **ERASE** copies a pattern: press the pattern, then where it
   goes.
 - **−** / **+** launch the previous / next pattern.
@@ -226,7 +226,7 @@ pads record too (see [Recording slices](kits-and-sampling.md#recording-slices)).
   setting, **Mute quantize** (see [Mute and solo](basics.md#mute-and-solo)).
 - Hold **PLAY** while playing: Fill. Notes with a FILL condition play.
 - **ERASE** + **SEQ RECORD** on a kit: erase all notes of the selected pad
-  (asks first).
+  (one undo).
 
 ### Free length
 
@@ -296,7 +296,7 @@ Roll is a piano roll. On a kit, each row is a pad.
   Motion lanes on it. Hold **ERASE** too and turn a knob to clear that
   knob's lock. The note stays.
 - **ERASE** pressed alone deletes the note under the cursor. **ERASE** + pad
-  deletes every note of that pad's key (asks first).
+  deletes every note of that pad's key (one undo).
 - Push the encoder for the note sheet: accent, slide, tie and delete as
   cards. Turn the encoder to pick one and push it. **B1** closes it.
 - Press **ROLL** again for the note's **TRIG** cards: **K1** ratchet, **K2**
@@ -394,7 +394,7 @@ PLAY mode (step entry):
   length, velocity and chance: a piano at 100 % and a voice at 50 % can share
   a step. The next pad starts from the values above again. Moving the caret
   with the encoder, **REST** or **BACKSPACE** brings those values back.
-- **ERASE** + pad erases all of that pad's events (asks first). **ERASE**
+- **ERASE** + pad erases all of that pad's events (one undo). **ERASE**
   pressed alone deletes the note at the caret.
 
 STEPS mode:

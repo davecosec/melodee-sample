@@ -584,7 +584,7 @@ void Shell::press(Button b, bool pressed) {
         else context_.stop();
         break;
     case Button::SeqRecord:
-        if (ui.erase) { ui.erase_used = true; erase_selected_pad(context_); break; } // the selected pad's notes, asked first
+        if (ui.erase) { ui.erase_used = true; erase_selected_pad(context_); break; } // the selected pad's notes (one undo)
         if (ui.shift) { context_.capture(); break; } // Recall: the last bars played, into the next empty pattern (Capture)
         context_.seq_record(); // arm, record now, or stop recording; a take is undone like any edit (Shift + Minus)
         break;
@@ -878,7 +878,7 @@ void Shell::hit(unsigned pad, uint8_t velocity, bool down) {
     case PadContext::ResamplePick: context_.resample_pad(kit); return; // Resample (Shift + Pad 11): this pad gets the render
     case PadContext::KeyCopy: key_copy_pad(context_, pad); return;   // a key's notes onto another key (shell/erase_copy.h)
     case PadContext::StepCopy: step_copy_pad(context_, pad); return; // a step onto another step
-    case PadContext::KeyErase: key_erase_pad(context_, pad); return; // that key's notes, once B3 says so
+    case PadContext::KeyErase: key_erase_pad(context_, pad); return; // that key's notes (one undo)
     case PadContext::PadErase: // stopped, the pad empty; playing or recording, its notes out of the pattern
         if (host.playing()) context_.live_erase_press(pad, kit); // as on the MPC: only the notes passed while held
         else if (ui_.recording) context_.erase_pad_notes(kit);

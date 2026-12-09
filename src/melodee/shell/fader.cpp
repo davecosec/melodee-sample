@@ -57,7 +57,7 @@ int fader_lane(const Track& track, const Binding& b) {
     }
 }
 
-// Erase + fader (as on the MPC): the lane of what it drives, once B3 says so.
+// Erase + fader (as on the MPC): the lane of what it drives (the stock profile asks first, shell/ask.h).
 void erase_lane(Context& c, const FaderJob& job) {
     const auto& track = c.track();
     int lane = fader_lane(track, job.binding);

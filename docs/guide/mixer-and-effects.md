@@ -83,7 +83,7 @@ when you pick another channel.
 | Fader | The level of the selected channel. |
 | **PAD BANK** | The tracks, or the submixes, buses, input and master (see [Submixes, buses, input and master](#submixes-buses-input-and-master)). |
 | **MUTE** | As printed. Held or latched: a pad mutes its channel, **SHIFT** + pad solos it. **SHIFT** + **MUTE**: unmute all. On FX, a tap turns the lit effect off or on. |
-| **ERASE** + pad | Clear that track (asks first). |
+| **ERASE** + pad | Clear that track (one undo). |
 | **ERASE** | On FX: remove the lit effect. **SHIFT** + **ERASE** copies it. |
 | **SHIFT** + **KNOB FX** | The selected channel's full effect page. **B1** (**MIXER**) comes back. |
 
@@ -385,7 +385,7 @@ pattern is in: a row for each punch, where it sounds.
 - **B3** (**KEEP**) records the punches of the last pass into the pattern.
   They play back with it and end where the pattern ends. **ERASE** + pad
   removes a pad's kept punches.
-  **ERASE** + **B3** removes them all (asks first). Punches kept on a track
+  **ERASE** + **B3** removes them all (one undo). Punches kept on a track
   go with it when you move the track (see
   [Select a track](tracks.md#select-a-track)).
 - **SHIFT** + **B3** (**QUANTIZE**) turns quantize on or off. On (the

@@ -113,9 +113,10 @@ void Context::choose_plugin(const PluginFile& file) {
     }
     bool replace_asked = ui.plugin_replace;
     ui.plugin_replace = false;
-    if (entry >= 0 && project.plugins[size_t(entry)].used() && !replace_asked
-        && !(file.path == project.plugins[size_t(entry)].path && file.id == project.plugins[size_t(entry)].id)) {
-        // Another plug-in over one in use: its sound and settings go (undo brings them back); ask first
+    const bool replacing = entry >= 0 && project.plugins[size_t(entry)].used()
+        && !(file.path == project.plugins[size_t(entry)].path && file.id == project.plugins[size_t(entry)].id);
+    if (replacing && !replace_asked && !acts_at_once(UiState::Ask::ReplacePlugin, asks_before_undoable())) {
+        // Another plug-in over one in use: its sound and settings go (undo brings them back); the stock profile asks first
         std::snprintf(ui.ask_name.data(), ui.ask_name.size(), "%s", project.plugins[size_t(entry)].name);
         ask(*this, UiState::Ask::ReplacePlugin, int(ui.plugins_cursor));
         return;
@@ -179,7 +180,8 @@ void Context::choose_plugin(const PluginFile& file) {
     ui.plugin_row[size_t(entry)] = 0;
     dirty = true;
     plugins->sync(project, plugins_asleep());
-    notice("Loading " + file.name);
+    if (replacing) undo_notice("Loading " + file.name, UiState::NoticeUndo::Changed); // undo: the one before, as it was heard
+    else notice("Loading " + file.name);
     if (instrument && ui.plugin_back == PageId::Stage) { // its parameters, and its own screen once it says it draws one
         stage_go(ui, EngineKind::Plugin, StageKind::PluginEdit);
         ui.plugin_screen_due = uint8_t(entry);

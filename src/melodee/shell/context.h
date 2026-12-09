@@ -142,7 +142,7 @@ public:
     void sync_live();                                       // the newest four engaged punches into the live slots
     // pad-fx C (round 2): the punches heard as spans (ui.spans), each from where it starts (its grid line, quantized) to where it
     // let go, its depth the deepest its pad's pressure gave; B3 KEEP lays the last pass's into the selected
-    // track's pattern, where they fell (one undo), and Erase + KEEP, once B3 says so, takes the kept ones out.
+    // track's pattern, where they fell (one undo), and Erase + KEEP takes the kept ones out.
     void open_span(int kind, uint8_t depth);
     void close_span(int kind);
     void keep_punches();
@@ -250,7 +250,7 @@ public:
     void free_retired();           // pattern copies the audio thread is done with
     // Motion: a pot move while recording and playing (`lane` as in
     // bindings.h: a parameter, or a kit pad's value on one pad); Erase + pot
-    // on Motion, once B3 says so (one undo).
+    // on Motion (one undo).
     void record_motion(int lane, int value, uint32_t snap = 0); // snap: on the next multiple of that many ticks (issue 40)
     void record_pressure(unsigned t, int key, int value);  // a held key's pressure on track `t`, as its PRESSURE lane
     void record_pad_motion(PadParam which, int value);
@@ -320,6 +320,8 @@ public:
     void restore_chain(unsigned chain, const Chain& value);
     void restore_chop(const ChopState& value);
     void notice(const std::string& text);                    // a word over the header for a moment
+    // What an erase or change took, for 3 s with the undo keys beside it (D1-A; draw_notice).
+    void undo_notice(const std::string& text, UiState::NoticeUndo kind = UiState::NoticeUndo::Erased);
     void delete_pad(unsigned kit);                           // Erase + pad on a kit, stopped: the pad empty
     void close_pad_gap(unsigned kit);                        // Erase + an empty pad, stopped: the pads after it down one, through its bank and the next
     void erase_pad_notes(unsigned kit);                      // recording, stopped: its notes out of the pattern, one edit

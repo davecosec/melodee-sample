@@ -1103,7 +1103,7 @@ void Context::apply(const Binding& b, int value) {
             break;
         }
         if (ChopMode(value) == ui.chop_mode) break;
-        chop_change(0, [this, value] { // slice hits on any slice: asked first (issue 24)
+        chop_change(0, [this, value] { // slice hits on any slice: said or asked first (issue 24, chop_change)
             ui.chop_mode = ChopMode(value); rechop();
             ui.settings.chop_mode = uint8_t(value); // the next sample with no chop of its own opens on it
             settings_save_at = std::max<uint32_t>(now, 1) + 1000; // K3 turns in steps: the card gets the last
@@ -1995,6 +1995,12 @@ void Context::copy_pattern(unsigned t, unsigned from, unsigned to, int from_trac
 void Context::notice(const std::string& text) {
     std::snprintf(ui.notice, sizeof(ui.notice), "%s", text.c_str());
     ui.notice_at = now;
+    ui.notice_undo = UiState::NoticeUndo::None;
+}
+
+void Context::undo_notice(const std::string& text, UiState::NoticeUndo kind) {
+    notice(text);
+    ui.notice_undo = kind;
 }
 
 void Context::restore_pattern(unsigned t, unsigned p, const Pattern& value) {
@@ -2032,8 +2038,9 @@ void Context::delete_pad(unsigned kit) {
     edit.pad_after = PadState {};
     edit.pad_after.chain.size = pad_slots;
     restore_pad(ui.track, kit, edit.pad_after);
-    // Pads after it to move down: say that Erase + this pad again does it (31 bytes at most, the notice's room).
-    notice(gap_closes(t, kit) ? pad_text("Deleted", kit) + " \xc2\xb7 again closes gap" : edit.what);
+    // What went, with the undo keys (D1-A); pads after it to move down: say that Erase + this pad again does it.
+    char label[4]; pad_label(kit, label);
+    undo_notice(std::string(label) + (gap_closes(t, kit) ? " \xc2\xb7 again closes gap" : " empty")); // fits beside SHIFT -
     edits.push(std::move(edit));
 }
 
@@ -2059,7 +2066,7 @@ void Context::close_pad_gap(unsigned kit) {
     edit.track_after = std::move(next);
     edits.push(std::move(edit));
     dirty = true;
-    notice(what);
+    undo_notice(what, UiState::NoticeUndo::Changed);
 }
 
 void Context::erase_pad_notes(unsigned kit) {

@@ -3,6 +3,7 @@
 // Melodee's model and audio side on the host: pad layouts, knob bindings,
 // the engine host's sequencer and mixer, and synth tracks as plug-ins.
 #include "drivers/direct_monitor.h"
+#include "melodee/shell/ask.h"
 #include "melodee/shell/stock_seq.h"
 #include "melodee/shell/pad_tuner.h"
 #include "melodee/engine/effects.h"
@@ -1712,6 +1713,20 @@ void button_remap() {
                 CHECK(page_bindings(kp, u, kpat)[0].kind == Binding::Kind::Level && std::string(pad_job(kp, u)) == "TRACKS");
                 app_profile().stock_controls = true;
             }
+            app_profile() = AppProfile {};
+        }
+        { // D1-A, one confirmation rule: Melodee does what undo restores at once (a notice with the undo keys); the
+          // stock profile asks first. Files, Looper audio, settings and leaving a project ask in both.
+            using A = UiState::Ask;
+            CHECK(!asks_before_undoable());
+            for (A k : {A::EraseKeyEvents, A::EraseLane, A::ClearPattern, A::ErasePunches, A::ClearTrack, A::ReplacePlugin, A::Rechop})
+                CHECK(acts_at_once(k, asks_before_undoable()) && !acts_at_once(k, true));
+            for (A k : {A::DeleteFile, A::ClearLoop, A::LooperOff, A::ResetSettings, A::NewProject, A::TakeCardBack, A::InstallUpdate,
+                        A::Unfreeze, A::LoadProject, A::MissingSamples, A::OverwriteMixdown, A::Flatten})
+                CHECK(!acts_at_once(k, asks_before_undoable()) && !undo_restores(k));
+            app_profile().stock_sequencer = true; CHECK(asks_before_undoable());
+            app_profile() = AppProfile {};
+            app_profile().stock_controls = true; CHECK(asks_before_undoable());
             app_profile() = AppProfile {};
         }
         { // The stock app's Sample mode (stage_groups, stock_sample_mode): its groups and cards; Melodee's unchanged.

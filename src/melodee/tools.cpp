@@ -467,6 +467,12 @@ void patterns_scene(Snapshot& s) {
     s.project.tracks[3].in_scene[1] = 3; // track 4 on P3 in SEQ 2; track 1 moved off it (≠)
 }
 
+// D1-A: what an erase or change took, with the undo keys beside it (Context::undo_notice).
+void undo_said(Snapshot& s, const std::string& text, UiState::NoticeUndo kind = UiState::NoticeUndo::Erased) {
+    std::snprintf(s.ui.notice, sizeof(s.ui.notice), "%s", text.c_str());
+    s.ui.notice_at = s.now; s.ui.notice_undo = kind;
+}
+
 void step_edit_kit(Shell& shell, Snapshot& s) {
     s.ui.page = PageId::StepEdit; s.ui.track = 3; s.playing = false;
     auto& pattern = shell.patterns().at[3][0];
@@ -1721,10 +1727,9 @@ const Preview previews[] {
     {"deepfreeze", [](Shell&, Snapshot& s) { deep_scene(s); on_stage(s, 2, 1, 0); }},
     {"thawing", [](Shell&, Snapshot& s) { deep_scene(s); on_stage(s, 2, 1, 0); s.thawing = 1u << 2; }},
     {"seqdeep", [](Shell&, Snapshot& s) { deep_scene(s); s.ui.page = PageId::Stage; s.ui.seq_held = true; s.ui.seq_down = s.now - seq_sheet_ms; }},
-    {"askreplace", [](Shell&, Snapshot& s) { // another plug-in picked over Surge XT on track 4
+    {"replaced", [](Shell&, Snapshot& s) { // another plug-in picked over Surge XT on track 4: at once, undo brings Surge XT back
          s.ui.page = PageId::Plugins; s.ui.track = 3; s.ui.plugin_target = UiState::PluginTarget::Instrument;
-         std::snprintf(s.ui.ask_name.data(), s.ui.ask_name.size(), "%s", "Surge XT");
-         s.ui.ask = UiState::Ask::ReplacePlugin;
+         undo_said(s, "Loading Dexed", UiState::NoticeUndo::Changed);
      }},
     {"askthaw", [](Shell&, Snapshot& s) {
          deep_scene(s); on_stage(s, 2, 1, 0);
@@ -1763,10 +1768,11 @@ const Preview previews[] {
          s.project.pattern_tempo[1] = 985; s.ui.lead_pattern = 1; s.tempo = 985; s.ui.bpm_tenths = true;
          s.ui.seq_held = true; s.ui.seq_down = s.now - seq_sheet_ms;
      }},
-    {"seqclear", [](Shell&, Snapshot& s) { // Seq held + Erase + pad 2: B1 Cancel, B3 Do it
+    {"seqclear", [](Shell& shell, Snapshot& s) { // Seq held + Erase + pad 2: P2 cleared at once, Shift + Minus brings it back
          s.ui.page = PageId::Mixer; s.ui.track = 2; s.ui.erase = true;
          s.ui.seq_held = true; s.ui.seq_down = s.now - seq_sheet_ms;
-         s.ui.ask = UiState::Ask::ClearPattern; s.ui.ask_target = 1;
+         shell.patterns().at[2][1] = Pattern {};
+         undo_said(s, "P2 cleared");
      }},
     {"countin", [](Shell&, Snapshot& s) { // Seq Record with Count-In: the third beat of the bar before the take
          s.ui.page = PageId::Patterns; s.ui.track = 0; s.playing = true; s.ui.recording = true; s.count_in = 3;
@@ -1916,9 +1922,9 @@ const Preview previews[] {
          s.ui.page = PageId::Stage; s.ui.track = 1; s.ui.pad_bank = true;
          s.ui.copying = UiState::Copying::Tracks; s.ui.moving = true; s.ui.copy_from = 1;
      }},
-    {"cleartrack", [](Shell&, Snapshot& s) { // Pad Bank held + Erase + pad 1: B1 Cancel, B3 Clear
+    {"cleartrack", [](Shell&, Snapshot& s) { // Pad Bank held + Erase + pad 1: track 1 cleared at once, Shift + Minus brings it back
          s.ui.page = PageId::Stage; s.ui.track = 0; s.ui.pad_bank = true; s.ui.erase = true;
-         s.ui.ask = UiState::Ask::ClearTrack; s.ui.ask_target = 0;
+         undo_said(s, "Track 1 cleared");
      }},
     {"repeat", [](Shell& shell, Snapshot& s) { // Note Repeat latched on Roll: 1/8, 1/16, 1/32 on B1-B3
          roll_bass(shell, s, 22, 60);
@@ -1935,6 +1941,15 @@ const Preview previews[] {
          s.files_folder = s.sample_root; s.files_top = false;
          for (auto name : {"BREAK", "DRUM LOOP", "VOCAL"}) s.files.push_back({std::string("/media/card/Melodee/Samples/") + name + ".wav", name, 0, false});
          s.project.tracks[3].repeat = true; s.project.tracks[3].repeat_rate = 4;
+     }},
+    {"padempty", [](Shell&, Snapshot& s) { // Erase + kit pad A05, stopped: the pad empty at once, the undo keys, the gap hint
+         s.ui.page = PageId::Pads; s.ui.track = 3; s.sample = break_sample();
+         s.project.tracks[3].pads[4] = PadSound {};
+         undo_said(s, "A05 \xc2\xb7 again closes gap");
+     }},
+    {"gapclosed", [](Shell&, Snapshot& s) { // Erase + the empty pad A05 again: the pads after it down one, the undo keys
+         s.ui.page = PageId::Pads; s.ui.track = 3; s.sample = break_sample();
+         undo_said(s, "A06-A16 moved down one", UiState::NoticeUndo::Changed);
      }},
     {"undo", [](Shell&, Snapshot& s) { // Shift + Minus: what came back
          s.ui.page = PageId::Pads; s.ui.track = 3; s.sample = break_sample();
@@ -3102,17 +3117,25 @@ const Preview previews[] {
          s.ui.page = PageId::Roll; s.ui.step_cursor = 4; s.ui.roll_key = uint8_t(sampler_first_note + 1);
          s.ui.roll_top = uint8_t(sampler_first_note + 11); s.ui.shift = true;
      }},
-    {"erasepad", [](Shell& shell, Snapshot& s) { // Erase + pad 1 on Step Edit: B1 Cancel, B3 Do it
+    {"erasepad", [](Shell& shell, Snapshot& s) { // Erase + pad 1 on Step Edit: its notes go at once, Shift + Minus brings them back
          step_edit_kit(shell, s);
-         s.ui.ask = UiState::Ask::EraseKeyEvents; s.ui.ask_target = int(sampler_first_note);
+         auto& events = shell.patterns().at[s.ui.track][s.track().pattern].events;
+         const auto before = events.size();
+         events.erase(std::remove_if(events.begin(), events.end(), [](const Event& e) { return e.key == int(sampler_first_note); }), events.end());
+         const auto gone = before - events.size();
+         undo_said(s, "A01 \xc2\xb7 " + std::to_string(gone) + (gone == 1 ? " note" : " notes"));
      }},
     {"padmotion", [](Shell& shell, Snapshot& s) { // Motion on a kit: the last pad's level and tune, recorded per pad
          pad_motion_kit(shell, s);
          s.ui.turning = 0; s.ui.turned_at = s.now;
      }},
-    {"eraselane", [](Shell& shell, Snapshot& s) { // Erase + fader on its lane asks first (Motion's Erase + K clears at once)
+    {"eraselane", [](Shell& shell, Snapshot& s) { // Erase + fader on its lane: cleared at once, Shift + Minus brings it back
          pad_motion_kit(shell, s);
-         s.ui.ask = UiState::Ask::EraseLane; s.ui.ask_target = motion_lane(motion_pad_param(PadParam::Level), 8);
+         const int lane = motion_lane(motion_pad_param(PadParam::Level), 8);
+         auto& p = shell.patterns().at[3][0];
+         const unsigned moves = p.lane_points(lane_param(lane), lane_pad(lane));
+         p.clear_lane(lane_param(lane), lane_pad(lane) % sampler_pads);
+         undo_said(s, lane_name(s.project.tracks[3], lane, &s.project) + " \xc2\xb7 " + std::to_string(moves) + " moves");
      }},
     {"motionerase", [](Shell& shell, Snapshot& s) { // Erase held on Motion while playing: A01 LEVEL's points go as the playhead passes
          pad_motion_kit(shell, s);

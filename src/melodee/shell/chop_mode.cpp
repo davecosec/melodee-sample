@@ -161,10 +161,17 @@ void Context::sync_chops() {
     }
 }
 
-// 3b (issue 24): asked first when slice hits play the slices from `first` on, once a visit to Chop.
+// 3b (issue 24): when slice hits play the slices from `first` on, said once a visit to Chop with the undo keys (D1-A);
+// the stock profile asks first.
 void Context::chop_change(unsigned first, std::function<void()> change) {
     const unsigned hits = ui.chop_rechop_ok ? 0 : slice_hits(project, patterns, ui.chop_sample, first);
     if (!hits) { change(); return; }
+    if (acts_at_once(UiState::Ask::Rechop, asks_before_undoable())) { // D1-A: done, said once a visit, undo brings them back
+        ui.chop_rechop_ok = true;
+        change();
+        undo_notice(std::to_string(hits) + (hits == 1 ? " slice hit changed" : " slice hits changed"), UiState::NoticeUndo::Changed);
+        return;
+    }
     chop_pending = std::move(change);
     ask(*this, UiState::Ask::Rechop, int(hits));
 }

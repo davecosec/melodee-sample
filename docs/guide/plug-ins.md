@@ -143,10 +143,9 @@ first page under **B1**, and Stage moves there as soon as the plug-in is open
 - Hold **SHIFT** on **PRESETS**, **PANEL** or **EDIT** for the plug-in's
   own keys. **SHIFT** + **B1** (**PLUG-INS**) opens the picker, as **SAMPLE
   SELECT** does. **SHIFT** + **B2** (**PRESETS**) opens the plug-in's
-  presets, when it has some. Picking another plug-in in the picker asks
-  "Replace Surge XT?" first. The old plug-in's sound and settings go;
-  **SHIFT** + **−** (undo) brings it back with its settings. The same
-  question comes on an effect slot.
+  presets, when it has some. Picking another plug-in in the picker replaces
+  the one in use at once, on a track or an effect slot. **SHIFT** + **−**
+  (undo) brings the old one back with its settings.
 - Every plug-in hears Melodee's Play and Stop, the tempo and the place in
   the song, so its own sequencer plays only while Melodee plays.
   **SHIFT** + **B3** (**TRANSPORT**) sets whether the plug-in hears Play and

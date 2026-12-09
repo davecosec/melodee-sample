@@ -31,45 +31,9 @@ void begin_update(Context& c) {
     if (c.dirty && !v.root.empty() && app_profile().stock_projects) { u.after_save = int(c.store->saves()) + 1; c.autosave_temp(); } // the stock app's temp project
     else if (c.dirty && !v.root.empty() && !stock_project_path(c.project_path)) { u.after_save = int(c.store->saves()) + 1; c.save_project(); } // an .xpj: only SAVE writes it
 }
-} // namespace
-
-void ask(Context& c, UiState::Ask kind, int target) {
-    c.ui.ask = kind;
-    c.ui.ask_target = target;
-    c.ui.ask_pick = 0; // the wheel starts on CANCEL
-}
-
-bool ask_button(Context& c, SurfaceButton button) {
-    using B = SurfaceButton;
+// B3 on a question, or what undo restores done at once (D1-A): the job asked about.
+void do_asked(Context& c, UiState::Ask kind) {
     auto& ui = c.ui;
-    if (ui.ask == UiState::Ask::None) return false;
-    if (button == B::Play || button == B::Stop) return false; // the transport still answers
-    if (ui.ask == UiState::Ask::Flatten && (button == B::Minus || button == B::Plus)) { // the tail, a second a press
-        ui.ask_target = std::clamp<int32_t>(ui.ask_target + (button == B::Plus ? 1 : -1), 0, flatten_tail_max);
-        return true;
-    }
-    if (ui.ask == UiState::Ask::Flatten && button == B::WheelPush) return true; // the wheel sets the tail: no key under it
-    if (button == B::WheelPush) button = ui.ask_pick == 2 ? B::TopRight : B::TopLeft; // the key the wheel highlights
-    if (button == B::TopLeft) { // Cancel (LATER on the update question: asked again when the card is returned)
-        if (ui.ask == UiState::Ask::InstallUpdate && c.updates) c.updates->decline();
-        if (ui.ask == UiState::Ask::Rechop) c.chop_pending = nullptr; // the slices stay as they are
-        if (ui.ask == UiState::Ask::MissingSamples && c.store) { c.store->settle_missing(false); c.kit_from.clear(); } // ABORT: the open project stays
-        if (ui.ask == UiState::Ask::OverwriteMixdown) { // No: the name sheet again, as the stock app's
-            ui.ask = UiState::Ask::None;
-            stock_song_rename(c, ui.ask_name.data());
-            return true;
-        }
-        ui.ask = UiState::Ask::None;
-        return true;
-    }
-    if (button == B::TopMiddle && ui.ask == UiState::Ask::NewProject && !app_profile().stock_projects) { // KIT: a new project with the factory kit on track 1 (the stock app has No and Yes only)
-        ui.ask = UiState::Ask::None;
-        c.start_new_project(true);
-        return true;
-    }
-    if (button != B::TopRight) return true;                                  // the rest wait
-    auto kind = ui.ask;
-    ui.ask = UiState::Ask::None;                                              // Do it
     if (kind == UiState::Ask::EraseKeyEvents) erase_key_events(c, int(ui.ask_target));
     else if (kind == UiState::Ask::EraseLane) c.clear_lane(int(ui.ask_target));
     else if (kind == UiState::Ask::ResetSettings) c.reset_settings();
@@ -113,6 +77,74 @@ bool ask_button(Context& c, SurfaceButton button) {
         c.unfreeze(t);
         c.notice(thaw ? "Thawing track " + std::to_string(t + 1) : "Track " + std::to_string(t + 1) + " live");
     }
+}
+
+// Done at once (D1-A): what goes, said before it goes ("A01 · 2 notes"); empty: the job's own notice stays.
+std::string gone_text(Context& c, UiState::Ask kind, int target) {
+    const auto& t = c.track();
+    auto count = [](unsigned n, const char* one, const char* many) { return std::to_string(n) + " " + (n == 1 ? one : many); };
+    switch (kind) {
+    case UiState::Ask::EraseKeyEvents: {
+        unsigned n = 0;
+        for (const auto& e : c.pattern().events) n += e.key == target;
+        return key_label(t, target) + " \xc2\xb7 " + count(n, "note", "notes");
+    }
+    case UiState::Ask::EraseLane:
+        return lane_name(t, target, &c.project) + " \xc2\xb7 " + count(c.pattern().lane_points(lane_param(target), lane_pad(target)), "move", "moves");
+    case UiState::Ask::ClearPattern: return "P" + std::to_string(unsigned(target) % pattern_count + 1) + " cleared";
+    case UiState::Ask::ErasePunches: return count(unsigned(c.pattern().punches.size()), "punch", "punches");
+    case UiState::Ask::ClearTrack: return "Track " + std::to_string(unsigned(target) % track_count + 1) + " cleared";
+    default: return {};
+    }
+}
+} // namespace
+
+void ask(Context& c, UiState::Ask kind, int target) {
+    if (acts_at_once(kind, asks_before_undoable())) { // D1-A: done, and undo brings it back
+        c.ui.ask_target = target;
+        const std::string gone = gone_text(c, kind, target);
+        const unsigned pushes = c.edits.pushes;
+        do_asked(c, kind);
+        if (c.edits.pushes != pushes && !gone.empty()) c.undo_notice(gone); // something went: what, with the undo keys
+        return;
+    }
+    c.ui.ask = kind;
+    c.ui.ask_target = target;
+    c.ui.ask_pick = 0; // the wheel starts on CANCEL
+}
+
+bool ask_button(Context& c, SurfaceButton button) {
+    using B = SurfaceButton;
+    auto& ui = c.ui;
+    if (ui.ask == UiState::Ask::None) return false;
+    if (button == B::Play || button == B::Stop) return false; // the transport still answers
+    if (ui.ask == UiState::Ask::Flatten && (button == B::Minus || button == B::Plus)) { // the tail, a second a press
+        ui.ask_target = std::clamp<int32_t>(ui.ask_target + (button == B::Plus ? 1 : -1), 0, flatten_tail_max);
+        return true;
+    }
+    if (ui.ask == UiState::Ask::Flatten && button == B::WheelPush) return true; // the wheel sets the tail: no key under it
+    if (button == B::WheelPush) button = ui.ask_pick == 2 ? B::TopRight : B::TopLeft; // the key the wheel highlights
+    if (button == B::TopLeft) { // Cancel (LATER on the update question: asked again when the card is returned)
+        if (ui.ask == UiState::Ask::InstallUpdate && c.updates) c.updates->decline();
+        if (ui.ask == UiState::Ask::Rechop) c.chop_pending = nullptr; // the slices stay as they are
+        if (ui.ask == UiState::Ask::MissingSamples && c.store) { c.store->settle_missing(false); c.kit_from.clear(); } // ABORT: the open project stays
+        if (ui.ask == UiState::Ask::OverwriteMixdown) { // No: the name sheet again, as the stock app's
+            ui.ask = UiState::Ask::None;
+            stock_song_rename(c, ui.ask_name.data());
+            return true;
+        }
+        ui.ask = UiState::Ask::None;
+        return true;
+    }
+    if (button == B::TopMiddle && ui.ask == UiState::Ask::NewProject && !app_profile().stock_projects) { // KIT: a new project with the factory kit on track 1 (the stock app has No and Yes only)
+        ui.ask = UiState::Ask::None;
+        c.start_new_project(true);
+        return true;
+    }
+    if (button != B::TopRight) return true;                                  // the rest wait
+    auto kind = ui.ask;
+    ui.ask = UiState::Ask::None;                                              // Do it
+    do_asked(c, kind);
     return true;
 }
 

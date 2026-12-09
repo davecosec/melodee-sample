@@ -72,7 +72,7 @@ bool motion_point_erase(Context& c) {
         ui.motion_tick = motion_walk(c.pattern(), lane, tick, 1);
         if (ui.motion_tick < 0) ui.motion_lane = -1;
     }
-    c.notice(what);
+    c.undo_notice(what);
     return true;
 }
 

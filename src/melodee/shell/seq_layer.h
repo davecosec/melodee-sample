@@ -15,7 +15,7 @@
 //                    sheet show the sequences. Settings > SEQ > Seq + pad: Sequences turns the two round (issue 50):
 //                    pad a sequence, Shift + pad a pattern (shell/sequences.h pad_launches_sequence).
 //   pad held + pad   copies the selected track's first pattern onto the second
-//   Erase + pad      clears that pattern of the selected track, asked first
+//   Erase + pad      clears that pattern of the selected track (one undo)
 //   Minus / Plus     the previous / next pattern
 //   wheel            the tempo (Push: whole BPM or tenths)
 //   K1-K3            length, Q of the selected track's pattern, the project's swing (shell/bindings.cpp; Shift as on

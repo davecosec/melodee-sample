@@ -134,7 +134,7 @@ bool track_pad(Context& c, unsigned pad) {
     pad %= track_count;
     if (ui.pad_bank) ui.pad_bank_used = true;
     if (ui.page == PageId::Mixer) ui.mixer_bank = 0; // the mixer shows the track picked
-    if (ui.erase && ui.copying != UiState::Copying::Tracks) { // Erase + pad: that track cleared, once B3 says so
+    if (ui.erase && ui.copying != UiState::Copying::Tracks) { // Erase + pad: that track cleared (the stock profile asks first)
         c.select_track(pad);
         if (ui.recording) c.notice("Clear track: not in a take");
         else if (!track_clearable(c.project.tracks[pad], c.patterns.at[pad])) c.notice("Track " + std::to_string(pad + 1) + " is empty");

@@ -366,7 +366,7 @@ bool chain_erase(Context& c) {
     ui.sheet_open = false;
     ui.fx_panel = false;
     ui.fx_row[at] = 0;
-    c.notice(name + " removed");
+    c.undo_notice(name + " removed"); // undo puts it back, a plug-in as it was heard (Context::keep_let_go)
     return true;
 }
 

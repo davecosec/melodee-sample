@@ -193,6 +193,11 @@ inline bool saves_before_leaving(bool autosave, bool dirty, const std::string& p
 // says CHANGES LOST and asks once more.
 inline bool leaving_loses_changes(bool autosave, bool dirty, const std::string& path) { return dirty && (path.empty() || saves_by_hand(autosave, path)); }
 
+// D1-A, one confirmation rule: Melodee asks only before a loss undo can't bring back (a file, a project's changes,
+// Looper audio, settings); an erase or change undo restores acts at once, its notice showing the undo keys. The stock
+// profile asks before them as the stock app does.
+inline bool asks_before_undoable() { return app_profile().stock_controls || app_profile().stock_sequencer; }
+
 inline bool page_hidden(PageId page) {
     const auto hidden = app_profile().page_hidden;
     return hidden && hidden(page);

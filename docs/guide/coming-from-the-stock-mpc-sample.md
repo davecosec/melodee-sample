@@ -35,7 +35,8 @@ stock app's pages plus tracks, plug-ins, the mixer and Song (see
 - Hold **SAMPLE** and press a pad to select that pad without playing it.
 - **SEQ RECORD** and **PLAY** record a pattern. **ERASE** + pad erases a pad
   or its notes, as on the stock app. **ERASE** + **SEQ RECORD** erases the
-  selected pad's notes, and asks first in the stock app's words.
+  selected pad's notes at once; the stock app asks first. **SHIFT** + **−**
+  brings them back.
 - **SHIFT** + **Pad 12** opens Song. **SHIFT** + **Pad 16** opens Project.
 - Press **STOP** twice to stop all notes: the second press, while stopped,
   sends all notes off.

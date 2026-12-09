@@ -29,7 +29,7 @@ void trade_tracks(Context& c, unsigned a, unsigned b);
 // (a loop recording or overdubbing it, Sample Record from it) and would lose its source half way.
 std::string swap_waits(const Context& c, unsigned a, unsigned b);
 
-// Track clear (Erase + pad with Pad Bank held, asked first): the track empty
+// Track clear (Erase + pad with Pad Bank held, one undo): the track empty
 // again as one undo. Its sound, kit and effects go, its sixteen patterns are
 // one bar of the project's time signature with nothing in them; it keeps its
 // mix strip, as a copy onto it does.

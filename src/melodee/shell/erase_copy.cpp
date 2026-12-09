@@ -51,7 +51,7 @@ bool erase_slice(Context& c) {
     if (!c.ui.slices.count) return false;
     if (c.ui.slices.count == 1) return true; // one slice: nothing to join
     const unsigned slice = c.ui.chop_slice;
-    c.chop_change(slice ? slice - 1 : 0, [&c, slice] { c.chop_erase(slice); }); // slice hits from there on: asked first (issue 24)
+    c.chop_change(slice ? slice - 1 : 0, [&c, slice] { c.chop_erase(slice); }); // slice hits from there on: said or asked first (issue 24, chop_change)
     return true;
 }
 } // namespace

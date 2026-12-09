@@ -24,7 +24,7 @@ it is held, on any page.
   to copy the track there.
 - During a move or copy the screen shows the tracks. **B1** (**BACK**) steps
   back.
-- Press **ERASE** + pad to clear that track (asks first).
+- Press **ERASE** + pad to clear that track (one undo).
 - Turn the encoder or press **−** / **+** to change the kit's bank.
 
 ![Moving a track](../images/screens/movetrack.png)

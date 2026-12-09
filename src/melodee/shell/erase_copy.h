@@ -84,7 +84,7 @@ inline bool erase_tap_page(const UiState& ui) {
 
 // Erase let go on its own: the thing in focus erased, asked first where it says so. False when the page has none.
 bool erase_tap(Context& c);
-// Erase + pad on Tracks or the mixer's tracks: the selected track cleared, once B3 says so.
+// Erase + pad on Tracks or the mixer's tracks: the selected track cleared (one undo; the stock profile asks first).
 void ask_clear_track(Context& c);
 // Shift + Erase with no copy under way: a copy armed, or done at once (copy_here()).
 void copy_press(Context& c, bool kit_pads, bool key_pads);
@@ -95,9 +95,9 @@ void step_copy_pad(Context& c, unsigned pad);
 // A pad on Sequences while a sequence copy waits (Copying::Scenes): the sequence to copy, then where.
 void scene_copy_pad(Context& c, unsigned pad);
 // Erase + Seq Record on a kit: every note of the selected pad (the 16 Levels pad under 16 Levels, else the last
-// pad) out of the pattern, once B3 says so. False when there is none to erase.
+// pad) out of the pattern (one undo; the stock profile asks first). False when there is none to erase.
 bool erase_selected_pad(Context& c);
-// Erase + pad where the pads play a synth's keys: that key's notes, once B3 says so.
+// Erase + pad where the pads play a synth's keys: that key's notes (one undo; the stock profile asks first).
 void key_erase_pad(Context& c, unsigned pad);
 
 } // namespace melodee
