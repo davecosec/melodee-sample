@@ -109,8 +109,9 @@ struct KeyTile {
 void key_tiles(Paint& p, const std::array<KeyTile, 3>& tiles, float y = zone::picture_y + 12, float h = 116);
 
 // A carousel: choices as cards in one row, the one lit big in the middle, its neighbours a size smaller at the
-// edges, a dot each under them. The wheel moves along the row, Push takes the card in the middle. `position` is
-// the card in the middle, between two while a move eases in (cards slide, grow and brighten as they near it).
+// edges (their words fading out before the screen's edge, the glyph kept), a dot each under them. The wheel moves along
+// the row, Push takes the card in the middle. `position` is the card in the middle, between two while a move eases in
+// (cards slide, grow and brighten as they near it).
 struct CarouselCard {
     Icon icon = Icon::None;
     juce::String kind, word, sub; // what it is (small, over the glyph), its name, and a line under it

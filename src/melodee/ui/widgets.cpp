@@ -219,14 +219,23 @@ void carousel(Paint& p, const std::vector<CarouselCard>& cards, float position, 
         p.fill(x, cy, w, ch, mix(colour::panel, colour::raised), 8);
         if (lit > 0.01f) p.ring(x, cy, w, ch, accent.withAlpha(lit * fade), 8, 1.4f);
         float s = 24 + 6 * lit, top = cy + 12 + 2 * lit;
-        if (it.kind.isNotEmpty()) p.text(it.kind, x + 4, top, w - 8, 13, caps_text(mix(colour::dim, colour::sec)), juce::Justification::centred);
+        // A word near the screen's edge fades out before the edge reaches it, so a neighbour's words are never cut:
+        // at the edge its glyph alone says what it is.
+        auto centred = [&](const juce::String& text, float tx, float ty, float tw, float th, Paint::Text style) {
+            const float half = p.width(text, style) / 2, room = std::min(cx - half, zone::width - (cx + half)) - 2;
+            const float shown = std::clamp(room / 16.0f, 0.0f, 1.0f);
+            if (shown <= 0) return;
+            style.colour = style.colour.withMultipliedAlpha(shown);
+            p.text(text, tx, ty, tw, th, style, juce::Justification::centred);
+        };
+        if (it.kind.isNotEmpty()) centred(it.kind, x + 4, top, w - 8, 13, caps_text(mix(colour::dim, colour::sec)));
         icon(p, it.icon, cx - s / 2, top + 22, s, mix(colour::mid, accent), 1.5f);
         auto word = plain(mix(colour::mid, colour::text), type::list + (type::title - type::list) * lit, Weight::SemiBold);
         float wy = top + 22 + s + 10;
-        p.text(it.word, x + 6, wy, w - 12, 24, p.fit(it.word, word, w - 12, type::body), juce::Justification::centred);
+        centred(it.word, x + 6, wy, w - 12, 24, p.fit(it.word, word, w - 12, type::body));
         if (it.sub.isNotEmpty()) {
             auto sub = caps_text(mix(colour::dim, colour::sec));
-            p.text(it.sub, x + 6, wy + 26, w - 12, 14, p.fit(it.sub, sub, w - 12, type::floor), juce::Justification::centred);
+            centred(it.sub, x + 6, wy + 26, w - 12, 14, p.fit(it.sub, sub, w - 12, type::floor));
         }
     };
     std::vector<unsigned> order(cards.size()); // the far ones first, under the near ones
