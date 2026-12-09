@@ -284,7 +284,7 @@ void act(Context& c, Action action) {
     switch (action) {
     case Load:
         if (saves_before_leaving(c.ui.settings.autosave, c.dirty, c.project_path)) c.save_project(); // as NEW: written before the load (one queue)
-        if (e->mpc()) c.notice("Opening " + e->name);
+        if (e->mpc()) c.notice(ui::Icon::Folder, "Opening " + notice_name(e->name));
         c.store->load(e->path);
         break;
     case LoadKit: close_sheet(c); c.load_kit_file(e->path, e->name); return;
@@ -386,12 +386,12 @@ void push(Context& c) {
 
 void soft(Context& c, int key) {
     if (!c.ui.project_list) { // SAVE, OPEN, NEW
-        if (key == 0 && !c.project_path.empty() && !c.ui.shift) { c.save_project(); c.notice("Saved"); } // SAVE: to its file now (D5-A)
+        if (key == 0 && !c.project_path.empty() && !c.ui.shift) { c.save_project(); c.notice(ui::Icon::Save, c.project.name[0] ? notice_name(c.project.name) : std::string("Saved")); } // SAVE: to its file now (D5-A)
         else if (key == 0) c.name_project(true); // SAVE AS: the Name sheet, then a file of its own
         if (key == 1 && c.ui.shift) { // AUTOSAVE: on or off, kept in the settings (Settings::Autosave)
             c.ui.shift_used = true;
             c.change_setting(Settings::Autosave, 1);
-            c.notice(c.ui.settings.autosave ? "Autosave on" : "Autosave off");
+            c.notice(ui::Icon::Save, c.ui.settings.autosave ? "Autosave on" : "Autosave off");
         } else if (key == 1) open_list(c);
         if (key == 2) c.ask_new_project(); // asks first, as the MPC does; the open one is saved first if it has a file
         return;
@@ -484,9 +484,9 @@ void project_ask_yes(Context& c, UiState::Ask kind) {
         if (path == c.project_path) c.project_path.clear(); // still open, but no longer on the card
     } else if (kind == UiState::Ask::RevertProject) {
         c.store->load(path); // switch_to() clears dirty
-        c.notice("Reverted to saved");
+        c.notice(ui::Icon::Undo, "Reverted to saved");
     } else if (kind == UiState::Ask::LoadLoses) {
-        if (path.size() > 4 && !path.compare(path.size() - 4, 4, ".xpj")) c.notice(std::string("Opening ") + c.ui.ask_name.data()); // the MPC's own
+        if (path.size() > 4 && !path.compare(path.size() - 4, 4, ".xpj")) c.notice(ui::Icon::Folder, "Opening " + notice_name(c.ui.ask_name.data())); // the MPC's own
         c.store->load(path);
     } else return;
     close_sheet(c);
@@ -500,7 +500,7 @@ bool project_copy(Context& c) {
     const auto* e = entry_at(v, c.ui.project_cursor);
     if (!e || e->kind != ProjectEntry::Kind::Project || e->mpc()) return false;
     act(c, Duplicate);
-    c.notice("Duplicated " + e->name);
+    c.notice(ui::Icon::Copy, notice_name(e->name));
     return true;
 }
 

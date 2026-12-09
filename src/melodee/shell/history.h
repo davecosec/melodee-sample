@@ -4,6 +4,7 @@
 #include "melodee/model/jam_log.h"
 #include "melodee/model/project.h"
 #include "melodee/shell/chop.h"
+#include "melodee/shell/notice.h"
 #include <deque>
 #include <memory>
 #include <string>
@@ -227,7 +228,7 @@ struct Edit {
 inline Edit preset_edit(const std::string& preset, unsigned track, unsigned entry, const PluginRef& before, const PluginRef& after,
                         std::vector<uint8_t> state) {
     Edit e;
-    e.what = "Load preset " + preset;
+    e.what = "Load preset " + notice_name(preset); // the name one word in Undo's notice (shell/notice.h)
     e.track = uint8_t(track % track_count);
     e.plugin = std::make_unique<PluginSwap>();
     e.plugin->entry = uint8_t(entry % max_plugins);

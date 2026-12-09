@@ -92,8 +92,8 @@ public:
     void clone(unsigned entry, unsigned copy);
     // The same plug-in opened again at the next sync() (picked again after it failed or stopped working), with the
     // state it last had. The live rack also does it by itself for a plug-in whose file on the card changed
-    // (plugin/plugin_watch.h), and for a CLAP plug-in that asked with request_restart(); reload_notice() then names
-    // it, once ("" none).
+    // (plugin/plugin_watch.h), and for a CLAP plug-in that asked with request_restart(); reload_notice() then gives
+    // its name, once ("" none).
     void reload(unsigned entry);
     std::string reload_notice();
     // One entry's state as it is now, as states() gives it.
@@ -125,8 +125,8 @@ public:
     // Companion screens (plugin/companion_screen.h, sdk/sample-plugin-sdk/include/sample_companion.h). MIDI thread:
     // take_screen_requests() what the screens asked for since, to make as a pot turn does; set_param_index() one
     // parameter by its index in the plug-in (a companion's edit, 0..plugin_param_max) while the entry is still on
-    // `generation`; screen_notice() why a screen stopped, once ("" none). screens() for `status`: entry:folder:state
-    // each, comma separated.
+    // `generation`; screen_notice() the name of a companion whose screen stopped, once ("" none; why: in the log).
+    // screens() for `status`: entry:folder:state each, comma separated.
     void take_screen_requests(std::vector<ScreenRequest>& out);
     void set_param_index(unsigned entry, uint32_t generation, int index, int value);
     uint32_t live_generation(unsigned entry) const; // the generation the entry's plug-in was loaded on, 0 none

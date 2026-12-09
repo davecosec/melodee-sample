@@ -78,6 +78,12 @@ void let_go(Context& c, Button b) {
     default: break;
     }
 }
+
+// Copy (or a track move) left: said so, with its glyph.
+void copy_off_notice(Context& c) {
+    if (c.ui.moving) c.notice(ui::Icon::Swap, "Move off");
+    else c.notice(ui::Icon::Copy, "Copy off");
+}
 } // namespace
 
 Shell::Shell(EngineHost& host)
@@ -477,10 +483,10 @@ void Shell::press(Button b, bool pressed) {
             ui.shift_used = true;
             if (ui.pad_bank) ui.pad_bank_used = true;
             if (ui.seq_held) ui.seq_used = true;
-            if (ui.copying != UiState::Copying::Off) { context_.notice(ui.moving ? "Move off" : "Copy off"); ui.stop_copying(); }
+            if (ui.copying != UiState::Copying::Off) { copy_off_notice(context_); ui.stop_copying(); }
             else copy_press(context_, kit_pads(), key_pads());
         } else if (ui.copying != UiState::Copying::Off) { // Erase alone leaves copying (or a track move)
-            context_.notice(ui.moving ? "Move off" : "Copy off");
+            copy_off_notice(context_);
             ui.stop_copying();
         } else if (song_buttons()) {
             ui.erase_used = true; // the clip goes as Erase goes down; its release erases nothing more
@@ -596,8 +602,9 @@ void Shell::press(Button b, bool pressed) {
     case Button::TapTempo:
         if (ui.shift) { // Shift: the metronome, Off -> On -> Rec (only while Seq Record)
             context_.set_click(context_.ui.settings.click + 1u);
-            static const char* const modes[] {"Metronome off", "Metronome on", "Metronome: rec"};
-            context_.notice(modes[context_.ui.settings.click % 3]);
+            static const char* const modes[] {"Metronome off", "Metronome on", "Metronome on rec"};
+            static const char* const stock[] {"Metronome off", "Metronome on", "Metronome: rec"}; // the stock app's words
+            context_.notice(ui::Icon::Metro, modes[context_.ui.settings.click % 3], stock[context_.ui.settings.click % 3]);
             break;
         }
         context_.tap_tempo();
@@ -785,7 +792,7 @@ void Shell::wheel(int delta) {
     if (levels_held_cards(*project_, ui_) && LevelsKind(context_.track().levels_kind % unsigned(LevelsKind::Count)) == LevelsKind::Chords) {
         ui_.levels_used = true; // 16 Levels held, of type Chords: the encoder picks the progression from the card, as on Keys' Prog layout
         prog_wheel(context_, delta);
-        if (const auto& prog = context_.track().prog; prog.file[0]) context_.notice(std::string(prog.file).substr(0, 28)); // which one
+        if (const auto& prog = context_.track().prog; prog.file[0]) context_.notice(ui::Icon::Chord, notice_name(prog.file)); // which one
         return;
     }
     if (tap.down) { // Tap Tempo held, as on the stock app: the tempo by a whole BPM, the Tempo page showing meanwhile
@@ -893,7 +900,7 @@ void Shell::hit(unsigned pad, uint8_t velocity, bool down) {
         if (ui_.copy_from < 0) { // first the pad to copy, and its track: Pad Bank + pad between takes it to another kit (issue 48)
             if (context_.track().pads[kit].used()) {
                 ui_.copy_from = int8_t(kit); ui_.copy_track = uint8_t(ui_.track % track_count); context_.track().last_pad = uint8_t(kit);
-            } else context_.notice(pad_text("Empty", kit));
+            } else context_.notice(ui::Icon::Ban, pad_text("Empty", kit));
             return;
         }
         if (ui_.copy_track == ui_.track % track_count && unsigned(ui_.copy_from) == kit) return; // then where it goes
@@ -1150,7 +1157,7 @@ void Shell::snapshot(Snapshot& out, uint32_t now) {
             unsigned index = 0;
             if (!history_edit_at(row, redos, kept, redo, index)) break;
             const Edit& e = redo ? edits.undone(index) : edits.kept(index);
-            out.history.push_back({e.what, e.track, e.at, history_kind(e)});
+            out.history.push_back({notice_plain(e.what), e.track, e.at, history_kind(e)}); // a name in it marked (notice_name)
         }
     }
     if (whole)

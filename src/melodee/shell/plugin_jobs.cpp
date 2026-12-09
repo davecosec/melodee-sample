@@ -82,7 +82,7 @@ void Context::split_shared_plugins() {
 }
 
 void Context::open_plugin_picker(UiState::PluginTarget target, unsigned chain, unsigned slot) {
-    if (!plugins) { notice("Plug-ins are not available"); return; }
+    if (!plugins) { notice(ui::Icon::PlugBroken, "No plug-ins"); return; }
     ui.plugin_target = target;
     ui.plugin_chain = uint8_t(chain);
     ui.plugin_slot = uint8_t(slot);
@@ -95,11 +95,11 @@ void Context::open_plugin_picker(UiState::PluginTarget target, unsigned chain, u
 void Context::choose_plugin(const PluginFile& file) {
     if (!plugins) return;
     if (file.folder || file.several()) { plugins->browse(file.path); ui.plugins_cursor = 0; return; } // a folder, or a bundle's plug-ins
-    if (!file.loadable()) { notice(file.why.empty() ? "Not a plug-in for this MPC" : file.why); return; }
+    if (!file.loadable()) { notice(ui::Icon::PlugBroken, "Cannot load"); return; } // why: on its row (file.why)
     bool instrument = ui.plugin_target == UiState::PluginTarget::Instrument;
-    if (instrument && file.instrument == 0) { notice(file.name + " is an effect"); return; }
-    if (!instrument && file.instrument == 1) { notice(file.name + " is an instrument"); return; }
-    if (file.path.size() + 1 > plugin_path_length) { notice("Its path is too long"); return; }
+    if (instrument && file.instrument == 0) { notice(ui::Icon::Ban, "Instruments only"); return; } // an effect
+    if (!instrument && file.instrument == 1) { notice(ui::Icon::Ban, "Effects only"); return; }    // an instrument
+    if (file.path.size() + 1 > plugin_path_length) { notice(ui::Icon::Ban, "Path too long"); return; }
 
     int entry = -1;
     unsigned n = ui.plugin_chain, k = ui.plugin_slot;
@@ -122,7 +122,7 @@ void Context::choose_plugin(const PluginFile& file) {
         return;
     }
     if (entry < 0) entry = free_entry(project);
-    if (entry < 0) { notice("Every plug-in entry is in use"); return; }
+    if (entry < 0) { notice(ui::Icon::Plug, "Plug-ins full"); return; } // every plug-in entry in use
 
     close_gesture();
     // An empty track turned PLUGIN: one undo step, as the carousel's KIT and MIDI ("New track"; shell/new_track.h).
@@ -137,7 +137,7 @@ void Context::choose_plugin(const PluginFile& file) {
     // Another plug-in over one in use: one undo step, the old plug-in back with its state (swap_plugin); on a
     // track, its name and pads too.
     if (!made && !same && ref.used()) {
-        made = std::make_unique<Edit>(begin_edit((std::string("Replace ") + ref.name).c_str(), ui.track, -1, false));
+        made = std::make_unique<Edit>(begin_edit(("Replace " + notice_name(ref.name)).c_str(), ui.track, -1, false));
         made->motion_before.reset();
         made->plugin = std::make_unique<PluginSwap>();
         made->plugin->entry = uint8_t(entry);
@@ -180,8 +180,8 @@ void Context::choose_plugin(const PluginFile& file) {
     ui.plugin_row[size_t(entry)] = 0;
     dirty = true;
     plugins->sync(project, plugins_asleep());
-    if (replacing) undo_notice("Loading " + file.name, UiState::NoticeUndo::Changed); // undo: the one before, as it was heard
-    else notice("Loading " + file.name);
+    if (replacing) undo_notice(ui::Icon::Plug, notice_name(file.name), UiState::NoticeUndo::Changed); // undo: the one before, as it was heard
+    else notice(ui::Icon::Plug, notice_name(file.name));
     if (instrument && ui.plugin_back == PageId::Stage) { // its parameters, and its own screen once it says it draws one
         stage_go(ui, EngineKind::Plugin, StageKind::PluginEdit);
         ui.plugin_screen_due = uint8_t(entry);
@@ -314,7 +314,7 @@ void Context::open_plugin_presets(unsigned entry) {
         choose_plugin_program(ui.presets_cursor);
     }
     auto programs = plugins->programs(entry);
-    if (programs.list.empty()) { notice(programs.finding ? "Looking for presets" : "No presets in this plug-in"); return; }
+    if (programs.list.empty()) { notice(ui::Icon::Ban, programs.finding ? "Still loading" : "No presets"); return; } // still looking for them, or none
     auto place = preset_place(programs.list, programs.current);
     ui.presets_entry = uint8_t(entry);
     ui.presets_back = ui.page;
@@ -339,7 +339,7 @@ void Context::push_plugin_preset() {
     const auto& row = rows[std::min<size_t>(ui.presets_cursor, rows.size() - 1)];
     if (!row.folder) { choose_plugin_program(int(row.at)); return; }
     std::string into = inside.empty() ? row.name : inside + "/" + row.name;
-    if (into.size() >= ui.presets_folder.size()) { notice("Folder name too long"); return; }
+    if (into.size() >= ui.presets_folder.size()) { notice(ui::Icon::Ban, "Name too long"); return; }
     set_presets_folder(ui, into);
     ui.presets_cursor = 0;
     if (!row.current) return;
@@ -379,23 +379,25 @@ void Context::midi_program(uint16_t tracks, unsigned place) {
     for (unsigned t = 0; t < track_count; ++t) if (frozen(t)) still |= 1u << t;
     const uint32_t entries = program_entries(project, tracks, still);
     std::string said;
+    ui::Icon glyph = ui::Icon::Plug;
     for (unsigned e = 0; e < max_plugins; ++e) {
         if (!((entries >> e) & 1)) continue;
         const auto programs = plugins->programs(e);
         if (place < programs.list.size()) {
             take_program(*this, e, programs.list[place], place, false, false); // in by MIDI: not sent back, no undo step
-            said = "Program " + std::to_string(place + 1) + ": " + programs.list[place].name;
-        } else if (said.empty()) {
-            said = programs.list.empty() ? (programs.finding ? "Looking for presets" : "No presets in this plug-in")
-                                         : "No preset " + std::to_string(place + 1);
+            said = "Program " + std::to_string(place + 1) + " \xc2\xb7 " + notice_name(programs.list[place].name);
+            glyph = ui::Icon::Plug;
+        } else if (said.empty()) { // still looking for its presets, none, or none at that place
+            said = programs.list.empty() ? (programs.finding ? "Still loading" : "No presets") : "No preset " + std::to_string(place + 1);
+            glyph = ui::Icon::Ban;
         }
     }
-    if (!said.empty()) notice(said);
+    if (!said.empty()) notice(glyph, said);
 }
 
 // Companion screens (plugin/companion_screen.h) ask; the shell makes the change as a pot turn on the plug-in's card
 // makes it (apply(): a frozen track's question, one undo step per control) or as PRESETS picks a program. One asked of
-// a plug-in replaced since is dropped. And why a screen stopped, said once.
+// a plug-in replaced since is dropped. And whose screen stopped, said once (why: in the log).
 void Context::companion_requests() {
     static std::vector<ScreenRequest> asked; // the MIDI thread's, its room kept
     asked.clear();
@@ -407,8 +409,8 @@ void Context::companion_requests() {
         Binding b {Binding::Kind::PluginParam, plugin_binding(r.entry, plugin_index_slot + unsigned(r.index)), 0, plugin_param_max, 0};
         apply(b, int(std::lround(std::clamp(r.value, 0.0f, 1.0f) * plugin_param_max)));
     }
-    if (const auto why = plugins->screen_notice(); !why.empty()) notice(why);
-    if (const auto again = plugins->reload_notice(); !again.empty()) notice(again); // its file changed on the card
+    if (const auto name = plugins->screen_notice(); !name.empty()) notice(ui::Icon::Warn, notice_name(name) + " screen stopped");
+    if (const auto name = plugins->reload_notice(); !name.empty()) notice(ui::Icon::Plug, notice_name(name) + " reloaded"); // its file changed on the card
 }
 
 // An input on a plug-in's own screen: handed to it. False when the page in view is not one (the page's own job then).

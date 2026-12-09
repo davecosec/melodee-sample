@@ -38,12 +38,12 @@ void lesson_patterns(unsigned lesson, PatternBank& bank) {
 void lesson_start(Context& c, unsigned lesson) {
     auto& ui = c.ui;
     ui.menu = menu_closed;
-    if (!c.store) { c.notice("Lessons need the card"); return; }
-    if (ui.recording || ui.rec_armed) { c.notice("Lessons: not in a take"); return; }
-    if (c.import_unsaved) { c.notice("Save the project first: Project, B1"); return; } // an MPC project just opened: no file of its own
-    if (!std::filesystem::exists(factory_kit_path)) { c.notice("Lessons need the MPC's factory kits"); return; }
+    if (!c.store) { c.notice(ui::Icon::Card, "No card"); return; }
+    if (ui.recording || ui.rec_armed) { c.notice(ui::Icon::Ban, "Not in take"); return; }
+    if (c.import_unsaved) { c.notice(ui::Icon::Ban, "Save first"); return; } // an MPC project just opened: no file of its own (Project, B1)
+    if (!std::filesystem::exists(factory_kit_path)) { c.notice(ui::Icon::Ban, "No factory kits"); return; }
     if (c.host.playing()) c.stop();
-    if (c.dirty && !c.autosave()) { c.notice("Lessons need the card: the project is not saved"); return; }
+    if (c.dirty && !c.autosave()) { c.notice(ui::Icon::Warn, "Not saved"); return; } // the open project could not be saved first
     const std::string back = c.project_path; // empty: a new project nothing was done to
     auto fresh = std::make_unique<Project>();
     auto bank = std::make_unique<PatternBank>();
@@ -80,7 +80,8 @@ void lesson_leave(Context& c, bool done) {
     c.dirty = false; // the lesson's project is never saved
     if (!back.empty() && c.store) c.store->load(back); // the project open before, from its file
     else c.new_project();
-    c.notice(done ? std::string(lesson_at(lesson).name) + ": done" : "Lesson left");
+    if (done) c.notice(ui::Icon::Check, notice_name(lesson_at(lesson).name) + " done");
+    else c.notice(ui::Icon::Back, "Lesson left");
 }
 
 void lesson_tick(Context& c, uint32_t now) {
@@ -100,7 +101,7 @@ void lesson_tick(Context& c, uint32_t now) {
     const bool loaded = !ui.loading && c.kit_from.empty() && c.samples_to_load >= sample_slots && kit_track(c.project) >= 0;
     if (loaded) lesson_next(ui, now);
     else if (now - ui.lesson_at >= lesson_wait_ms) {
-        c.notice("Lessons need the MPC's factory kits");
+        c.notice(ui::Icon::Warn, "No factory kits");
         c.kit_from.clear(); // it never came
         lesson_leave(c, false);
     }

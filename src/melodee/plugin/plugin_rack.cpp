@@ -914,7 +914,7 @@ void PluginRack::watch_files() {
         if (!watch_look(entry.watch, l.stamp, now)) continue;
         keep_state(entry);
         entry.reload = true; // the next sync() opens it again
-        const std::string said = "Reloaded " + entry.file.name; // (once for tracks that share it)
+        const std::string& said = entry.file.name; // (once for tracks that share it)
         if (std::find(reload_notices.begin(), reload_notices.end(), said) == reload_notices.end())
             reload_notices.push_back(said);
         std::fprintf(stderr, "plugins: %s changed on the card, opened again\n", entry.file.path.c_str());
@@ -1905,7 +1905,7 @@ void PluginRack::restart(PluginHandle* handle) {
         }
         keep_state(entry);
         entry.reload = true; // the next sync() opens it again
-        const std::string said = "Reloaded " + entry.file.name;
+        const std::string& said = entry.file.name;
         if (std::find(reload_notices.begin(), reload_notices.end(), said) == reload_notices.end())
             reload_notices.push_back(said);
         std::fprintf(stderr, "plugins: %s asked to restart, opened again\n", entry.file.name.c_str());
@@ -2019,8 +2019,8 @@ void PluginRack::screen_run() {
         }
         if (!h || !h->screen_source) { wait = missing; continue; }
         auto* source = h->screen_source;
-        // A companion that crashed, hung or misbehaved (plugin/companion_screen.h): its plug-in's pages again, and the
-        // shell says why once.
+        // A companion that crashed, hung or misbehaved (plugin/companion_screen.h): its plug-in's pages again, the
+        // shell says whose once, the log why.
         auto stopped = [&] {
             if (!h->companion || h->companion->hasScreen()) return false;
             const auto& package = h->companion->package();
@@ -2029,7 +2029,8 @@ void PluginRack::screen_run() {
             if (h->has_screen) {
                 h->has_screen = h->screen_drawn = false;
                 companion_stopped.insert(package.folder);
-                screen_notices.push_back(package.manifest.name + " stopped: " + why);
+                screen_notices.push_back(package.manifest.name);
+                std::fprintf(stderr, "plugins: %s screen stopped: %s\n", package.manifest.name.c_str(), why.c_str());
                 changed();
             }
             return true;

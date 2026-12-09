@@ -52,6 +52,12 @@
 namespace melodee {
 
 namespace {
+// The update link's notes (melodee_app.cpp: an update's outcome; web/web_app.cpp: a plug-in zip's): their glyph.
+ui::Icon update_glyph(const std::string& text) {
+    if (text.find("failed") != std::string::npos) return ui::Icon::Warn;
+    return text.rfind("Plug-in", 0) == 0 ? ui::Icon::Plug : ui::Icon::Check;
+}
+
 // A sample saved in Samples at the card's top, where older builds wrote samples, and since moved into Melodee/Samples:
 // its slot names it there before it loads (model/card_folders.h), and the project is saved with that path.
 void follow_moved_sample(Project& project, unsigned slot, const SampleLibrary& library) {
@@ -94,7 +100,7 @@ void Shell::autosave_tick(uint32_t now) {
 
 void Shell::update_tick() {
     std::string text;
-    if (update_link.take_note(text)) context_.notice(text);
+    if (update_link.take_note(text)) context_.notice(update_glyph(text), text);
     if (update_link.take_offer(text)) update_offer = text;
     if (!update_offer.empty() && !update_link.offering()) update_offer.clear(); // zip no longer on the card
     auto& u = ui_.update;
@@ -122,7 +128,7 @@ void Shell::light_style_step(int by) {
     constexpr int count = int(ShowStyle::Count);
     ui_.sample_used = true; // Sample's release opens nothing
     ui_.light_style = uint8_t(((int(ui_.light_style) + by) % count + count) % count);
-    context_.notice(std::string("Light show: ") + show_style_names[ui_.light_style]);
+    context_.notice(ui::Icon::Bulb, std::string("Light show \xc2\xb7 ") + show_style_names[ui_.light_style]);
 }
 
 bool Shell::light_show_pass(SurfaceLights& lights, uint32_t now) {
@@ -200,7 +206,7 @@ void Shell::lights(SurfaceLights& lights, uint32_t now) {
         view.locked = card_link.locked.load(); view.note = CardNote(card_link.note.load()); view.returns = card_link.returns.load();
         auto change = card_follow(ui_, view);
         if (change.left && ui_.page != PageId::CardAccess) { ui_.shift = false; ui_.ask = UiState::Ask::None; context_.open(PageId::CardAccess); }
-        if (change.back && ui_.page == PageId::CardAccess) { context_.open(PageId::Project); context_.notice("Card ejected"); }
+        if (change.back && ui_.page == PageId::CardAccess) { context_.open(PageId::Project); context_.notice(ui::Icon::Eject, "Card ejected"); }
     }
     update_tick();
     autosave_tick(now);
@@ -258,6 +264,7 @@ void Shell::lights(SurfaceLights& lights, uint32_t now) {
     }
     if (store_) {
         if (auto loaded = store_->take_loaded()) {
+            const ui::Icon glyph = loaded->note_glyph; // its note's (shell/project_store.cpp)
             auto project = std::make_unique<Project>();
             auto bank = std::make_unique<PatternBank>();
             unsigned version = 0;
@@ -279,7 +286,7 @@ void Shell::lights(SurfaceLights& lights, uint32_t now) {
                     context_.audio_staging_from = loaded->audio_from;
                     context_.dirty = true;
                     context_.import_unsaved = true; // opening one writes nothing: no background save until it has a file
-                    context_.notice(loaded->note);
+                    context_.notice(glyph, loaded->note);
                 }
                 else {
                     context_.switch_to(*project, *bank, loaded->path, &plugin_states, &prints);
@@ -287,14 +294,17 @@ void Shell::lights(SurfaceLights& lights, uint32_t now) {
                     context_.stock_empty = loaded->empty_pads; // what a sample loaded onto an empty pad starts from
                     read_jams(loaded->bytes, context_.jams); // jam capture: its jams (a JAMS section)
                     context_.publish_jams();
-                    if (loaded->stock && !loaded->note.empty()) context_.notice(loaded->note); // an MPC project's missing samples
+                    if (loaded->stock && !loaded->note.empty()) context_.notice(glyph, loaded->note); // an MPC project's missing samples
                     if (!loaded->stock) // issue 90: samples moved before it kept copies, looked for on the card
                         if (auto missing = missing_samples(context_.project); !missing.empty()) store_->relink(loaded->path, std::move(missing));
                 }
-            } else if (!loaded->note.empty()) context_.notice(loaded->note);
+            } else if (!loaded->note.empty()) context_.notice(glyph, loaded->note);
             if (context_.kit_from == loaded->path && loaded->missing.empty()) context_.kit_from.clear(); // asked: kept for RESOLVE
         }
-        if (auto note = store_->take_note()) context_.notice(*note); // an MPC 3 or Live Set export's outcome
+        if (auto note = store_->take_note()) { // an MPC 3 or Live Set export's outcome
+            const ui::Icon glyph = note->glyph;
+            context_.notice(glyph, note->words);
+        }
         if (auto relinked = store_->take_relinked(); relinked && relinked->project == context_.project_path) context_.relink_samples(relinked->found, relinked->missing);
         if (!start_seen) start_seen = now ? now : 1;
         if (ui_.starting && (!store_->start_waits() || now - start_seen >= start_most_ms)) ui_.starting = false;
@@ -314,6 +324,7 @@ void Shell::lights(SurfaceLights& lights, uint32_t now) {
     context_.export_tick();     // an MPC 3 or Live Set export's plug-in tracks printed, then the export
     context_.stems_tick();      // a sample's stems written: onto their pads (shell/stems_jobs.cpp)
     context_.stage_tick(now); // Stage's PRESET: the sound turned to, once the turning stops
+    context_.job_tick();        // N9-A: the header's job pill, from the state of the job that runs
     context_.live_erase_tick(); // Erase + pad while playing: the notes the playhead passed
     context_.chain_tick();    // pattern chains: the next queued in the last bar of the one playing (seq-sheet2 B)
     context_.follow_tick();   // roadmap P5: chains told to the audio thread, follow actions that came followed

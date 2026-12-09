@@ -20,6 +20,7 @@
 #include "melodee/shell/stock_vst2.h"
 #include "melodee/shell/live_export.h"
 #include "melodee/shell/mpc3_export.h"
+#include "melodee/shell/notice.h"
 #include "melodee/ui/shades.h"
 #include "runtime/app.h"
 #include <algorithm>
@@ -304,7 +305,7 @@ ProjectStore::~ProjectStore() {
     if (exporter.joinable()) exporter.join();
     relink_stop.store(true);
     if (relinker.joinable()) relinker.join();
-    std::string* n;
+    StoreNote* n;
     while (notes.pop(n)) delete n;
     Request* r;
     while (requests.pop(r)) delete r;
@@ -361,19 +362,19 @@ void ProjectStore::start_relink(Request& r) {
         relinked = std::move(answer);
     });
 }
-std::unique_ptr<std::string> ProjectStore::take_note() {
-    std::string* n = nullptr;
-    return std::unique_ptr<std::string>(notes.pop(n) ? n : nullptr);
+std::unique_ptr<StoreNote> ProjectStore::take_note() {
+    StoreNote* n = nullptr;
+    return std::unique_ptr<StoreNote>(notes.pop(n) ? n : nullptr);
 }
 
 // The export on a thread of its own, the request's bytes moved to it: read back as the project, written beside the
 // projects as Melodee/MPC 3/<name>.xpj and its data folder, or Melodee/Ableton/<name> Project/. One at a time.
 void ProjectStore::start_export(Request& r) {
     const bool live = r.kind == Request::Kind::ExportLive;
-    const std::string said = live ? "Live Set: " : "MPC 3: ";
-    auto note = [this](std::string text) { auto* n = new std::string(std::move(text)); if (!notes.push(n)) delete n; };
-    if (export_busy.load(std::memory_order_acquire)) { note(said + "an export runs"); return; }
-    if (root.empty()) { note(said + "no card"); return; }
+    const std::string said = live ? "Live Set" : "MPC 3";
+    auto note = [this](ui::Icon glyph, std::string words) { auto* n = new StoreNote {glyph, std::move(words)}; if (!notes.push(n)) delete n; };
+    if (export_busy.load(std::memory_order_acquire)) { note(ui::Icon::Ban, "Export busy"); return; }
+    if (root.empty()) { note(ui::Icon::Card, "No card"); return; }
     if (exporter.joinable()) exporter.join();
     std::string clean;
     for (char ch : r.path) clean += std::string("/\\:\"*?<>|").find(ch) != std::string::npos ? '-' : ch;
@@ -388,34 +389,33 @@ void ProjectStore::start_export(Request& r) {
         auto project = std::make_unique<Project>();
         auto bank = std::make_unique<PatternBank>();
         auto prints = std::make_unique<PrintTable>();
+        // The outcome as a notice: failed (why: in the log), else the first thing it left out, else written, with its name.
+        auto failed = [&](const std::string& why) {
+            std::fprintf(stderr, "melodee: %s export: %s\n", said.c_str(), why.c_str());
+            note(ui::Icon::Warn, "Export failed");
+        };
+        auto count = [](unsigned n, const char* one, const char* many) { return std::to_string(n) + " " + (n == 1 ? one : many); };
         std::string why = load_project(bytes, *project, *bank, nullptr, nullptr, prints.get());
         if (!why.empty()) {
-            note(said + why);
+            failed(why);
         } else if (live) {
             LiveExport report;
             const LiveColours colours = live_track_colours(*project); // each track in its colour on the MPC (issue 69: picked or its place's)
             why = export_live_set(*project, *bank, folder.string(), name, report, prints.get(), prints_folder(from), audio_folder(from), &colours);
-            if (!why.empty()) note(said + why);
-            else {
-                std::string text = "Ableton/" + name + " Project, " + std::to_string(report.tracks) + (report.tracks == 1 ? " track" : " tracks");
-                if (report.missing) text += ", " + std::to_string(report.missing) + " files missing";
-                if (report.skipped) text += ", " + std::to_string(report.skipped) + " sounds left out";
-                if (report.mixer) text += ", mixer settings left out"; // strips, submixes, bus mutes
-                note(text);
-            }
+            if (!why.empty()) failed(why);
+            else if (report.missing) note(ui::Icon::Warn, count(report.missing, "file missing", "files missing"));
+            else if (report.skipped) note(ui::Icon::Warn, count(report.skipped, "sound skipped", "sounds skipped"));
+            else if (report.mixer) note(ui::Icon::Warn, "Mixer left out"); // strips, submixes, bus mutes
+            else note(ui::Icon::Save, "Live Set \xc2\xb7 " + notice_name(name)); // Melodee/Ableton/<name> Project
         } else {
             Mpc3Export report;
             why = export_mpc3_project(*project, *bank, folder.string(), name, report, prints.get(), prints_folder(from), audio_folder(from));
-            if (!why.empty()) note(said + why);
-            else {
-                std::string text = "MPC 3/" + name;
-                const unsigned left = report.skipped_tracks + (report.missing ? 1 : 0);
-                if (report.skipped_tracks) text += ", " + std::to_string(report.skipped_tracks) + (report.skipped_tracks == 1 ? " track left out" : " tracks left out");
-                if (report.missing) text += ", " + std::to_string(report.missing) + " files missing";
-                if (!left && report.skipped_pads) text += ", " + std::to_string(report.skipped_pads) + " sounds left out";
-                if (report.mixer) text += ", mixer settings left out"; // strips, submixes, bus mutes
-                note(text);
-            }
+            if (!why.empty()) failed(why);
+            else if (report.skipped_tracks) note(ui::Icon::Warn, count(report.skipped_tracks, "track skipped", "tracks skipped"));
+            else if (report.missing) note(ui::Icon::Warn, count(report.missing, "file missing", "files missing"));
+            else if (report.skipped_pads) note(ui::Icon::Warn, count(report.skipped_pads, "sound skipped", "sounds skipped"));
+            else if (report.mixer) note(ui::Icon::Warn, "Mixer left out"); // strips, submixes, bus mutes
+            else note(ui::Icon::Save, "MPC 3 \xc2\xb7 " + notice_name(name)); // Melodee/MPC 3/<name>.xpj
         }
         export_busy.store(false, std::memory_order_release);
     });
@@ -671,7 +671,11 @@ void import_mpc(LoadedProject& l, const std::string& root) {
     const bool program = is_mpc_program(l.path); // a drum program (.xpm, .xty): a kit
     l.error = program ? import_mpc_program(l.bytes, l.path, *project, report) : import_mpc_project(l.bytes, l.path, *project, *patterns, report);
     l.bytes.clear();
-    if (!l.error.empty()) { l.note = l.error; return; }
+    if (!l.error.empty()) { // why: in the log
+        std::fprintf(stderr, "melodee: %s: %s\n", l.path.c_str(), l.error.c_str());
+        l.note = "Not read"; l.note_glyph = ui::Icon::Warn;
+        return;
+    }
     layers_from_programs(*project); // roadmap P3: pads of two to four layers take them as their own where slots allow
     if (!root.empty()) clear_import_takes(root);
     if (!report.takes.empty() && !root.empty()) { // its Audio tracks' files, as takes, where the project will find them
@@ -688,9 +692,9 @@ void import_mpc(LoadedProject& l, const std::string& root) {
     }
     l.bytes = save_project(*project, *patterns);
     l.imported = true;
-    l.note = "Opened a copy of " + fs::path(l.path).stem().string();
-    if (report.missing) l.note = std::to_string(report.missing) + " samples missing";
-    else if (report.over_limit || report.regions_left_out || report.steps_left_out || report.songs_left_out) l.note += ", some left out";
+    l.note = "Copy of " + notice_name(fs::path(l.path).stem().string()); l.note_glyph = ui::Icon::Folder; // the MPC project's file stays as it is
+    if (report.missing) { l.note = std::to_string(report.missing) + " samples missing"; l.note_glyph = ui::Icon::Wav; }
+    else if (report.over_limit || report.regions_left_out || report.steps_left_out || report.songs_left_out) { l.note = "Some left out"; l.note_glyph = ui::Icon::Warn; }
 }
 void carry_loops(const fs::path& from, const fs::path& to, bool copy) {
     for (const char* tail : project_folders) {
@@ -743,7 +747,13 @@ void ProjectStore::load_stock(LoadedProject& l, const std::string& read_from, bo
     const std::string source = read_from.empty() ? l.path : read_from; // the stock app's temp project stands for l.path
     open->source_data = source.empty() ? std::string() : data_folder_of(source);
     const std::string error = xpj::parse(mpc_file_text(l.bytes), open->document);
-    if (!error.empty()) { l.error = l.note = "Not an MPC project: " + error; l.bytes.clear(); return; }
+    if (!error.empty()) {
+        l.error = "Not an MPC project: " + error;
+        std::fprintf(stderr, "melodee: %s: %s\n", l.path.c_str(), l.error.c_str());
+        l.note = "Not read"; l.note_glyph = ui::Icon::Warn;
+        l.bytes.clear();
+        return;
+    }
     const auto* layout = stock_layout();
     const bool upgraded = layout && xpj::upgrade(open->document, *layout); // an older project, as the stock app opens one
     // Any project as the stock app loads it: its sequences named by their place and in its order. Written with the
@@ -758,7 +768,11 @@ void ProjectStore::load_stock(LoadedProject& l, const std::string& read_from, bo
     MpcImport report;
     l.error = import_mpc_project(l.bytes, source, *project, *patterns, report, &open->map, stock_steps());
     l.bytes.clear();
-    if (!l.error.empty()) { l.note = l.error; return; }
+    if (!l.error.empty()) { // why: in the log
+        std::fprintf(stderr, "melodee: %s: %s\n", l.path.c_str(), l.error.c_str());
+        l.note = "Not read"; l.note_glyph = ui::Icon::Warn;
+        return;
+    }
     if (stock_sequencer()) stock_sequence_defaults(*project, *patterns, open->map); // a sequence not made yet, as the stock app shows it
     if (source != l.path) // read from the temp project: named after the project it stands for, untitled when none
         std::snprintf(project->name, sizeof(project->name), "%s", fs::path(l.path).stem().string().c_str());
@@ -769,7 +783,7 @@ void ProjectStore::load_stock(LoadedProject& l, const std::string& read_from, bo
     l.empty_pads = stock_empty_pads(open->map);
     l.stock = true;
     l.serial = open->serial = ++stock_serial;
-    if (report.missing) l.note = std::to_string(report.missing) + " samples missing";
+    if (report.missing) { l.note = std::to_string(report.missing) + " samples missing"; l.note_glyph = ui::Icon::Wav; }
     stock_open = std::move(open);
 }
 
@@ -980,7 +994,7 @@ void ProjectStore::run(Request& r) {
     }
     case Request::Kind::NewStock: {
         auto* l = new LoadedProject {{}, {}, app_profile().blank_project ? app_profile().blank_project() : std::vector<uint8_t> {}, false, {}, {}, card_of(root)};
-        if (l->bytes.empty()) l->error = l->note = "No blank project";
+        if (l->bytes.empty()) { l->error = l->note = "No blank project"; l->note_glyph = ui::Icon::Warn; }
         else load_stock(*l, {}, true); // with the stock settings' Project Defaults, as its New Project
         if (l->stock && stock_open) write_temp(stock_open->document, {}, {}, true); // as the stock app's New Project: no file
         if (!loaded.push(l)) delete l;

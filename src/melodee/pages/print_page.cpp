@@ -168,7 +168,7 @@ void nudge(Context& c, int way) {
     if (c.ui.print_sheet.printing) return;
     int bank = std::clamp(int(c.ui.pattern_bank) + way, 0, int(pattern_banks) - 1);
     c.ui.pattern_bank = uint8_t(bank);
-    c.notice(std::string("Bank ") + char('A' + bank));
+    c.notice(ui::Icon::Pattern, std::string("Bank ") + char('A' + bank));
 }
 } // namespace
 

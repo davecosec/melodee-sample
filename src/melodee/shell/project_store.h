@@ -6,6 +6,7 @@
 #include "melodee/shell/project_samples.h"
 #include "melodee/shell/xpj_document.h"
 #include "melodee/shell/xpj_upgrade.h"
+#include "melodee/ui/icon.h"
 #include "surface/midi.h"
 #include <atomic>
 #include <cstdint>
@@ -61,7 +62,7 @@ struct LoadedProject {
     std::string path, error;
     std::vector<uint8_t> bytes;
     bool imported = false; // from an MPC project: the bytes are a Melodee project, with no file of its own yet
-    std::string note;      // what the import did, or why it could not
+    std::string note;      // what the import did, or that it could not: a notice's words, its glyph note_glyph
     // Freeze plan F3: an import's audio takes, copied beside the projects as "<audio_from without .mldp> Audio" (a
     // hidden folder) until the project is first saved: Save copies them in as a Save As would ("" none).
     std::string audio_from;
@@ -76,6 +77,13 @@ struct LoadedProject {
     std::vector<std::string> missing = {};
     // stock: what a sample put on one of its empty pads starts from (Context::empty_pad).
     std::shared_ptr<const StockEmptyPads> empty_pads = {};
+    ui::Icon note_glyph = ui::Icon::None; // the note's glyph (a notice, shell/notice.h)
+};
+
+// A notice the store has for the shell (an export's outcome): its glyph and one to three words (shell/notice.h).
+struct StoreNote {
+    ui::Icon glyph = ui::Icon::None;
+    std::string words;
 };
 
 class ProjectStore {
@@ -118,7 +126,7 @@ public:
     // copying its samples can take a while. One export at a time. What came of it comes back through take_note().
     void export_mpc3(const std::string& path, std::vector<uint8_t> bytes, const std::string& name);
     void export_live(const std::string& path, std::vector<uint8_t> bytes, const std::string& name);
-    std::unique_ptr<std::string> take_note(); // MIDI thread: an export's outcome, if one is waiting
+    std::unique_ptr<StoreNote> take_note(); // MIDI thread: an export's outcome, if one is waiting
     // Issue 90: the sample files `missing` of the project `project` opened looked for on the card by name, on a thread
     // of its own (shell/project_samples.h find_moved_samples); a newer ask ends one still looking. What it found
     // comes back through take_relinked().
@@ -225,7 +233,7 @@ private:
 
     MidiQueue<32, Request*> requests;           // MIDI thread produces
     MidiQueue<4, LoadedProject*> loaded;        // service thread produces
-    MidiQueue<4, std::string*> notes;           // the export thread produces
+    MidiQueue<4, StoreNote*> notes;             // the export thread produces
     std::thread exporter;                       // service thread starts and joins it
     std::atomic<bool> export_busy {false};
     std::thread relinker;                       // service thread starts and joins it (issue 90)

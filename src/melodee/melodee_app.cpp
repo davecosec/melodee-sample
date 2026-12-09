@@ -873,7 +873,7 @@ void MelodeeApp::card_update(Hardware& hardware) {
             if (status.state == "done" && sd_update::compare_versions(status.version, melodee::melodee_version()) == 0)
                 update_note = "Updated to " + status.version;
             else if (status.state == "failed" && !status.version.empty())
-                update_note = "Update to " + status.version + " failed";
+                update_note = "Update failed"; // N9-A: three words at most; the version is in the update log
             if (!status.state.empty()) std::remove(sd_update::status_path);
         }
     }
