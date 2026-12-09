@@ -259,7 +259,7 @@ void draw(Paint& p, const Snapshot& s) {
                 }
         }
         if (!show) continue;
-        p.text(juce::String(n + 1), sx + 1, y + wh + 2, 16, 9, number_style(n));
+        p.text(juce::String(n + 1), sx + 1, y + wh + 1, 16, 11, number_style(n)); // a box as tall as its 11 px, centred where it was
         drawn_to = std::max(drawn_to, r);
     }
     // The hits (shell/chop.h mark_floor): a small mark at the foot of each, where SHIFT + the wheel lands a cut.

@@ -28,6 +28,7 @@ Changes in Melodee for the Akai MPC Sample. Install and update steps, and the no
 - **Compressor's B3 lit when it was off**. **B3** read BYPASS and lit while the compressor was bypassed, while the header's LED lit while it worked. **B3** now reads ON and lights while the compressor works, as the header's LED does.
 - **Settings and MIDI Config cards restated the row**. The **K1** card repeated the highlighted row's name, in mixed case or on two lines when it was long ("CV/sync division"). It now reads VALUE; the row in hand names the setting.
 - **Keys showed knobs that do nothing**. On the Drums layout, **K1** ROOT and **K2** SCALE did not change the pads. With Chromatic, **K2** SCALE did not, and the header read "D Chromatic" beside SCALE Dorian. Drums now shows LAYOUT alone, and Chromatic ROOT and LAYOUT.
+- **Cut text in effect chains and the mixer**. An effect chain's Compressor slot read "Comp" when six slots were shown; a slot whose name does not fit now shows its glyph alone, and the effect in hand is named in full under the strip. On the mixer, a neighbour strip at the screen's edge no longer shows a cut number.
 
 ## 0.13.2 (2026-12-08)
 

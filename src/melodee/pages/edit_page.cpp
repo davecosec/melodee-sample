@@ -61,7 +61,7 @@ void bars_picture(Paint& p, const Snapshot& s, const EditPage& page) {
                 else if (midi_track::slot_of_address(id) >= 0) label = "SLOT " + juce::String(midi_track::slot_of_address(id) + 1);
                 else if (id == midi_track::PatternProgram0) label = "P" + juce::String(s.track().pattern % pattern_count + 1) + " PROG";
             }
-            p.text(label, x, y, cw, 10, caps_text(shade_of(s, page, id)));
+            p.text(label, x, y - 0.5f, cw, 11, caps_text(shade_of(s, page, id))); // a box as tall as its 11 px, centred where it was
             p.text(shown.value + (shown.unit.empty() ? "" : " " + shown.unit), x, y + 10, cw, 13, plain(colour::sec, type::small, Weight::Medium));
             gauge(p, x, y + 25, cw, gauge_of(param, value), shade_of(s, page, id));
         }
