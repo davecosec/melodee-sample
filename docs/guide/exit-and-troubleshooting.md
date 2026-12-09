@@ -15,7 +15,8 @@ Press **POWER** briefly. The Exit screen opens.
 
 Or turn the encoder to pick one and push it. **STAY** is picked when the
 screen opens. The header shows **UNSAVED** while the project has changes,
-and **SAVED** once they are kept. With **Autosave** off in Settings,
+and **SAVED** once they are kept. With **Autosave** off (Project page,
+**SHIFT** + **B2**),
 **POWER OFF** and **MPC APP** don't save: they say **DISCARDS** while
 the project has changes.
 

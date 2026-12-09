@@ -2489,6 +2489,10 @@ const Preview previews[] {
      }},
     // Issue 18: Settings > SEQ > Autosave Off. B1 SAVE to the project's file; its sheet's REVERT asking first;
     // another project's LOAD saying the changes are lost, and asking; Exit leaving them behind.
+    {"projectshift", [](Shell&, Snapshot& s) { // Shift held: B1 SAVE AS, B2 AUTOSAVE on or off
+         s.ui.page = PageId::Project; s.ui.shift = true; s.ui.shift_used = true;
+         preview_projects(s);
+     }},
     {"projectsave", [](Shell&, Snapshot& s) {
          s.ui.page = PageId::Project; s.ui.settings.autosave = false;
          preview_projects(s);

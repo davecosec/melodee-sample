@@ -8,8 +8,9 @@ Press **SHIFT** + **Pad 16**.
 
 ![Project](../images/screens/project.png)
 
-- **B1** (**SAVE AS**): save the project under a new name. The old file
-  stays as it was.
+- **B1** (**SAVE**): save the project to its file now. A project with no
+  file yet reads **SAVE AS**. **SHIFT** + **B1** (**SAVE AS**) saves it
+  under a new name; the old file stays as it was.
 - **B2** (**OPEN**): the list of projects.
 - **B3** (**NEW**): start a new project (asks first). The question says
   whether the open project is saved first or its changes are lost.
@@ -30,19 +31,20 @@ own the first time: **Project 1**, **Project 2** and so on.
 - While the sequencer plays, nothing is saved. Stop, and the save follows.
 - An MPC project you open is not saved in the background. Press **B1**
   (**SAVE AS**) to give it a file of its own.
+- **B1** (**SAVE**) saves at once, without waiting for the background save.
 - The Exit screen saves before it powers off or leaves.
 - **NEW** and **LOAD** of another project save the open project first
   (**SAVES FIRST**). A project not saved yet says **CHANGES LOST**, and
   **LOAD** asks first.
 - Undo and redo are not saved with the project.
-- To keep an earlier state, press **B1** (**SAVE AS**) before you go on.
+- To keep an earlier state, press **SHIFT** + **B1** (**SAVE AS**) before
+  you go on.
 
-To save only when you choose, turn **Autosave** off in
-[Settings](settings.md) (**SEQ**). Then:
+To save only when you choose, turn **Autosave** off: on the Project page,
+press **SHIFT** + **B2** (**AUTOSAVE**). It turns on or off and stays so
+for every project. Then:
 
-- **B1** reads **SAVE** and writes the project to its file. A project
-  with no file yet still gets **SAVE AS**.
-- **SHIFT** + **B1** (**SAVE AS**) saves it under a new name.
+- **B1** (**SAVE**) is the only way the project gets to its file.
 - To go back to what was last saved, open the list, push the open project
   and pick **REVERT** (**TO SAVED**). It asks first: **B3** (**REVERT**)
   goes back, **B1** cancels.

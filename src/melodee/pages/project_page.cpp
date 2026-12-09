@@ -99,11 +99,12 @@ void draw_tiles(Paint& p, const Snapshot& s, const ProjectStore::View& v) {
     else if (!s.project_path.empty()) h.left.push_back(pill(Icon::Check, "SAVED", colour::play));
     h.right.push_back(label(s.project.name));
     unsigned pick = s.ui.project_pick % 3; // the wheel's tile, raised; Push presses its key
-    // The project saves itself: B1 saves it under a new name. Autosave Off (issue 18): B1 saves it to its file
-    // (SAVE AS while it has none), Shift + B1 SAVE AS (issue 63: B1 SAVE alone left no way to a new name here).
-    bool by_hand = saves_by_hand(s.ui.settings.autosave, s.project_path) && !s.project_path.empty() && !s.ui.shift;
-    SoftKeys keys {{by_hand ? "SAVE" : "SAVE AS", "OPEN", "NEW"}, int(pick), colour::text};
-    keys.glyphs = {Icon::Save, Icon::Folder, Icon::Plus};
+    // B1 saves the project to its file (SAVE AS while it has none), Shift + B1 SAVE AS, with Autosave on or off (D5-A;
+    // issue 63). Shift + B2: Autosave on or off, here beside the saves (step 8; Settings keeps the value).
+    bool by_hand = !s.project_path.empty() && !s.ui.shift;
+    const bool autosave = s.ui.shift; // Shift held: B2 is Autosave's
+    SoftKeys keys {{by_hand ? "SAVE" : "SAVE AS", autosave ? "AUTOSAVE" : "OPEN", "NEW"}, int(pick), colour::text};
+    keys.glyphs = {Icon::Save, autosave ? Icon::Check : Icon::Folder, Icon::Plus};
     frame(p, s, keys, h);
     unsigned projects = 0;
     for (const auto& e : v.entries) projects += e.kind == ProjectEntry::Kind::Project;
@@ -111,7 +112,8 @@ void draw_tiles(Paint& p, const Snapshot& s, const ProjectStore::View& v) {
                        : saves_by_hand(s.ui.settings.autosave, s.project_path) ? juce::String("DISCARDS") : juce::String("SAVES FIRST");
     key_tiles(p, {by_hand ? word_sub_tile(Icon::Save, "SAVE", s.dirty ? "UNSAVED" : "SAVED", pick == 0)
                           : word_sub_tile(Icon::Save, "SAVE AS", "NEW NAME", pick == 0),
-                  word_sub_tile(Icon::Folder, "OPEN", v.root.empty() ? juce::String("NO CARD") : count_text(projects, "PROJECT", "PROJECTS"), pick == 1),
+                  autosave ? word_sub_tile(Icon::Check, "AUTOSAVE", s.ui.settings.autosave ? "ON" : "OFF", pick == 1)
+                           : word_sub_tile(Icon::Folder, "OPEN", v.root.empty() ? juce::String("NO CARD") : count_text(projects, "PROJECT", "PROJECTS"), pick == 1),
                   word_sub_tile(Icon::Plus, "NEW", fresh, pick == 2)});
 }
 
@@ -384,9 +386,13 @@ void push(Context& c) {
 
 void soft(Context& c, int key) {
     if (!c.ui.project_list) { // SAVE, OPEN, NEW
-        if (key == 0 && saves_by_hand(c.ui.settings.autosave, c.project_path) && !c.project_path.empty() && !c.ui.shift) { c.save_project(); c.notice("Saved"); } // Autosave Off, an .xpj as itself: SAVE
-        else if (key == 0) c.name_project(true); // SAVE AS: the Name sheet, then a file of its own (the project saves itself otherwise)
-        if (key == 1) open_list(c);
+        if (key == 0 && !c.project_path.empty() && !c.ui.shift) { c.save_project(); c.notice("Saved"); } // SAVE: to its file now (D5-A)
+        else if (key == 0) c.name_project(true); // SAVE AS: the Name sheet, then a file of its own
+        if (key == 1 && c.ui.shift) { // AUTOSAVE: on or off, kept in the settings (Settings::Autosave)
+            c.ui.shift_used = true;
+            c.change_setting(Settings::Autosave, 1);
+            c.notice(c.ui.settings.autosave ? "Autosave on" : "Autosave off");
+        } else if (key == 1) open_list(c);
         if (key == 2) c.ask_new_project(); // asks first, as the MPC does; the open one is saved first if it has a file
         return;
     }
