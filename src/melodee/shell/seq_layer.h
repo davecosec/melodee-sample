@@ -47,9 +47,9 @@ void seq_step_pattern(Context& c, int way);
 // A pad while a pattern copy (Shift + Erase with Seq held) waits: the pattern to copy, then where.
 bool pattern_copy_pad(Context& c, unsigned pad);
 
-// Seq + Stop's notice: "T1 off in SEQ 2", "T1 on"; `sequence` the sequence in hand (0-based), -1 with Sequences Off.
-inline std::string track_off_notice(unsigned track, bool off, int sequence) {
-    return "T" + std::to_string(track + 1) + (off ? " off" : " on") + (sequence >= 0 ? " in SEQ " + std::to_string(sequence + 1) : "");
+// Seq + Stop's notice (N9-A): "T1 off", "T1 on", with Sequences on or Off (the sequence in hand is the one on screen).
+inline std::string track_off_notice(unsigned track, bool off) {
+    return "T" + std::to_string(track + 1) + (off ? " off" : " on");
 }
 
 // Whether the screen shows the Sequence sheet now.

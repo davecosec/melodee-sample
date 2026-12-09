@@ -27,7 +27,7 @@ void Context::set_euclid(Binding::Kind kind, int value) {
     else return;
     hits = std::min(hits, steps); rotate %= steps;
     if (now && now->hits == hits && now->steps == steps && now->rotate == rotate) return;
-    if (!lay_euclid(p, uint8_t(lane), hits, steps, rotate)) notice("The pattern is full");
+    if (!lay_euclid(p, uint8_t(lane), hits, steps, rotate)) notice(ui::Icon::Pattern, "Pattern full");
     sync_pattern(ui.track, t.pattern);
     ui.held_edited = true;
 }
@@ -36,12 +36,12 @@ void Context::vary(Variation v) {
     auto& t = track();
     if (!t.used()) return;
     bool kit = t.engine == EngineKind::Sampler || drum_pads(t); // Drums pads: a key is a drum, as a kit's
-    if (kit && !variation_on_kit(v)) { notice(std::string(variation_name(v)) + ": not on a kit"); return; }
-    if (pattern().empty()) { notice("No notes to vary"); return; }
+    if (kit && !variation_on_kit(v)) { notice(ui::Icon::Ban, "Not on kits"); return; }
+    if (pattern().empty()) { notice(ui::Icon::Ban, "Nothing to vary"); return; }
     int into = -1; // the next empty pattern after the one playing, round to the first (as Capture)
     for (unsigned k = 1; k <= pattern_count && into < 0; ++k)
         if (patterns.at[ui.track][(t.pattern + k) % pattern_count].empty()) into = int((t.pattern + k) % pattern_count);
-    if (into < 0) { notice("No empty pattern for a variation"); return; }
+    if (into < 0) { notice(ui::Icon::Ban, "No empty pattern"); return; }
     VaryPlace place;
     place.kit = kit; place.bar = project.bar_ticks(unsigned(into)); place.beat = project.beat_ticks(unsigned(into)); place.root = project.root;
     place.degree_count = scale_degrees(project.scale, place.degrees);
@@ -52,7 +52,7 @@ void Context::vary(Variation v) {
         sync_pattern(ui.track, unsigned(into));
     });
     pick(ui.track, unsigned(into), LaunchAt::NextBar); // it plays from the next bar (stopped: at once), kept in the sequence in hand
-    notice(what);
+    notice(ui::Icon::Pattern, std::string(variation_name(v)) + " \xc2\xb7 " + pattern_name(unsigned(into))); // "Thinner · B6"
 }
 
 } // namespace melodee

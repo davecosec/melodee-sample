@@ -187,14 +187,14 @@ void set_event_condition(Context& c, int condition) {
 void erase_event(Context& c) {
     auto& pattern = c.pattern();
     int at = selected_event(pattern, c.ui);
-    if (at < 0) { c.notice("No event here"); return; }
-    std::string what = "Erase " + key_label(c.track(), pattern.events[size_t(at)].key);
+    if (at < 0) { c.notice(ui::Icon::Ban, "No event here"); return; }
+    const std::string name = key_label(c.track(), pattern.events[size_t(at)].key), what = "Erase " + name;
     c.edit_pattern(c.ui.track, c.track().pattern, what.c_str(), [&] {
         pattern.events.erase(pattern.events.begin() + at);
         c.sync_pattern(c.ui.track, c.track().pattern);
     });
     event_move(c, 0); // the selection stays inside the step
-    c.notice(what);
+    c.notice(ui::Icon::Trash, name);
 }
 
 bool grow_to_step(Context& c, unsigned step) {
@@ -211,7 +211,7 @@ bool grow_to_step(Context& c, unsigned step) {
     ui.step_cursor = int16_t(std::min(step, 0x7fffu));
     ui.steps_bar = uint8_t(std::min(step / bar_steps, 255u));
     unsigned bars = pattern_bars(c.project, p, c.track().pattern);
-    c.notice(pattern_name(c.track().pattern) + ": " + std::to_string(bars) + (bars == 1 ? " bar" : " bars"));
+    c.notice(ui::Icon::Pattern, pattern_name(c.track().pattern) + " \xc2\xb7 " + std::to_string(bars) + (bars == 1 ? " bar" : " bars"));
     return true;
 }
 
@@ -280,7 +280,7 @@ void held_step_key(Context& c, int key, uint8_t velocity) {
         if (key < 0 || key > 255) return;
         if (!step_velocity(pattern, st, key)) {
             if (add_lane_note(pattern, st, uint8_t(key), v)) c.sync_pattern(ui.track, t.pattern);
-            else c.notice("The pattern is full");
+            else c.notice(ui::Icon::Pattern, "Pattern full");
         }
     } else {
         Step step = pattern.step(st);
@@ -362,7 +362,7 @@ void entry_back(Context& c) {
     unsigned at = caret_of(p, c.ui), q = p.q();
     auto in = step_events(p, at);
     if (!in.count) return;
-    std::string what = "Erase step " + std::to_string(at + 1);
+    const std::string name = "Step " + std::to_string(at + 1), what = "Erase " + name;
     c.edit_pattern(c.ui.track, c.track().pattern, what.c_str(), [&] {
         auto& pattern = c.pattern();
         pattern.events.erase(std::remove_if(pattern.events.begin(), pattern.events.end(),
@@ -370,7 +370,7 @@ void entry_back(Context& c) {
                              pattern.events.end());
         c.sync_pattern(c.ui.track, c.track().pattern);
     });
-    c.notice(what);
+    c.notice(ui::Icon::Trash, name);
 }
 
 void entry_move(Context& c, int way) {
@@ -401,8 +401,10 @@ void erase_key_events(Context& c, int key) {
         found = true;
     });
     c.ui.step_event = 0;
-    if (key_is_pad(c.track(), key)) c.notice(found ? "Cleared all events from Pad " + name : std::string("No events in this pad")); // the stock MPC's words
-    else c.notice(found ? what : "No events on " + name);
+    // "A01 events" with the bin, "No A01 events"; on a pad, the stock MPC's words under the stock profile.
+    const bool pad = key_is_pad(c.track(), key);
+    if (found) c.notice(ui::Icon::Trash, name + " events", pad ? "Cleared all events from Pad " + name : name + " events");
+    else c.notice(ui::Icon::Ban, "No " + name + " events", pad ? std::string("No events in this pad") : "No " + name + " events");
 }
 
 // ---- Step SOUND's sounds on the pads
@@ -476,7 +478,7 @@ bool sounds_select(Context& c) {
     const auto& p = c.pattern();
     const unsigned st = unsigned(held ? ui.held_step : std::max<int>(ui.step_cursor, 0)) % p.steps();
     const int n = lane_event(p, st, steps_lane(t));
-    if (n < 0) { c.notice("No note on step " + std::to_string(st + 1)); return true; }
+    if (n < 0) { c.notice(ui::Icon::Ban, "Step " + std::to_string(st + 1) + " empty"); return true; }
     ui.sounds_step = int16_t(st); ui.sounds_for = ui.track; ui.sounds_slices = false;
     ui.step_cards = cards_sound;
     ui.held_step = -1; // the pads are the sounds now: letting the step's pad go keeps the step as it is
@@ -547,7 +549,7 @@ void sounds_walk(Context& c, int way) {
 
 void sounds_clear(Context& c) {
     if (edit_sound(c, "Step sound", [](Event& e) { e.sample = 0; e.slice = 0; e.flags = with_play(e.flags, StepPlay::Pad); }))
-        c.notice("Step plays its pad");
+        c.notice(ui::Icon::Trash, "Step sound"); // the step plays its pad again
     if (const Event* e = sound_note(c)) show_sound(c, *e);
 }
 
@@ -555,7 +557,7 @@ void sounds_slices(Context& c) {
     auto& ui = c.ui;
     const Event* e = sound_note(c);
     if (!e) return;
-    if (!ui.sounds_slices && !step_sound_slices(c.project, c.track(), e->key, e->sample)) { c.notice("No slices in this sample"); return; }
+    if (!ui.sounds_slices && !step_sound_slices(c.project, c.track(), e->key, e->sample)) { c.notice(ui::Icon::Ban, "No slices"); return; }
     ui.sounds_slices = !ui.sounds_slices;
     ui.sounds_bank = 0;
     if (!ui.sounds_slices) show_sound(c, *e);

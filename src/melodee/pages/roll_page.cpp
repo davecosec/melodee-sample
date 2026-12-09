@@ -312,7 +312,7 @@ void do_row(Context& c) {
 void push(Context& c) {
     if (c.ui.sheet_open) { do_row(c); return; }
     if (roll_paste(c)) return; // Shift + Erase copied the marked notes: here they go
-    if (roll_focus(c.pattern(), c.ui, roll_lane(c.track())) < 0) { c.notice("No note here"); return; }
+    if (roll_focus(c.pattern(), c.ui, roll_lane(c.track())) < 0) { c.notice(ui::Icon::Ban, "No note here"); return; }
     c.ui.sheet_open = true;
     c.ui.sheet_row = RowAccent; // the likely job lit
 }

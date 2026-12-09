@@ -38,9 +38,11 @@ void launch_one(Context& c, unsigned pattern, LaunchAt at) {
     }
     const bool first = c.pick(t, pattern, at); // kept in the sequence in hand (model/scene_links.h)
     c.ui.pattern_bank = uint8_t(pattern / pattern_pads); // its bank in view (−/+ cross from one to the next)
-    bool waits = c.host.playing() && pattern != now;
-    c.notice(pattern_name(pattern) + (target.empty() ? " new" : "") + (waits ? c.launch_wait(at, t) : "") +
-             (first ? " · SEQ " + std::to_string(c.project.scene % pattern_count + 1) + " kept" : ""));
+    // "B5", "B5 new", or "SEQ 3 kept" when the sequence in hand kept nothing before; the clock while it waits for its
+    // bar (N9-A).
+    const ui::Icon glyph = c.host.playing() && pattern != now ? ui::Icon::Clock : ui::Icon::Pattern;
+    c.notice(glyph, first ? "SEQ " + std::to_string(c.project.scene % pattern_count + 1) + " kept"
+                          : pattern_name(pattern) + (target.empty() ? " new" : ""));
 }
 void launch_one(Context& c, unsigned pattern) { launch_one(c, pattern, c.hand_launch(false)); }
 
@@ -55,12 +57,12 @@ void new_take(Context& c) {
     int empty = -1;
     for (unsigned n = 0; n < pattern_count && empty < 0; ++n)
         if (c.patterns.at[t][n].empty()) empty = int(n);
-    if (empty < 0) { c.notice("No empty pattern left"); return; }
+    if (empty < 0) { c.notice(ui::Icon::Ban, "No empty pattern"); return; }
     launch_one(c, unsigned(empty), LaunchAt::NextBar);
     if (c.ui.recording) return;
     if (c.host.playing()) c.seq_record();
     else c.ui.rec_armed = true;
-    c.notice("New take: " + pattern_name(unsigned(empty)));
+    c.notice(ui::Icon::Rec, "New take " + pattern_name(unsigned(empty)));
 }
 
 // Shift + Seq: Step Edit under the editor; again, back to the editor.
@@ -76,7 +78,7 @@ void step_edit(Context& c) {
 void seq_step_pattern(Context& c, int way) {
     int from = int(c.track().pattern % pattern_count);
     int to = std::clamp(from + (way > 0 ? 1 : -1), 0, int(pattern_count) - 1);
-    if (to == from) { c.notice(pattern_name(way > 0 ? pattern_count - 1 : 0) + (way > 0 ? " is the last" : " is the first")); return; }
+    if (to == from) { c.notice(ui::Icon::Pattern, pattern_name(way > 0 ? pattern_count - 1 : 0) + (way > 0 ? " last" : " first")); return; }
     launch_one(c, unsigned(to));
 }
 
@@ -136,7 +138,7 @@ bool seq_pad(Context& c, unsigned pad, bool down) {
     if (ui.seq_print) { c.seq_print_pad(under); return true; } // freeze plan F2c: that pattern frozen or thawed
     unsigned t = ui.track % track_count;
     if (ui.erase) {
-        if (c.patterns.at[t][pad].empty()) c.notice(pattern_name(pad) + " is empty");
+        if (c.patterns.at[t][pad].empty()) c.notice(ui::Icon::Ban, pattern_name(pad) + " empty");
         else ask(c, UiState::Ask::ClearPattern, int(pad));
         return true;
     }
@@ -163,7 +165,7 @@ bool seq_pad(Context& c, unsigned pad, bool down) {
     if (ui.pattern_held >= 0 && ui.pattern_held != int(pad)) { // Patterns without Seq: hold one, tap another: copy
         unsigned from = unsigned(ui.pattern_held);
         c.edit_pattern(t, pad, "Copy pattern", [&] { c.copy_pattern(t, from, pad); });
-        c.notice(pattern_name(from) + " to " + pattern_name(pad));
+        c.notice(ui::Icon::Copy, pattern_name(from) + " to " + pattern_name(pad));
         ui.pattern_copied = true;
         return true;
     }
@@ -191,15 +193,15 @@ bool seq_button(Context& c, SurfaceButton button) {
     case B::Stop: { // sequence links: the selected track off in the sequence in hand (Sequences Off: off); again, back on its pattern
         if (ui.shift) return false; // as printed
         unsigned t = ui.track % track_count;
-        if (!c.track().used()) { c.notice("Track " + std::to_string(t + 1) + " is empty"); return true; }
-        if (c.host.song_playing()) { c.notice("Not while the song plays"); return true; }
-        const int seq = sequences_on(ui) ? int(c.project.scene % pattern_count) : -1; // Sequences Off: no sequence to name
+        if (!c.track().used()) { c.notice(ui::Icon::Ban, "Track " + std::to_string(t + 1) + " empty"); return true; }
+        if (c.host.song_playing()) { c.notice(ui::Icon::Ban, "Song playing"); return true; }
         if (c.track().off) {
             c.pick(t, c.track().pattern % pattern_count);
-            c.notice(track_off_notice(t, false, seq));
+            c.notice(ui::Icon::Play, track_off_notice(t, false));
         } else {
             c.pick_off(t);
-            c.notice(track_off_notice(t, true, seq) + c.launch_wait(c.hand_launch(false), t));
+            const ui::Icon glyph = c.host.playing() ? ui::Icon::Clock : ui::Icon::Stop; // the clock: off on its bar
+            c.notice(glyph, track_off_notice(t, true));
         }
         return true;
     }
@@ -214,7 +216,7 @@ bool seq_button(Context& c, SurfaceButton button) {
         return true;
     case B::WheelPush:
         ui.bpm_tenths = !ui.bpm_tenths;
-        c.notice(ui.bpm_tenths ? "Tempo by tenths" : "Tempo by whole BPM");
+        c.notice(ui::Icon::Metro, ui.bpm_tenths ? "BPM by 0.1" : "BPM by 1");
         return true;
     default: return false; // the transport and the rest keep their jobs
     }
@@ -234,20 +236,20 @@ bool pattern_copy_pad(Context& c, unsigned pad) {
     pad = ui.pad_pattern(pad); // in the bank in view: Seq held + Pad Bank between the two takes it to another
     if (ui.seq_held) ui.seq_used = true;
     if (ui.copy_from < 0) { // first the pattern to copy (this track), then where (this or another track)
-        if (c.patterns.at[ui.track][pad].empty()) { c.notice(pattern_name(pad) + " is empty"); return true; }
+        if (c.patterns.at[ui.track][pad].empty()) { c.notice(ui::Icon::Ban, pattern_name(pad) + " empty"); return true; }
         ui.copy_from = int8_t(pad); ui.copy_track = ui.track;
         return true;
     }
     if (ui.copy_track == ui.track && unsigned(ui.copy_from) == pad) return true;
-    std::string what = "Copy " + pattern_name(unsigned(ui.copy_from)) + " to " + pattern_name(pad);
+    const std::string what = "Copy to " + pattern_name(pad); // the History's row and Undo's notice: three words at most
     c.edit_pattern(ui.track, pad, what.c_str(), [&] { c.copy_pattern(ui.track, unsigned(ui.copy_from), pad, ui.copy_track); });
     // Onto a track with no sound, or of another kind than the one copied from, the notes land but may play nothing
-    // there: the notice says so (issue 97).
+    // there: the notice says so (issue 97), "T2 no sound" or "T2 other type".
     const auto to_kind = c.project.tracks[ui.track % track_count].engine, from_kind = c.project.tracks[ui.copy_track % track_count].engine;
     const std::string here = "T" + std::to_string(ui.track % track_count + 1);
-    if (to_kind == EngineKind::None) what += ": " + here + " has no sound yet, pick its type to hear it";
-    else if (to_kind != from_kind) what += ": " + here + " is another track type, its notes may play other sounds";
-    c.notice(what);
+    if (to_kind == EngineKind::None) c.notice(ui::Icon::Warn, here + " no sound");
+    else if (to_kind != from_kind) c.notice(ui::Icon::Warn, here + " other type");
+    else c.notice(ui::Icon::Copy, pattern_name(unsigned(ui.copy_from)) + " to " + pattern_name(pad));
     ui.stop_copying();
     return true;
 }

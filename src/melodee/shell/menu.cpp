@@ -99,8 +99,8 @@ void run(Context& c, MenuJob job) {
     case J::TrackCopy: start_track_pick(ui, false); break;
     case J::TrackClear: { // as Pad Bank + Erase + pad (shell/ask.h: undo brings it back)
         unsigned t = ui.track % track_count;
-        if (ui.recording) c.notice("Clear track: not in a take");
-        else if (!track_clearable(c.project.tracks[t], c.patterns.at[t])) c.notice("Track " + std::to_string(t + 1) + " is empty");
+        if (ui.recording) c.notice(ui::Icon::Ban, "Not in take");
+        else if (!track_clearable(c.project.tracks[t], c.patterns.at[t])) c.notice(ui::Icon::Ban, "Track " + std::to_string(t + 1) + " empty");
         else ask(c, UiState::Ask::ClearTrack, int(t));
         break;
     }

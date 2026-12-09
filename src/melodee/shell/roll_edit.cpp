@@ -38,7 +38,7 @@ void roll_write(Context& c, int key, uint8_t velocity, int pitch, int cutoff) {
         e.length = note_ticks(std::min(length, pattern.length - e.tick));
         e.velocity = uint8_t(std::clamp<int>(velocity, 1, 127));
         if (cutoff >= 0 && c.track().engine == EngineKind::Sampler) e.cutoff = uint8_t(std::min(cutoff, 100) + 1); // as Seq Record keeps it
-        if (!pattern.add(e)) { c.notice("The pattern is full"); return; }
+        if (!pattern.add(e)) { c.notice(ui::Icon::Pattern, "Pattern full"); return; }
         c.sync_pattern(ui.track, c.track().pattern);
     }
     roll_follow(pattern, ui, lane);
@@ -54,7 +54,7 @@ bool roll_erase(Context& c) {
             c.sync_pattern(c.ui.track, c.track().pattern);
         });
         roll_select(c.pattern(), c.ui, lane);
-        c.notice("Erase " + std::to_string(gone) + (gone == 1 ? " note" : " notes"));
+        c.notice(ui::Icon::Trash, std::to_string(gone) + (gone == 1 ? " note" : " notes"));
         return true;
     }
     roll_select(c.pattern(), c.ui, lane);
@@ -89,7 +89,7 @@ bool roll_selection_wheel(Context& c, int way) {
         c.touch_scope(pattern_scope(c.project, ui), marks_gesture | (ui.shift ? 1u : 0u));
         const int max_key = c.track().engine == EngineKind::Sampler ? int(sampler_last_key) : 127;
         bool moved = ui.shift ? roll_marks_pitch(c.pattern(), ui, way, lane, max_key) : roll_marks_move(c.pattern(), ui, way);
-        if (!moved) { c.notice(ui.shift ? "No room to move the notes" : "The notes are at the pattern's edge"); return true; }
+        if (!moved) { c.notice(ui::Icon::Ban, ui.shift ? "Out of range" : "At pattern edge"); return true; } // no room to move them
         c.sync_pattern(ui.track, c.track().pattern);
         roll_select(c.pattern(), ui, lane);
         if (ui.shift) roll_hear_marks(c, true); // at their new pitch, once the wheel rests
@@ -107,10 +107,10 @@ void roll_shift_up(Context& c) {
         ui.roll_marking = false;
         unsigned n = unsigned(roll_marked_events(c.pattern(), ui).size());
         if (!n) roll_unmark(ui);
-        else c.notice(std::to_string(n) + (n == 1 ? " note selected" : " notes selected"));
+        else c.notice(ui::Icon::Note, std::to_string(n) + (n == 1 ? " note selected" : " notes selected"));
         return;
     }
-    if (!ui.shift_used && selected(c)) { roll_unmark(ui); c.notice("Selection off"); } // a Shift tap
+    if (!ui.shift_used && selected(c)) { roll_unmark(ui); c.notice(ui::Icon::Note, "Selection off"); } // a Shift tap
 }
 
 void roll_hear_marks(Context& c, bool settle) {
@@ -133,7 +133,8 @@ bool roll_selection_mute(Context& c) {
         muted = roll_marks_mute(c.pattern(), c.ui);
         c.sync_pattern(c.ui.track, c.track().pattern);
     });
-    c.notice(muted ? "Notes muted" : "Notes unmuted");
+    if (muted) c.notice(ui::Icon::SpeakerOff, "Notes muted");
+    else c.notice(ui::Icon::Speaker, "Notes unmuted");
     return true;
 }
 
@@ -145,7 +146,7 @@ bool roll_selection_repeat(Context& c) {
         hits = roll_marks_ratchet(c.pattern(), c.ui);
         c.sync_pattern(c.ui.track, c.track().pattern);
     });
-    c.notice(hits > 1 ? "Ratchet x" + std::to_string(hits) : std::string("Ratchet off"));
+    c.notice(ui::Icon::Note, hits > 1 ? "Ratchet x" + std::to_string(hits) : std::string("Ratchet off"));
     return true;
 }
 

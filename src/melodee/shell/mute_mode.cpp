@@ -16,7 +16,7 @@ void mute_button(Context& c, bool pressed) {
         if (ui.sample_held && !ui.shift) { // Sample + Mute: the light show on or off; Mute's release does nothing
             ui.sample_used = true;
             ui.light_show = !ui.light_show;
-            c.notice(ui.light_show ? "Light show on" : "Light show off");
+            c.notice(ui::Icon::Bulb, ui.light_show ? "Light show on" : "Light show off");
             return;
         }
         if (ui.shift) { ui.shift_used = true; unmute_all(c); return; } // its release changes nothing: Mute was not held
@@ -44,7 +44,7 @@ bool mute_effect(Context& c) {
     if (slot >= fx.count()) return false; // the plus: the latch, as anywhere
     c.toggle_bypass(unsigned(chain), slot);
     const auto& s = fx.slots[slot];
-    c.notice(std::string(effect_info(EffectKind(s.kind)).name) + (s.bypass ? " off" : " on"));
+    c.notice(ui::Icon::Power, notice_name(effect_info(EffectKind(s.kind)).name) + (s.bypass ? " off" : " on"));
     return true;
 }
 
@@ -92,7 +92,7 @@ void mute_pad(Context& c, unsigned pad, bool kit_pads) {
         if (ui.shift) {
             ui.shift_used = true;
             // An empty track is not soloed (the engine counts no solo on it); one an older project kept soloed goes off.
-            if (!track.used() && !mix.solo) { c.notice("Track " + std::to_string(pad + 1) + " is empty"); return; }
+            if (!track.used() && !mix.solo) { c.notice(ui::Icon::Ban, "Track " + std::to_string(pad + 1) + " empty"); return; }
             c.set_solo(pad, !mix.solo);
         }
         else c.set_mute(pad, !mix.mute);
@@ -100,14 +100,19 @@ void mute_pad(Context& c, unsigned pad, bool kit_pads) {
     }
     auto& t = c.track();
     unsigned kit = t.bank % sampler_banks * 16 + pad;
-    if (!t.pads[kit].used()) { c.notice(pad_text("Empty", kit)); return; }
+    if (!t.pads[kit].used()) {
+        char label[4];
+        pad_label(kit, label);
+        c.notice(ui::Icon::Ban, std::string(label) + " empty");
+        return;
+    }
     if (!ui.shift) { set_pad_mute(c, ui.track, kit, !pad_muted_now(c, ui.track, kit)); return; } // as heard now (issue 32)
     // Shift: solo the pad (every other used pad muted); on the soloed pad, the kit back.
     ui.shift_used = true;
     bool alone = pad_soloed(t, kit);
     for (unsigned n = 0; n < sampler_pads; ++n)
         if (t.pads[n].used()) set_pad_mute(c, ui.track, n, alone ? false : n != kit);
-    c.notice(alone ? std::string("Solo off") : pad_text("Solo", kit));
+    c.notice(ui::Icon::Speaker, alone ? std::string("Solo off") : pad_text("Solo", kit));
 }
 
 void unmute_all(Context& c) {
@@ -129,7 +134,7 @@ void unmute_all(Context& c) {
         if (c.project.subs[sub].mix.solo) c.set_channel_solo(strip_sub(sub), false);
     }
     for (unsigned b = 0; b < bus_count; ++b) if (c.project.buses[b].mute) c.set_channel_mute(bus_chain(b), false);
-    c.notice("Unmute all");
+    c.notice(ui::Icon::Speaker, "Unmute all");
 }
 
 } // namespace melodee

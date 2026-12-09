@@ -121,10 +121,10 @@ void pad(Context& c, unsigned pad, uint8_t velocity, bool down) {
     const std::string name = groove_name(to, t);
     const Binding b {Binding::Kind::GrooveFrom, 0, 0, int(track_count * pattern_count), from};
     switch (groove_pick(from, t, here, view, n, !c.patterns.at[view][n].empty())) {
-    case GroovePick::Take: c.apply(b, to); c.notice("Groove from " + name); return;
-    case GroovePick::Clear: c.apply(b, 0); c.notice("No groove"); return;
-    case GroovePick::Here: c.notice(name + " is this pattern"); return;
-    case GroovePick::Empty: c.notice(name + " is empty"); return;
+    case GroovePick::Take: c.apply(b, to); c.notice(ui::Icon::Time, "Groove " + name); return; // "Groove B5", "Groove T3 B5"
+    case GroovePick::Clear: c.apply(b, 0); c.notice(ui::Icon::Time, "Groove off"); return;
+    case GroovePick::Here: c.notice(ui::Icon::Ban, "Same pattern"); return; // the pattern corrected
+    case GroovePick::Empty: c.notice(ui::Icon::Ban, name + " empty"); return;
     }
 }
 
@@ -137,9 +137,9 @@ void nudge(Context& c, int way) {
     for (unsigned t = 0; t < track_count; ++t)
         for (unsigned n = 0; n < pattern_count && !notes[t]; ++n) notes[t] = !c.patterns.at[t][n].empty();
     const unsigned to = groove_track_step(notes, ui.track, ui.tc_groove_track, way);
-    if (to == ui.tc_groove_track % track_count) { c.notice(way > 0 ? "No later track with notes" : "No earlier track with notes"); return; }
+    if (to == ui.tc_groove_track % track_count) { c.notice(ui::Icon::Ban, way > 0 ? "No later track" : "No earlier track"); return; } // with notes
     ui.tc_groove_track = uint8_t(to);
-    c.notice("Track " + std::to_string(to + 1) + "'s patterns");
+    c.notice(ui::Icon::Pattern, "Track " + std::to_string(to + 1)); // its patterns on the pads
 }
 
 // Shift + B2 ALL: this feel on the track's other patterns, each its own undo.
@@ -151,7 +151,8 @@ void feel_on_all(Context& c) {
         c.edit_pattern(t, n, "Feel", [&] { c.patterns.at[t][n].feel = feel; c.sync_pattern(t, n); });
         ++laid;
     }
-    c.notice(laid ? "Feel on all patterns" : "Every pattern has this feel");
+    if (laid) c.notice(ui::Icon::Time, "Feel \xc2\xb7 " + std::to_string(laid) + (laid == 1 ? " pattern" : " patterns"));
+    else c.notice(ui::Icon::Ban, "Already on all"); // every pattern has this feel
 }
 
 void soft(Context& c, int key) {
@@ -163,7 +164,7 @@ void soft(Context& c, int key) {
         const unsigned t = ui.track % track_count, n = c.track().pattern % pattern_count;
         c.edit_pattern(t, n, "Apply feel", [&] { apply_feel(c.patterns.at[t][n]); c.sync_pattern(t, n); });
         if (ui.tc_stash_at == here) ui.tc_stash_at = -1; // nothing to put back
-        c.notice("Feel in the notes");
+        c.notice(ui::Icon::Time, "Feel in notes");
         return;
     }
     if (key == 1) { // GROOVE: held, the patterns on the pads (its release: shell/shell.cpp); Shift + B2 ALL
@@ -180,12 +181,12 @@ void soft(Context& c, int key) {
         ui.tc_stash = {f.strength, f.humanize, f.humanize_velocity, f.groove_amount};
         ui.tc_stash_at = int16_t(here);
         c.set_feel(K::FeelStrength, 0); c.set_feel(K::FeelHumanize, 0); c.set_feel(K::FeelVelocity, 0); c.set_feel(K::GrooveAmount, 0);
-        c.notice("As written");
+        c.notice(ui::Icon::Time, "As written");
     } else if (ui.tc_stash_at == here) {
         c.set_feel(K::FeelStrength, ui.tc_stash[0]); c.set_feel(K::FeelHumanize, ui.tc_stash[1]);
         c.set_feel(K::FeelVelocity, ui.tc_stash[2]); c.set_feel(K::GrooveAmount, ui.tc_stash[3]);
         ui.tc_stash_at = -1;
-        c.notice("Feel heard");
+        c.notice(ui::Icon::Time, "Feel heard");
     }
 }
 } // namespace

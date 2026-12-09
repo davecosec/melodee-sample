@@ -458,7 +458,7 @@ void steps_pad(Context& c, unsigned pad, uint8_t velocity, bool down) {
             uint8_t v = uint8_t(std::max<int>(velocity, 64));
             if (lane >= 0) {
                 if (add_lane_note(pattern, st, uint8_t(lane), v)) c.sync_pattern(ui.track, c.track().pattern);
-                else c.notice("The pattern is full");
+                else c.notice(ui::Icon::Pattern, "Pattern full");
             } else {
                 Step step;
                 step.notes[0] = {c.track().step_note(), v};
@@ -507,7 +507,7 @@ void tie(Context& c) {
     auto& ui = c.ui;
     unsigned caret = edit_caret(ui, c.pattern());
     int lane = steps_lane(c.track());
-    if (in_spare(ui, c.pattern()) || c.pattern().step(caret).empty()) { c.notice("Nothing to tie on step " + std::to_string(caret + 1)); return; }
+    if (in_spare(ui, c.pattern()) || c.pattern().step(caret).empty()) { c.notice(ui::Icon::Ban, "Step " + std::to_string(caret + 1) + " empty"); return; }
     bool on = false;
     c.edit_pattern(ui.track, c.track().pattern, "Tie", [&] {
         auto& p = c.pattern();
@@ -525,13 +525,13 @@ void tie(Context& c) {
         }
     });
     c.sync_pattern(ui.track, c.track().pattern);
-    c.notice(on ? "Tied into the next step" : "Tie off");
+    c.notice(ui::Icon::Tie, on ? "Tie on" : "Tie off"); // on: tied into the next step
 }
 
 void insert(Context& c) {
     auto& ui = c.ui;
     unsigned q = c.pattern().q(), caret = edit_caret(ui, c.pattern());
-    if (in_spare(ui, c.pattern())) { c.notice("Step " + std::to_string(caret + 1) + " is past the end"); return; }
+    if (in_spare(ui, c.pattern())) { c.notice(ui::Icon::Ban, "Past pattern end"); return; }
     uint32_t at = caret * q;
     c.edit_pattern(ui.track, c.track().pattern, "Insert step", [&] {
         auto& p = c.pattern();
@@ -544,7 +544,7 @@ void insert(Context& c) {
         for (auto& m : p.motion) if (m.tick >= at) m.tick = std::min<uint32_t>(m.tick + q, p.length - 1);
     });
     c.sync_pattern(ui.track, c.track().pattern);
-    c.notice("Step " + std::to_string(caret + 1) + " inserted");
+    c.notice(ui::Icon::Plus, "Step " + std::to_string(caret + 1) + " inserted");
 }
 
 void pad(Context& c, unsigned pad, uint8_t velocity, bool down) {
@@ -575,7 +575,7 @@ void soft(Context& c, int key) {
     auto& ui = c.ui;
     if (ui.shift) {
         ui.shift_used = true;
-        if (key == 0) { ui.set_step_pads(!ui.step_pads()); ui.held_step = -1; c.notice(ui.step_pads() ? "Pads: the bar's steps" : "Pads: play to write"); }
+        if (key == 0) { ui.set_step_pads(!ui.step_pads()); ui.held_step = -1; c.notice(ui::Icon::Pads, ui.step_pads() ? "Steps on" : "Steps off"); } // STEPS: the pads the bar's steps; off, they play to write
         if (key == 1) tie(c);
         if (key == 2) insert(c);
         return;
