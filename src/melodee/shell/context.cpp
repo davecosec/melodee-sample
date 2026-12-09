@@ -425,9 +425,9 @@ void Context::open(PageId page) {
         }
     }
     if (page == PageId::Sounds) {
-        // The cursor starts on the loaded sound.
+        // The cursor starts on the loaded sound, under STARRED and RECENT.
         ui.sounds_filter = 0;
-        ui.sounds_cursor = track().preset;
+        ui.sounds_cursor = uint16_t(sound_lead_rows + track().preset);
     }
 }
 
@@ -444,7 +444,7 @@ void Context::select_track(unsigned t) {
     stage_tick(UINT32_MAX); // a sound still waiting to load lands on the track it was turned on
     ui.track = uint8_t(t % track_count);
     ui.held_step = -1;
-    if (ui.page == PageId::Sounds) ui.sounds_cursor = track().preset;
+    if (ui.page == PageId::Sounds) ui.sounds_cursor = uint16_t(sound_lead(ui) + track().preset);
     if (ui.page == PageId::Edit && track().engine == EngineKind::Plugin) open(PageId::Edit); // to Stage's B1 EDIT
 }
 
@@ -1639,11 +1639,10 @@ void Context::toggle_favourite() {
     auto& t = track();
     if (t.sampled() || t.engine == EngineKind::None) return;
     unsigned sound = t.preset;
-    if (ui.page == PageId::Sounds) {
-        std::array<uint16_t, max_listed> list {};
-        unsigned count = sound_list(t, ui, list);
-        if (!count) return;
-        sound = list[std::min<unsigned>(ui.sounds_cursor, count - 1)];
+    if (ui.page == PageId::Sounds) { // the sound on the cursor's row; STARRED and RECENT have none
+        const int at = sound_at_cursor(t, ui);
+        if (at < 0) return;
+        sound = unsigned(at);
     }
     ui.settings.toggle_favourite(unsigned(t.engine), sound);
     if (store) store->save_settings(ui.settings.text());

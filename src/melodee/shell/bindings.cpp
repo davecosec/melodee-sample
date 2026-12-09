@@ -1194,9 +1194,9 @@ std::array<Binding, 3> base_bindings(const Project& project, const UiState& ui, 
         if (track.layout == PadLayout::Chromatic) key[1] = {}; // every semitone from the root: the scale changes nothing
         return key;
     }
-    case PageId::Sounds: { // every list: K1 jumps, the other pots draw nothing (the engine is Stage PRESET's K3)
+    case PageId::Sounds: { // every list: K1 jumps (STARRED and RECENT too), the other pots draw nothing (the engine is Stage PRESET's K3)
         std::array<uint16_t, max_listed> list {};
-        unsigned listed = sound_list(track, ui, list);
+        unsigned listed = sound_list(track, ui, list) + sound_lead(ui);
         return {Binding {Kind::Jump, 0, 0, int(std::max(listed, 1u)) - 1, std::min<int>(ui.sounds_cursor, int(listed) - 1)}, Binding {}, Binding {}};
     }
     case PageId::PluginPresets: return plugin_cards(ui, ui.presets_entry); // its row on K1-K3 while presets are heard

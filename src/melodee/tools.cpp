@@ -1407,11 +1407,16 @@ const Preview previews[] {
          s.ui.page = PageId::Keys; s.ui.shift = true; s.ui.shift_used = true; s.project.tracks[0].transpose = -3; s.playing = true;
          s.ui.turning = 2; s.ui.turned_at = s.now;
      }},
-    {"sounds", [](Shell&, Snapshot& s) {
+    {"sounds", [](Shell&, Snapshot& s) { // under STARRED and RECENT (shell/sound_list.h), the first sound, starred
          s.ui.page = PageId::Sounds; s.ui.track = 2; s.ui.sounds_cursor = 2; s.playing = true;
          auto engine = unsigned(s.project.tracks[2].engine);
-         s.ui.settings.toggle_favourite(engine, 1); s.ui.settings.toggle_favourite(engine, 4);
+         s.ui.settings.toggle_favourite(engine, 0); s.ui.settings.toggle_favourite(engine, 1); s.ui.settings.toggle_favourite(engine, 4);
+         s.ui.recent[0] = 0; s.ui.recent_count = 1;
          s.ui.turning = 1; s.ui.turned_at = s.now;
+     }},
+    {"soundsstarred", [](Shell&, Snapshot& s) { // STARRED opened with Push: the starred sounds, B1 BACK
+         s.ui.page = PageId::Sounds; s.ui.track = 2; s.ui.sounds_filter = 1; s.playing = true;
+         s.ui.settings.toggle_favourite(unsigned(s.project.tracks[2].engine), 0);
      }},
     {"stepeditsteps", [](Shell&, Snapshot& s) { // Step Edit's pads on the steps (Shift + B1 PADS), step 7 held: its locks
          s.ui.page = PageId::StepEdit; s.ui.set_step_pads(true); s.ui.step_cursor = 6; s.ui.held_step = 6; s.playing = true; s.position = 9 * sixteenth_ticks;

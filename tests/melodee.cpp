@@ -1220,6 +1220,14 @@ void settings() {
     ui.settings = g; ui.sounds_filter = 1; ui.user_sound_count = 10; // sounds of one's own, 3 and 9 starred
     std::array<uint16_t, max_listed> list {};
     CHECK(sound_list(*track, ui, list) == 2 && list[0] == 3 && list[1] == 9);
+    // The Sounds page's rows (simplify (b) step 8): the whole list leads with STARRED and RECENT, as the browser's.
+    CHECK(sound_lead(ui) == 0); // in STARRED no rows lead
+    ui.sounds_cursor = 1;
+    CHECK(sound_at_cursor(*track, ui) == 9);
+    ui.sounds_filter = 0;
+    CHECK(sound_lead(ui) == 2 && sound_list(*track, ui, list, 1) == 2);
+    ui.sounds_cursor = 1; CHECK(sound_at_cursor(*track, ui) == -1); // RECENT's row
+    ui.sounds_cursor = 2; CHECK(sound_at_cursor(*track, ui) == 0);  // the first sound
 }
 void names() {
     // Pads type like phone keys: a tap the first letter, again within 0.6 s the other.
