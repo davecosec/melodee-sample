@@ -24,6 +24,7 @@
 #include "melodee/shell/live_export.h"
 #include "melodee/shell/mpc3_export.h"
 #include "melodee/shell/new_track.h"
+#include "melodee/shell/notice.h"
 #include "melodee/model/progression.h"
 #include "melodee/model/project_file.h"
 #include "melodee/shell/pad_bank.h"
@@ -467,10 +468,19 @@ void patterns_scene(Snapshot& s) {
     s.project.tracks[3].in_scene[1] = 3; // track 4 on P3 in SEQ 2; track 1 moved off it (≠)
 }
 
+// A notice (N9-A): a glyph and up to three words (Context::notice).
+void said(Snapshot& s, ui::Icon glyph, const std::string& text) { put_notice(s.ui, glyph, text, s.now); }
+
 // D1-A: what an erase or change took, with the undo keys beside it (Context::undo_notice).
-void undo_said(Snapshot& s, const std::string& text, UiState::NoticeUndo kind = UiState::NoticeUndo::Erased) {
-    std::snprintf(s.ui.notice, sizeof(s.ui.notice), "%s", text.c_str());
-    s.ui.notice_at = s.now; s.ui.notice_undo = kind;
+void undo_said(Snapshot& s, ui::Icon glyph, const std::string& text, UiState::NoticeUndo kind = UiState::NoticeUndo::Erased) {
+    said(s, glyph, text);
+    s.ui.notice_undo = kind;
+}
+
+// N9-A: a job that runs, as Context::job_tick puts it in the header's pill.
+void job_said(Snapshot& s, const char* words) {
+    std::snprintf(s.ui.job, sizeof(s.ui.job), "%s", words);
+    s.ui.job_icon = ui::Icon::Progress;
 }
 
 void step_edit_kit(Shell& shell, Snapshot& s) {
@@ -1765,7 +1775,7 @@ const Preview previews[] {
     {"seqdeep", [](Shell&, Snapshot& s) { deep_scene(s); s.ui.page = PageId::Stage; s.ui.seq_held = true; s.ui.seq_down = s.now - seq_sheet_ms; }},
     {"replaced", [](Shell&, Snapshot& s) { // another plug-in picked over Surge XT on track 4: at once, undo brings Surge XT back
          s.ui.page = PageId::Plugins; s.ui.track = 3; s.ui.plugin_target = UiState::PluginTarget::Instrument;
-         undo_said(s, "Loading Dexed", UiState::NoticeUndo::Changed);
+         undo_said(s, ui::Icon::Plug, "Dexed", UiState::NoticeUndo::Changed);
      }},
     {"askthaw", [](Shell&, Snapshot& s) {
          deep_scene(s); on_stage(s, 2, 1, 0);
@@ -1808,7 +1818,7 @@ const Preview previews[] {
          s.ui.page = PageId::Mixer; s.ui.track = 2; s.ui.erase = true;
          s.ui.seq_held = true; s.ui.seq_down = s.now - seq_sheet_ms;
          shell.patterns().at[2][1] = Pattern {};
-         undo_said(s, "P2 cleared");
+         undo_said(s, ui::Icon::Trash, "A2 cleared");
      }},
     {"countin", [](Shell&, Snapshot& s) { // Seq Record with Count-In: the third beat of the bar before the take
          s.ui.page = PageId::Patterns; s.ui.track = 0; s.playing = true; s.ui.recording = true; s.count_in = 3;
@@ -1960,7 +1970,7 @@ const Preview previews[] {
      }},
     {"cleartrack", [](Shell&, Snapshot& s) { // Pad Bank held + Erase + pad 1: track 1 cleared at once, Shift + Minus brings it back
          s.ui.page = PageId::Stage; s.ui.track = 0; s.ui.pad_bank = true; s.ui.erase = true;
-         undo_said(s, "Track 1 cleared");
+         undo_said(s, ui::Icon::Trash, "Track 1 cleared");
      }},
     {"repeat", [](Shell& shell, Snapshot& s) { // Note Repeat latched on Roll: 1/8, 1/16, 1/32 on B1-B3
          roll_bass(shell, s, 22, 60);
@@ -1981,15 +1991,29 @@ const Preview previews[] {
     {"padempty", [](Shell&, Snapshot& s) { // Erase + kit pad A05, stopped: the pad empty at once, the undo keys, the gap hint
          s.ui.page = PageId::Pads; s.ui.track = 3; s.sample = break_sample();
          s.project.tracks[3].pads[4] = PadSound {};
-         undo_said(s, "A05 \xc2\xb7 again closes gap");
+         undo_said(s, ui::Icon::Trash, "A05");
      }},
     {"gapclosed", [](Shell&, Snapshot& s) { // Erase + the empty pad A05 again: the pads after it down one, the undo keys
          s.ui.page = PageId::Pads; s.ui.track = 3; s.sample = break_sample();
-         undo_said(s, "A06-A16 moved down one", UiState::NoticeUndo::Changed);
+         undo_said(s, ui::Icon::ArrowDown, "A06-A16 down one", UiState::NoticeUndo::Changed);
      }},
     {"undo", [](Shell&, Snapshot& s) { // Shift + Minus: what came back
          s.ui.page = PageId::Pads; s.ui.track = 3; s.sample = break_sample();
-         std::snprintf(s.ui.notice, sizeof(s.ui.notice), "Undo Delete A05"); s.ui.notice_at = s.now;
+         said(s, ui::Icon::Undo, "Delete A05");
+     }},
+    // N9-A: a notice is a glyph and up to three words. A press that does nothing here, a limit, and a job that runs
+    // (a print, on another page): its pill stays in the header until it ends.
+    {"noticeban", [](Shell&, Snapshot& s) { // Seq held + Pad 13 with Sequences Off
+         s.ui.page = PageId::Patterns; s.ui.track = 0;
+         said(s, ui::Icon::Ban, "Sequences off");
+     }},
+    {"noticelimit", [](Shell&, Snapshot& s) { // a 129th cut on Chop
+         on_stage(s, 3, 0, 0); s.sample = break_sample();
+         said(s, ui::Icon::Scissors, "128 max");
+     }},
+    {"jobpill", [](Shell&, Snapshot& s) { // track 3 printing, the pads of track 4 in hand
+         s.ui.page = PageId::Pads; s.ui.track = 3; s.sample = break_sample();
+         job_said(s, "Printing T3");
      }},
     {"history", [](Shell&, Snapshot& s) { // Shift + Minus held: the undo list, two steps undone above NOW, the cursor three below
          s.ui.page = PageId::Pads; s.ui.track = 3; s.sample = break_sample();
@@ -2184,7 +2208,7 @@ const Preview previews[] {
          s.files_folder = s.sample_root + "/Banks"; s.files_top = false; s.project.tracks[3].bank = 2;
          for (auto name : {"BREAKS", "DRUMS A", "VOCAL CHOPS"}) s.files.push_back({s.files_folder + "/" + name + ".mldb", name, 0, false, true});
          s.ui.files_count = uint16_t(s.files.size());
-         std::snprintf(s.ui.notice, sizeof(s.ui.notice), "Bank C: DRUMS A"); s.ui.notice_at = s.now;
+         said(s, ui::Icon::Folder, "Bank C \xc2\xb7 " + notice_name("DRUMS A"));
      }},
     {"savebank", [](Shell&, Snapshot& s) { // Shift + Sample Select on Samples: Save Bank's Name sheet
          s.ui.page = PageId::Samples; s.ui.track = 3; s.sample_root = "/media/card/Melodee/Samples"; s.files_folder = s.sample_root;
@@ -2488,7 +2512,7 @@ const Preview previews[] {
      }},
     {"resampling", [](Shell&, Snapshot& s) { // the render playing, on Patterns
          s.ui.page = PageId::Patterns; s.ui.track = 3; s.playing = true; s.ui.rendering = 1; s.render_frames = 44100 * 3 + 2000;
-         s.render_state = uint8_t(Bounce::State::Running);
+         s.render_state = uint8_t(Bounce::State::Running); job_said(s, "Resample");
      }},
     {"songexport", [](Shell&, Snapshot& s) { // Song, B1: Export
          s.ui.page = PageId::Song; s.ui.track = 2; s.ui.song_cursor = 0; s.ui.song_export = true;
@@ -3098,7 +3122,7 @@ const Preview previews[] {
          t.octave = int8_t(kit_level_octave + 1);
          choir_pad(s, 8);
          s.ui.levels_hit = 3; s.ui.levels_value = 12;
-         std::snprintf(s.ui.notice, sizeof(s.ui.notice), "Octave +1"); s.ui.notice_at = s.now;
+         said(s, ui::Icon::Keyboard, "Octave +1");
      }},
     {"levelsscale", [](Shell&, Snapshot& s) { // 16 Levels up the scale on a kit: K2 the root, K3 the scale, pad 1 the root
          s.ui.page = PageId::Pads; s.ui.levels_held = true; s.ui.track = 3; s.playing = true; s.sample = break_sample();
@@ -3164,15 +3188,15 @@ const Preview previews[] {
      }},
     {"savesample", [](Shell&, Snapshot& s) { // Shift + Sample Select on a kit: saved at once, named after the pad's sample (D10-A)
          on_stage(s, 3, 0, 0); s.sample = break_sample();
-         std::snprintf(s.ui.notice, sizeof(s.ui.notice), "Saved BREAK 2"); s.ui.notice_at = s.now;
+         said(s, ui::Icon::Save, notice_name("BREAK 2"));
      }},
     {"choptopads", [](Shell&, Snapshot& s) { // Chop's B3 tapped: the slices laid with the last choice, Stage, and Undo beside it (D10-C)
          on_stage(s, 3, 0, 0); s.sample = break_sample();
-         undo_said(s, "12 slices \xc2\xb7 B01 \xc2\xb7 POLY \xc2\xb7 A2", UiState::NoticeUndo::Changed);
+         undo_said(s, ui::Icon::Pads, "B01 \xc2\xb7 12 POLY", UiState::NoticeUndo::Changed);
      }},
     {"chopcancelled", [](Shell&, Snapshot& s) { // Chop's B1 CANCEL: the slices as on entry, the WAV too (D14-A)
          on_stage(s, 3, 0, 0); s.sample = break_sample();
-         undo_said(s, "Chop cancelled \xc2\xb7 12 slices", UiState::NoticeUndo::Changed);
+         undo_said(s, ui::Icon::Scissors, "Cancelled \xc2\xb7 12 slices", UiState::NoticeUndo::Changed);
      }},
     {"takereplaced", [](Shell&, Snapshot& s) { // a take onto a pad that had a sound: its settings gone to the defaults, said
          s.ui.page = PageId::Record; s.ui.track = 3;
@@ -3181,7 +3205,7 @@ const Preview previews[] {
          s.ui.rec_pad = 16; s.ui.rec_track = 3; s.take.level = 0.2f;
          s.take.state = uint8_t(TakeRecorder::State::Idle); s.take.length = 4 * 88200; s.take.frames = 4 * 88200;
          for (unsigned c = 0; c < 128; ++c) s.take.peaks[c] = uint8_t(std::clamp((c % 22 < 3 ? 0.9 : 0.5) * (c < 4 ? 0.1 : 1.0), 0.0, 1.0) * 255);
-         undo_said(s, "Take on B01, 3 cuts, pad reset", UiState::NoticeUndo::Changed);
+         undo_said(s, ui::Icon::Check, "B01 \xc2\xb7 pad reset", UiState::NoticeUndo::Changed);
      }},
     {"nameproject", [](Shell&, Snapshot& s) { // Save on a project with no file yet: a name first (QUICKSTART.md)
          s.ui.page = PageId::Project; s.playing = true; s.ui.project_cursor = 4;
@@ -3226,7 +3250,7 @@ const Preview previews[] {
          const auto before = events.size();
          events.erase(std::remove_if(events.begin(), events.end(), [](const Event& e) { return e.key == int(sampler_first_note); }), events.end());
          const auto gone = before - events.size();
-         undo_said(s, "A01 \xc2\xb7 " + std::to_string(gone) + (gone == 1 ? " note" : " notes"));
+         undo_said(s, ui::Icon::Trash, "A01 \xc2\xb7 " + std::to_string(gone) + (gone == 1 ? " note" : " notes"));
      }},
     {"padmotion", [](Shell& shell, Snapshot& s) { // Motion on a kit: the last pad's level and tune, recorded per pad
          pad_motion_kit(shell, s);
@@ -3238,7 +3262,7 @@ const Preview previews[] {
          auto& p = shell.patterns().at[3][0];
          const unsigned moves = p.lane_points(lane_param(lane), lane_pad(lane));
          p.clear_lane(lane_param(lane), lane_pad(lane) % sampler_pads);
-         undo_said(s, lane_name(s.project.tracks[3], lane, &s.project) + " \xc2\xb7 " + std::to_string(moves) + " moves");
+         undo_said(s, ui::Icon::Trash, notice_name(lane_name(s.project.tracks[3], lane, &s.project)) + " \xc2\xb7 " + std::to_string(moves) + " moves");
      }},
     {"motionerase", [](Shell& shell, Snapshot& s) { // Erase held on Motion while playing: A01 LEVEL's points go as the playhead passes
          pad_motion_kit(shell, s);

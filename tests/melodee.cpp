@@ -7,6 +7,7 @@
 #include "melodee/shell/stock_seq.h"
 #include "melodee/shell/pad_tuner.h"
 #include "melodee/shell/pattern_name.h"
+#include "melodee/shell/notice.h"
 #include "melodee/engine/effects.h"
 #include "melodee/model/slice_banks.h"
 #include "melodee/model/slice_hits.h"
@@ -12992,7 +12993,7 @@ void deep_freeze_f2d() {
         History h;
         h.push(preset_edit("Lead 2", track_count + 2, max_plugins + 3, was, now, std::vector<uint8_t>(32768, 9)));
         const Edit* step = h.last();
-        CHECK(step && step->what == "Load preset Lead 2" && step->track == 2 && step->plugin && step->plugin->entry == 3);
+        CHECK(step && notice_plain(step->what) == "Load preset Lead 2" && notice_words(step->what) == 3 && step->track == 2 && step->plugin && step->plugin->entry == 3);
         CHECK(std::string(step->plugin->before.preset) == "Pad 1" && std::string(step->plugin->after.preset) == "Lead 2");
         CHECK(std::string(step->plugin->before.path) == std::string(step->plugin->after.path));
         CHECK(step->plugin->state_before.size() == 32768 && step->plugin->state_after.empty());
@@ -15020,9 +15021,25 @@ void stock_sequencer_cards() {
     std::puts("stock sequencer cards ok");
 }
 
+// N9-A: a notice is a glyph and up to three words. A word is a run with a letter or digit in it: the dot, slash, plus,
+// minus and arrows between words are not words, and a name is one word however many it has (notice_name). The marks
+// are gone from the text kept, so the stock profile and Purist read plain words.
+void notice_form() {
+    CHECK(notice_words("B01 \xc2\xb7 3 cuts") == 3 && notice_words("A06-A16 down one") == 3);
+    CHECK(notice_words("Sequences off") == 2 && notice_words("128 max") == 2 && notice_words("") == 0);
+    CHECK(notice_words("Octave +1") == 2 && notice_words("+ \xe2\x88\x92 / \xe2\x86\x92") == 0); // + minus / arrow
+    CHECK(notice_words("T1 off in SEQ 2") == 5);
+    CHECK(notice_words(notice_name("Break 5 long") + " deleted") == 2);
+    UiState u;
+    put_notice(u, ui::Icon::Trash, notice_name("Break 5") + " point", 7);
+    CHECK(std::string(u.notice) == "Break 5 point" && u.notice_words == 2 && u.notice_icon == ui::Icon::Trash);
+    CHECK(u.notice_at == 7 && u.notice_undo == UiState::NoticeUndo::None);
+    std::puts("notice form ok");
+}
+
 // Seq Record while a launch waits (a new take on the next bar, shell/launch_place.h): a hit before the launched pattern
 // takes over lands as far before its top, in its last bar, not where the old pattern played; Seq + Stop's notice
-// names the sequence only with Sequences on.
+// names the track alone (N9-A).
 void take_before_launch() {
     const uint32_t bar = 4 * ticks_per_quarter, length = 4 * bar;
     // Bar 2 of a 4-bar pattern, a beat before the bar line the take starts on: the take's last bar, a beat from its end.
@@ -15034,8 +15051,7 @@ void take_before_launch() {
     CHECK(before_launch(heard, takeover, 1, 2) == -int(ticks_per_quarter / 2));
     // A kit lane of 3 beats: the hit a beat before the top is a beat before the lane's loop end.
     CHECK(lane_tick(before_launch(heard, takeover, 1, 1), 0, length, 3 * ticks_per_quarter) == 2 * ticks_per_quarter);
-    CHECK(track_off_notice(0, true, 1) == "T1 off in SEQ 2" && track_off_notice(2, false, 0) == "T3 on in SEQ 1");
-    CHECK(track_off_notice(0, true, -1) == "T1 off" && track_off_notice(15, false, -1) == "T16 on"); // Sequences Off
+    CHECK(track_off_notice(0, true) == "T1 off" && track_off_notice(15, false) == "T16 on"); // N9-A: no sequence named
     std::puts("take before launch ok");
 }
 
@@ -15080,6 +15096,7 @@ void sequence_chain_bar_line() {
 
 int main() {
     take_before_launch();
+    notice_form();
     sequence_chain_bar_line();
     pad_tuner_maths();
     expansion_covers();
