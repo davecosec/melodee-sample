@@ -13575,6 +13575,22 @@ void controls_audit() {
     CHECK(mod.size() == 1 && mod[0] == "seq: MOD / MACRO / ADD");
     CHECK(controls_breaks(row(PageId::Rack, {"MIXER", "", "FX"})).empty());
     CHECK(controls_breaks(row(PageId::Bus, {"MIXER", "SENDS", "FX"})).size() == 1);
+    // Every engine's Stage table: FX on B3, FILT ENV just after FILTER, one filter page. A kit's FILTER is on B3 and a
+    // keygroup's on B1 (F4-B kept them apart).
+    for (EngineKind kind : {EngineKind::None, EngineKind::Sampler, EngineKind::Midi, EngineKind::Plugin, EngineKind::Keygroup, EngineKind::Audio})
+        CHECK(stage_table_breaks(stage_groups(kind)).empty());
+    CHECK(stage_find(EngineKind::Sampler, StageKind::Filter).at.group == 2 && stage_find(EngineKind::Keygroup, StageKind::Filter).at.group == 0);
+    {
+        StageGroups broken = stage_groups(EngineKind::Sampler);
+        auto& b3 = broken.groups[2];
+        broken.groups[1].pages[4] = StagePage {"KIT FILT", StageKind::KitFilter, StagePicture::Wave}; // a second filter page
+        broken.groups[1].count = 5;
+        std::swap(broken.groups[0].pages[0], b3.pages[2]);                                           // FX on B1
+        std::swap(b3.pages[3], b3.pages[4]);                                                         // FILT ENV before FILTER
+        const auto breaks = stage_table_breaks(broken);
+        CHECK(breaks.size() == 3 && breaks[0] == "stage: FX on B1" && breaks[1] == "stage: 2 filter pages"
+              && breaks[2] == "stage: FILT ENV not just after FILTER");
+    }
     // Over the row: Shift held, a sheet; a loop's chain; a frame with no key row.
     UiState ui; ui.page = PageId::ModPage; ui.shift = true;
     auto shifted = controls_row(ui); shifted.keys = {"", "", "ADD"};

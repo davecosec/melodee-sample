@@ -3455,6 +3455,12 @@ int preview(const std::string& folder, const std::vector<std::string>& names) {
     unsigned written = 0, text_issues = 0, control_breaks = 0;
     // The controls audit (shell/controls_rules.h): every preview's B1-B3 and K1-K3, as a table beside the PNGs.
     std::string table = "preview\tpage\tover\tB1\tB2\tB3\tK1\tK2\tK3\tbreaks\n";
+    // and every engine's Stage table, once (stage_table_breaks)
+    for (EngineKind kind : {EngineKind::None, EngineKind::Sampler, EngineKind::Midi, EngineKind::Plugin, EngineKind::Keygroup, EngineKind::Audio})
+        for (const auto& b : stage_table_breaks(stage_table(kind))) {
+            std::printf("MELODEE_CONTROLS stage-table %s %s\n", engine_info(kind).name, b.c_str());
+            ++control_breaks;
+        }
     if (names.empty()) { // every page: first the PNGs of pages that are gone, so no removed screen lingers among them
         std::error_code error;
         for (const auto& entry : std::filesystem::directory_iterator(folder, error)) {

@@ -20,6 +20,15 @@
 //   repeat: Note Repeat latched (on, NOTE REPEAT not held) draws its rates (1/8, 1/16 ...) on B1-B3 only where the
 //          pads write notes (shell/note_repeat.h repeat_latched_page); elsewhere B1 keeps BACK or the hub's key.
 // The hub rows count only when nothing is over the page's own row (controls_overlay).
+//
+// Once a run, every engine's Stage table as the profile gives it (shell/stage_map.h stage_table), stage_table_breaks:
+//   stage: FX is on B3 (where the sound goes); FILTER and FILT ENV are under one key, FILT ENV just after FILTER; a
+//          sound has one filter page (F4-B, 2026-12-09: no KIT FILT beside a kit's FILTER, the kit's filter is
+//          FILTER's Shift + K1-K3); a key has one to five pages. A kit and a keygroup do not keep FILTER under the
+//          same key: a kit's is on B3 with its pads' mix and FX (the stock app's Mix, Filter, Filt Env), a
+//          keygroup's on B1 with its one sound's envelopes, and F4-B left both where they are.
+#include "melodee/engine/engine_info.h"
+
 namespace melodee {
 
 struct ControlsRow {
@@ -90,6 +99,29 @@ inline std::vector<std::string> controls_breaks(const ControlsRow& row) {
     if (!row.overlay && !rates && row.keys_drawn && !row.loop_chain && controls_mix_hub(row.page)
         && !(row.keys[0] == "MIXER" && row.keys[1].empty() && row.keys[2] == "FX"))
         out.push_back("mix: " + row.keys[0] + " / " + row.keys[1] + " / " + row.keys[2]);
+    return out;
+}
+
+// What a Stage table breaks, a line each ("stage: FX on B1"); none when it keeps the rules above.
+inline std::vector<std::string> stage_table_breaks(const StageGroups& g) {
+    std::vector<std::string> out;
+    int filter_group = -1, filter_at = -1, env_group = -1, env_at = -1, filters = 0;
+    for (unsigned k = 0; k < 3; ++k) {
+        const auto& group = g.groups[k];
+        if (group.count > 5) out.push_back("stage: " + std::to_string(group.count) + " pages on B" + std::to_string(k + 1));
+        for (unsigned n = 0; n < std::min<unsigned>(group.count, 5); ++n) {
+            const auto kind = group.pages[n].kind;
+            if (kind == StageKind::Fx && k != 2) out.push_back("stage: FX on B" + std::to_string(k + 1));
+            if (kind == StageKind::Filter || kind == StageKind::KitFilter) {
+                ++filters;
+                if (kind == StageKind::Filter) { filter_group = int(k); filter_at = int(n); }
+            }
+            if (kind == StageKind::FiltEnv) { env_group = int(k); env_at = int(n); }
+        }
+    }
+    if (filters > 1) out.push_back("stage: " + std::to_string(filters) + " filter pages");
+    if (env_group >= 0 && (env_group != filter_group || env_at != filter_at + 1))
+        out.push_back("stage: FILT ENV not just after FILTER");
     return out;
 }
 
