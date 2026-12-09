@@ -53,7 +53,9 @@ void draw_take(Paint& p, const Snapshot& s, juce::Colour c, State state, bool ta
     double bar_frames = double(s.project.bar_ticks()) / ticks_per_quarter * 60.0 / (s.tempo / 10.0) * dsp::model_rate;
     unsigned bars = rec_bars(in.length);
     bool going = state == State::Recording || state == State::Done;
-    juce::String elapsed = going ? juce::String(s.take.frames / double(dsp::model_rate), 1) + " s" : in.length == rec_seq ? juce::String("SEQ") : juce::String();
+    // The time so far; before a take nothing (K2's REC LENGTH card says Seq; the stock app's word too).
+    juce::String elapsed = going ? juce::String(s.take.frames / double(dsp::model_rate), 1) + " s"
+                         : in.length == rec_seq && stock_record() ? juce::String("SEQ") : juce::String();
     auto time_style = plain(colour::text, type::body, Weight::SemiBold);
     float tw = p.width(elapsed, time_style);
     p.text(elapsed, x + w - tw, zone::picture_y + 1, tw + 1, 16, time_style);
@@ -113,8 +115,9 @@ void draw(Paint& p, const Snapshot& s) {
     bool taking = s.ui.rec_pad >= 0 && s.ui.rec_track == s.ui.track;
     char label[4];
     if (taking) { pad_label(unsigned(s.ui.rec_pad), label); h.left.push_back(pill(Icon::Pads, juce::String(label), c)); }
-    h.left.push_back(pill(source_icon(in.source), juce::String(in.source == InputSource::Track ? "T" + juce::String(in.track % track_count + 1)
-                                                                                             : juce::String(input_source_name(in.source))).toUpperCase()));
+    if (stock_record()) // the stock app's: the source in the header too (Melodee's: K1's SOURCE card and the picture say it)
+        h.left.push_back(pill(source_icon(in.source), juce::String(in.source == InputSource::Track ? "T" + juce::String(in.track % track_count + 1)
+                                                                                                 : juce::String(input_source_name(in.source))).toUpperCase()));
     if (source_in_use(s, in.source)) h.left.push_back(pill("IN USE", colour::amber)); // the ADC is on the other input
     else if (s.speaker_quieted) h.left.push_back(pill(Icon::SpeakerOff, "", colour::amber));
     h.right.push_back(tag_of(s, s.ui.track));

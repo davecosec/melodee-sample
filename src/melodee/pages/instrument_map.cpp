@@ -148,8 +148,9 @@ float fact(Paint& p, float x, float y, const juce::String& number, const juce::S
     return x;
 }
 
-// What the instrument is: its format, zones, files (or how many are read), layers and round robin.
-void facts_row(Paint& p, const LoadedSample& m, float y) {
+// What the instrument is: its format, zones, files (or how many are read), layers and round robin. On ZONES
+// (`zone_card`) K1's ZONE card counts the zones: no count here, and no file count that only says it again.
+void facts_row(Paint& p, const LoadedSample& m, float y, bool zone_card) {
     float x = px;
     if (draw_cover(p, m.path, x, y - 2, 18, 18, 2)) x += 24; // its expansion's cover (mock 5B), once it is in
     auto tag = format_tag(m.path);
@@ -160,7 +161,7 @@ void facts_row(Paint& p, const LoadedSample& m, float y) {
         p.text(tag, x, y, tw, 14, ts, juce::Justification::centred);
         x += tw + 8;
     }
-    x = fact(p, x, y, juce::String(m.zones), m.zones == 1 ? "ZONE" : "ZONES") + 10;
+    if (!zone_card) x = fact(p, x, y, juce::String(m.zones), m.zones == 1 ? "ZONE" : "ZONES") + 10;
     const bool reading = m.parts_ready + m.parts_failed < m.parts;
     if (reading) { // a ring filling as the files land, and how many of how many
         float cx = x + 6, cy = y + 7, r = 5;
@@ -169,7 +170,7 @@ void facts_row(Paint& p, const LoadedSample& m, float y) {
         p.g.setColour(colour::line); p.g.drawEllipse(cx - r, cy - r, 2 * r, 2 * r, 2);
         p.g.setColour(colour::sec); p.g.strokePath(arc, juce::PathStrokeType(2, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
         x = fact(p, x + 16, y, juce::String(m.parts_ready + m.parts_failed) + " / " + juce::String(m.parts), "READING") + 10;
-    } else x = fact(p, x, y, juce::String(m.parts), m.parts == 1 ? "FILE" : "FILES") + 10;
+    } else if (!zone_card || m.parts != m.zones) x = fact(p, x, y, juce::String(m.parts), m.parts == 1 ? "FILE" : "FILES") + 10;
     if (m.layers > 1) x = fact(p, x, y, juce::String(m.layers), "LAYERS") + 10;
     if (m.rounds > 1) { // round robin: the loop glyph and how many turns
         icon(p, Icon::Loop, x, y + 1, 12, colour::sec, 1.4f);
@@ -229,7 +230,7 @@ void map_picture(Paint& p, const Snapshot& s, float y1, int lit, bool zones_page
     const auto& pad = s.track().pads[s.track().last_pad % sampler_pads];
     auto c = colour_of(s);
     const int pad_key = std::clamp(60 + int(pad.pitch), 0, 127);
-    facts_row(p, m, top + 3);
+    facts_row(p, m, top + 3, zones_page);
     float y = y1;
     if (zones_page && lit >= 0 && size_t(lit) < m.shapes.size()) { // the zone in hand: its file, keys, root, velocities
         const auto& z = m.shapes[size_t(lit)];

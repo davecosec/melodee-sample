@@ -1986,6 +1986,7 @@ const Preview previews[] {
          s.ui.page = PageId::Samples; s.ui.track = 3; s.playing = true; s.ui.files_cursor = 1; s.sample_root = "/media/card/Melodee/Samples";
          s.files_folder = s.sample_root; s.files_top = false;
          for (auto name : {"BREAK", "DRUM LOOP", "VOCAL"}) s.files.push_back({std::string("/media/card/Melodee/Samples/") + name + ".wav", name, 0, false});
+         s.ui.files_count = uint16_t(s.files.size()); // as the shell sets it: K1 JUMP counts them
          s.project.tracks[3].repeat = true; s.project.tracks[3].repeat_rate = 4;
      }},
     {"padempty", [](Shell&, Snapshot& s) { // Erase + kit pad A05, stopped: the pad empty at once, the undo keys, the gap hint

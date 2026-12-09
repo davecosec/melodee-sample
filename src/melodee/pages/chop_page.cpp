@@ -292,7 +292,7 @@ void draw(Paint& p, const Snapshot& s) {
     if (taking) p.fill(x_of(sound.take ? float(playing->at / frames) : float(s.ui.chop_take_from) / frames), y, 2, wh, colour::text);
     p.g.restoreState();
     if (sounding >= 0) draw_heads(p, x, y, w, wh, from, to, &head, 1);
-    // Over the slice in hand, the pad it lands on as a chip (taking Manual's cuts: the scissors); its length below right.
+    // Over the slice in hand, the pad it lands on as a chip (taking Manual's cuts: the scissors).
     juce::String lands;
     if (!taking) {
         const auto& track = s.track();
@@ -310,9 +310,13 @@ void draw(Paint& p, const Snapshot& s) {
         if (lands.isNotEmpty()) p.text(lands, cx + 17, cy, cw - 17, 15, chip_style);
     }
     if (!chip_shown || cx + cw + 6 < x + w - top_right_width()) top_right();
-    char text[24];
-    std::snprintf(text, sizeof(text), "%.3f s", (slices.end(selected, frames) - slices.start[selected]) / double(dsp::model_rate));
-    p.text(text, x, y + wh + 13, w, 16, plain(colour::text, type::body, Weight::SemiBold), juce::Justification::centredRight);
+    // The slice's length only while its START and END cards are away (Shift's zoom row, no slice in hand): with
+    // them on the knobs it is END less START, said twice.
+    if (s.ui.shift || stock_sample_mode() || s.ui.chop_slice >= slices.count) {
+        char text[24];
+        std::snprintf(text, sizeof(text), "%.3f s", (slices.end(selected, frames) - slices.start[selected]) / double(dsp::model_rate));
+        p.text(text, x, y + wh + 13, w, 16, plain(colour::text, type::body, Weight::SemiBold), juce::Justification::centredRight);
+    }
     // Bottom left: what the wheel moves (the slice's START or END, in that K's colour), and zoomed in, the view's place
     // in the region (a strip, the view in the track's colour) and how many times closer. Not while a take plays.
     if (!chop_take_playing(s.project, s.ui, s.now)) {

@@ -105,7 +105,9 @@ void soft_keys(Paint& p, const SoftKeys& keys) {
         bool toggle = (keys.toggles >> n) & 1, lit = (keys.lit >> n) & 1;
         bool on = n == keys.active || lit;
         float x = n * column, cx = x + column / 2;
-        if (on && !toggle) p.fill(cx - 15, -2, 30, 4, keys.accent, 1.5f); // drawn from above the edge: only the lower corners show
+        // The page's own key, or a lit key that is no toggle: a bar drawn from above the edge (only the lower corners
+        // show). A toggle that is the page's own key (Stage's FOLLOW, ARP) has both, its bar and its LED.
+        if (n == keys.active || (lit && !toggle)) p.fill(cx - 15, -2, 30, 4, keys.accent, 1.5f);
         const auto& text = keys.labels[k];
         auto tint = keys.tints[k];
         auto style = caps_text(!tint.isTransparent() ? tint : on ? colour::text : colour::mid, type::soft);

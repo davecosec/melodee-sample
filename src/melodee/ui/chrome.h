@@ -25,7 +25,7 @@ struct SoftKeys {
     std::array<uint8_t, 3> dots {}, dot_at {};
     // Any glyph before a label (a key's icon wins), and toggles: a key in `toggles` (a bit each, as `lit`)
     // names a thing that is on or off and carries an LED after its label, lit while its `lit` bit is set,
-    // instead of ON / OFF words. A toggle gets no bar at the top.
+    // instead of ON / OFF words. A toggle gets no bar at the top, unless it is the page's own key.
     std::array<Icon, 3> glyphs {};
     std::array<Icon, 3> after {};       // a glyph after a label: the chain next along, "SENDS >"
     uint8_t toggles = 0;

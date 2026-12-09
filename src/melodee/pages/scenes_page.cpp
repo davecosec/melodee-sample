@@ -34,22 +34,14 @@ juce::String tempo_text(unsigned tenths) {
     return juce::String(tenths / 10) + (tenths % 10 ? "." + juce::String(tenths % 10) : juce::String());
 }
 
-// The follow action as glyphs: "NEXT", "→ 4 BARS", the second on its odds under it.
-void draw_follow(Paint& p, const Snapshot& s, float x, float y, float w, juce::Colour c) {
+// Whose follow action the cards set (K1 FOLLOW, K2 AFTER, K3 CHANCE): the track and its pattern, and the second
+// action on the odds the first leaves, which only Shift + K1's card shows.
+void draw_follow(Paint& p, const Snapshot& s, float x, float y, float w) {
     const auto& f = s.pattern.follow;
     p.text("T" + juce::String(s.ui.track % track_count + 1) + " " + juce::String(pattern_name(s.track().pattern)), x, y, w, 12,
            caps_text(colour::mid));
-    if (!f.on()) {
-        icon(p, Icon::Loop, x, y + 16, 12, colour::dim, 1.3f); // it plays on
-        p.text("OFF", x + 16, y + 14, w - 16, 16, plain(colour::dim, type::body, Weight::Medium));
-        return;
-    }
-    juce::String after = juce::String(f.count) + (f.plays ? (f.count == 1 ? " PLAY" : " PLAYS") : (f.count == 1 ? " BAR" : " BARS"));
-    juce::String first = juce::String(follow_name(f.action)) + (f.chance < 100 ? " " + juce::String(f.chance) + "%" : juce::String());
-    p.text(first, x, y + 14, w, 16, p.fit(first, plain(c, type::body, Weight::SemiBold), w, type::floor));
-    if (f.other && f.chance < 100)
-        p.text(juce::String(follow_name(f.other)) + " " + juce::String(100 - f.chance) + "%", x, y + 30, w, 14, plain(colour::sec, type::small, Weight::Medium));
-    p.text(juce::String::fromUTF8("\xe2\x86\x92 ") + after, x, y + (f.other && f.chance < 100 ? 44 : 30), w, 14, plain(colour::sec, type::small, Weight::Medium));
+    if (f.on() && f.other && f.chance < 100 && !s.ui.shift)
+        p.text(juce::String(follow_name(f.other)) + " " + juce::String(100 - f.chance) + "%", x, y + 14, w, 14, plain(colour::sec, type::small, Weight::Medium));
 }
 
 void draw(Paint& p, const Snapshot& s) {
@@ -121,7 +113,7 @@ void draw(Paint& p, const Snapshot& s) {
     }
     if (follow_shown(s.ui)) { // the follow action: Full's (shell/features.h)
         p.fill(x, y + 40, w, 1, colour::line);
-        draw_follow(p, s, x, y + 46, w, c);
+        draw_follow(p, s, x, y + 46, w);
     }
     // A mark a track: on what the sequence in hand keeps for it (its colour), off it (dim), off in it (a square), stopped
     // by a follow action (a ring).

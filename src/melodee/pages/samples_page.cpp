@@ -186,8 +186,11 @@ void draw_list(Paint& p, const Snapshot& s) {
     auto drive_chip = chip(drive_name(drive), c);
     drive_chip.spare = true; // a long folder name keeps its room: B2 names the other drive
     h.left.push_back(drive_chip);
-    auto place = pill(folder_title(s) + juce::String::fromUTF8(" \xc2\xb7 ") + juce::String(browse_count(s.files.size())), c);
-    place.shorter = folder_title(s); // a long name keeps its room: JUMP counts the rows too
+    // The folder alone: K1 JUMP counts the rows. The count only where JUMP cannot say it all (a list cut at
+    // browse_rows_most, its "+") or the stock app's cardless list.
+    const bool counted = stock_browser() || s.files.size() >= browse_rows_most;
+    auto place = pill(counted ? folder_title(s) + juce::String::fromUTF8(" \xc2\xb7 ") + juce::String(browse_count(s.files.size())) : folder_title(s), c);
+    place.shorter = folder_title(s); // a long name keeps its room
     h.left.push_back(place);
     if (track.engine == EngineKind::Sampler) { // a kit: the pad Push loads onto, the last one hit
         char label[8];
@@ -364,9 +367,11 @@ void draw_sheet(Paint& p, const Snapshot& s) {
     auto secs = [](uint32_t f) { char text[24]; std::snprintf(text, sizeof(text), "%.3f s", f / double(dsp::model_rate)); return juce::String(text); };
     const auto lead = plain(colour::text, type::small, Weight::SemiBold), rest = plain(colour::mid, type::small, Weight::SemiBold),
                dim = plain(colour::dim, type::small, Weight::SemiBold);
-    const juce::String whole = secs(frames), kept = secs(h.end - h.start);
+    // The file's length, dim; playing, the time heard. The length kept (END less START) only while Shift's zoom
+    // row hides the START and END cards.
+    const juce::String whole = secs(frames), kept = s.ui.shift ? secs(h.end - h.start) : juce::String();
     juce::String now, of;
-    if (heard && heard->at >= h.start) { now = secs(uint32_t(std::min<double>(heard->at - h.start, h.end - h.start))); of = " OF " + kept; }
+    if (heard && heard->at >= h.start) { now = secs(uint32_t(std::min<double>(heard->at - h.start, h.end - h.start))); if (kept.isNotEmpty()) of = " OF " + kept; }
     else now = kept;
     float rx = x + w - p.width(whole, dim);
     p.text(whole, rx, iy, p.width(whole, dim) + 1, 14, dim);

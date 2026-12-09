@@ -17,6 +17,7 @@
 #include "melodee/shell/stage_map.h"
 #include "melodee/ui/knobs.h"
 #include "melodee/ui/widgets.h"
+#include <algorithm>
 #include <cmath>
 #include <filesystem>
 
@@ -112,8 +113,10 @@ juce::Path arc_between(float cx, float cy, float from, float to) {
 
 // One parameter over its pot: the arc (a choice of a few values: its values as dots), its value, its name. In hand,
 // the knob's colour and what its card showed: faint with a white dot where the pot sits until the pot meets the value
-// (takeover), the fader glyph, the Shift mark, the snowflake of a frozen track.
-void arc_cell(Paint& p, float cx, float top, const PluginPanelParam& param, bool hand, const ui::KnobCard* card, juce::Colour shade) {
+// (takeover), the fader glyph, the Shift mark, the snowflake of a frozen track. `value_shown` false: a picture over it
+// draws the value big (a Value page), so the cell does not say it again.
+void arc_cell(Paint& p, float cx, float top, const PluginPanelParam& param, bool hand, const ui::KnobCard* card, juce::Colour shade,
+              bool value_shown = true) {
     if (!param.used) return;
     const float cy = top + 28;
     const bool pickup = hand && card && card->state == ui::KnobCard::State::Pickup;
@@ -145,9 +148,11 @@ void arc_cell(Paint& p, float cx, float top, const PluginPanelParam& param, bool
         if (card->shift) shift_mark(p, cx - 32, top + 4, card->shift == 2 ? shade : colour::mid, card->shift == 2);
         if (card->frozen) icon(p, Icon::Snow, cx + 22, top + 14, 10, colour::ice, 1.4f);
     }
-    juce::String value = juce::String::fromUTF8(param.text);
-    auto value_style = plain(hand ? (pickup ? colour::dim : colour::text) : colour::mid, type::list, Weight::Medium);
-    p.text(value, cx - 50, top + 50, 100, 18, p.fit(value, value_style, 100, type::floor), juce::Justification::centred);
+    if (value_shown) {
+        juce::String value = juce::String::fromUTF8(param.text);
+        auto value_style = plain(hand ? (pickup ? colour::dim : colour::text) : colour::mid, type::list, Weight::Medium);
+        p.text(value, cx - 50, top + 50, 100, 18, p.fit(value, value_style, 100, type::floor), juce::Justification::centred);
+    }
     juce::String name = juce::String::fromUTF8(param.name);
     auto name_style = plain(hand ? c : colour::dim, type::small, Weight::SemiBold);
     if (pickup) name_style = plain(shade, type::small, Weight::SemiBold);
@@ -156,8 +161,9 @@ void arc_cell(Paint& p, float cx, float top, const PluginPanelParam& param, bool
     else for (int n = 0; n < 2; ++n) p.text(lines[n], cx - 50, top + 64 + 12 * n, 100, 12, name_style, juce::Justification::centred);
 }
 
-// A row of three (its slots row * 3 .. + 2) at `top`; the row in hand raised, with its cards' states.
-void arc_row(Paint& p, const Snapshot& s, unsigned row, float top, const std::array<ui::KnobCard, 3>& cards) {
+// A row of three (its slots row * 3 .. + 2) at `top`; the row in hand raised, with its cards' states. `big`: the
+// picture above draws its parameters' values (picture_slots), so their cells do not.
+void arc_row(Paint& p, const Snapshot& s, unsigned row, float top, const std::array<ui::KnobCard, 3>& cards, bool big = false) {
     const auto& panel = s.ui.plugin_panel;
     bool hand = row == panel.row;
     if (hand) p.fill(zone::pad, top, zone::width - 2 * zone::pad, 90, colour::panel, 4);
@@ -165,7 +171,8 @@ void arc_row(Paint& p, const Snapshot& s, unsigned row, float top, const std::ar
         unsigned at = row * 3 + k;
         if (at < panel.window_first || at >= panel.window_first + panel.window_rows * 3u) continue;
         const auto& param = panel.window[at - panel.window_first];
-        arc_cell(p, cols[k], top, param, hand, hand ? &cards[k] : nullptr, knob_shade(s.ui.track, k));
+        const bool drawn_big = big && std::find(panel.picture_slots.begin(), panel.picture_slots.end(), int16_t(at)) != panel.picture_slots.end();
+        arc_cell(p, cols[k], top, param, hand, hand ? &cards[k] : nullptr, knob_shade(s.ui.track, k), !drawn_big);
     }
 }
 
@@ -502,7 +509,7 @@ void draw_plugin_page(Paint& p, const Snapshot& s, unsigned entry, const SoftKey
         arc_row(p, s, panel.row, 132, cards);
     } else if (panel.picture == uint8_t(PagePicture::Value)) {
         value_picture(p, s, 14, 46, 292, 80);
-        arc_row(p, s, panel.row, 132, cards);
+        arc_row(p, s, panel.row, 132, cards, true);
     } else if (panel.picture == uint8_t(PagePicture::Eq)) {
         eq_picture(p, s, 14, 46, 292, 62);
         arc_row(p, s, panel.row, 132, cards);

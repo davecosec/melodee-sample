@@ -60,8 +60,10 @@ void draw_mods(Paint& p, const Snapshot& s, juce::Colour c) {
         p.g.setColour(c);
         p.g.strokePath(wave, juce::PathStrokeType(1.8f, juce::PathStrokeType::mitered, juce::PathStrokeType::rounded));
         p.fill(wx, cy - value * amp - 1, ww, 2, colour::text.withAlpha(0.5f));
-        juce::String rate = m.sync ? juce::String(lfo_division_name(m.division)) : juce::String(lfo_hertz(m.rate), 2) + " Hz";
-        p.text(rate, x + 8, y + h - 20, lw - 16, 16, plain(colour::sec, type::small, Weight::Medium));
+        if (s.ui.shift) { // K2's RATE card says it; Shift's row puts other cards there
+            juce::String rate = m.sync ? juce::String(lfo_division_name(m.division)) : juce::String(lfo_hertz(m.rate), 2) + " Hz";
+            p.text(rate, x + 8, y + h - 20, lw - 16, 16, plain(colour::sec, type::small, Weight::Medium));
+        }
     } else if (m.kind == ModKind::Follower) {
         unsigned src = m.source % (track_count + bus_count);
         juce::String name = src < track_count ? juce::String(src + 1) : juce::String::charToString(juce::juce_wchar('A' + src - track_count));
