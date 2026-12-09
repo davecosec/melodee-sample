@@ -2343,15 +2343,15 @@ const Preview previews[] {
          s.sample.frames = 26460;
          s.ui.levels_hit = 10; s.ui.levels_value = level_velocity(10);
      }},
-    {"inputconfig", [](Shell&, Snapshot& s) { // the mic, monitored: the speaker goes quiet
-         s.ui.page = PageId::InputConfig; s.ui.track = 3; s.take.level = 0.12f;
+    {"inputconfig", [](Shell&, Snapshot& s) { // Shift + Sample: Record before a take, its sockets (R8-A); the mic, monitored: the speaker goes quiet
+         s.ui.page = PageId::Record; s.ui.track = 3; s.take.level = 0.12f;
          auto& in = s.ui.settings.input;
          in.source = InputSource::Mic; in.threshold = -24; in.monitor = Monitor::On; in.length = rec_seq;
          s.monitoring = true; s.speaker_quieted = true;
          s.ui.turning = 0; s.ui.turned_at = s.now;
      }},
     {"inputusb", [](Shell&, Snapshot& s) { // USB-C L, waiting for the computer; Rec Input FX on
-         s.ui.page = PageId::InputConfig; s.ui.track = 3; s.take.level = 0.0f;
+         s.ui.page = PageId::Record; s.ui.track = 3; s.take.level = 0.0f;
          auto& in = s.ui.settings.input;
          in.source = InputSource::UsbL; in.threshold = InputConfig::threshold_min; in.monitor = Monitor::Off; in.fx = true; in.gain = 6;
          s.usb_state = uint8_t(UsbStreamState::Waiting);
@@ -2420,8 +2420,8 @@ const Preview previews[] {
          s.ui.held_pads = 1u << 5 | 1u << 9;
          s.ui.turning = 0; s.ui.turned_at = s.now;
      }},
-    {"inputtrack", [](Shell&, Snapshot& s) { // Input Config with a track as the source, before its effects
-         s.ui.page = PageId::InputConfig; s.ui.track = 3; s.take.level = 0.2f;
+    {"inputtrack", [](Shell&, Snapshot& s) { // a track as the source, before its effects
+         s.ui.page = PageId::Record; s.ui.track = 3; s.take.level = 0.2f;
          auto& in = s.ui.settings.input;
          in.source = InputSource::Track; in.track = 0; in.post = false; in.monitor = Monitor::On;
          s.monitoring = true;
@@ -2434,6 +2434,13 @@ const Preview previews[] {
          s.ui.rec_pad = 2; s.ui.rec_track = 3; s.ui.rec_slot = 5;
          s.take.state = uint8_t(TakeRecorder::State::Cued); s.take.level = 0.3f;
          s.ui.turning = 1; s.ui.turned_at = s.now;
+     }},
+    {"recordsource", [](Shell&, Snapshot& s) { // a take on B01 kept; K1 SOURCE turning to the mic: the sockets for a moment (R8-A)
+         s.ui.page = PageId::Record; s.ui.track = 3;
+         auto& in = s.ui.settings.input;
+         in.source = InputSource::Mic; in.length = 2 + 3; in.threshold = -30; in.monitor = Monitor::Auto;
+         s.ui.rec_pad = 16; s.ui.rec_track = 3; s.ui.rec_slot = 5; s.take.level = 0.2f;
+         s.ui.turning = 0; s.ui.turned_at = s.now; s.ui.last_pot_page = PageId::Record;
      }},
     {"resample", [](Shell&, Snapshot& s) { // Shift + Pad 11: the pad to render onto
          s.ui.page = PageId::Pads; s.ui.track = 3; s.ui.resample_pick = true;

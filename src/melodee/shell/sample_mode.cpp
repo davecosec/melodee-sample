@@ -33,10 +33,11 @@ void open_sample_page(Context& c) {
 void sample_button(Context& c, bool pressed) {
     auto& ui = c.ui;
     if (pressed) {
-        if (ui.shift) { // as printed; again closes it (T-a)
+        if (ui.shift) { // Input Config, as printed; again closes it (T-a). Melodee's is on Record (R8-A)
             ui.shift_used = true; ui.sample_held = false;
-            if (ui.page == PageId::InputConfig) { if (!stock_record()) c.back(); } // the stock app's stays
-            else c.open(PageId::InputConfig);
+            const PageId input = stock_record() ? PageId::InputConfig : PageId::Record;
+            if (ui.page == input) { if (!stock_record()) c.back(); } // the stock app's stays
+            else c.open(input);
             return;
         }
         ui.sample_held = true; ui.sample_used = false; ui.sample_down = c.now;

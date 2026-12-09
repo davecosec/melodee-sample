@@ -1703,7 +1703,7 @@ void Context::open_mixer_chain(bool picker) {
     case ChannelKind::Submix: open(PageId::Rack); ui.fx_sub = int8_t(channel_sub(n)); break;
     case ChannelKind::Bus: open(PageId::Bus); ui.sends_bus = uint8_t(channel_bus(n)); break;
     case ChannelKind::Master: open(PageId::Master); break;
-    case ChannelKind::Input: open(PageId::InputConfig); return;
+    case ChannelKind::Input: open(stock_record() ? PageId::InputConfig : PageId::Record); return; // Melodee's Input Config is on Record (R8-A)
     default: open(PageId::Rack); break;
     }
     const unsigned chain = unsigned(channel_chain(n));
