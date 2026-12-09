@@ -15,6 +15,8 @@ Changes in Melodee for the Akai MPC Sample. Install and update steps, and the no
 - **Latched Note Repeat took over B1-B3 on every page**. With Note Repeat latched, **B1**-**B3** picked its rate on the browser, Project, Settings, the mixer and Patterns, so **B1** no longer went back. Latched, **B1**-**B3** now pick the rate only on Roll and on Step Edit with the pads on PLAY. On other pages, hold **NOTE REPEAT** and press **B1**-**B3**.
 - **SEQ + STOP named a sequence with Sequences Off**. The notice read "T1 off in SEQ 1". With **Sequences** Off it now reads "T1 off".
 - **A new take waited for the end of the pattern**. **SEQ** + **SEQ RECORD** while playing started recording at once, but the new take started only when the playing pattern ended. It now starts at the next bar, as the guide says. While recording, notes played before a launched pattern starts now land before its start (in its last bar), not at the place the old pattern was playing.
+- **CHOP said nothing on an empty pad**. **CHOP** on a pad with no sample, or on a track that is not a kit, did nothing. It now says "Chop: no sample", as **LOOP** and **SHIFT** + **CHOP** do.
+- **Chop's B1 read CANCEL**. **B1** leaves Chop and keeps the cuts, so it now reads **BACK**. While **CLEAN** separates a sample, it still reads **CANCEL** and stops it.
 
 ## 0.13.2 (2026-12-08)
 

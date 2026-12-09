@@ -135,9 +135,11 @@ void draw(Paint& p, const Snapshot& s) {
     if (s.ui.sheet_open && slices.count) frame(p, s, {{"BACK", "", ""}, -1, c, {KeyIcon::Back, KeyIcon::None, KeyIcon::None}}, h); // TO PADS' cards
     else if (s.ui.shift) frame(p, s, {{"EXTRACT", "SPLIT", "MERGE"}, -1, c}, h);
     else {
-        // B2 CLEAN on Auto, PREVIEW on the other types; each a toggle, its LED lit while on.
+        // B1 BACK (the cuts stay: Erase + Chop takes them out), CANCEL while CLEAN separates; B2 CLEAN on Auto,
+        // PREVIEW on the other types; each a toggle, its LED lit while on.
         const bool auto_type = s.ui.chop_mode == ChopMode::Auto, clean = auto_type && !s.ui.chop_cleaning;
-        SoftKeys keys {{"CANCEL", clean ? "CLEAN" : auto_type ? "" : "PREVIEW", "TO PADS"}, 2, colour::text, {KeyIcon::Back, KeyIcon::None, KeyIcon::Check}};
+        SoftKeys keys {{s.ui.chop_cleaning ? "CANCEL" : "BACK", clean ? "CLEAN" : auto_type ? "" : "PREVIEW", "TO PADS"}, 2, colour::text,
+                       {KeyIcon::Back, KeyIcon::None, KeyIcon::Check}};
         if (clean) {
             keys.toggles = 2;
             keys.lit = s.ui.chop_clean && s.ui.chop_clean_for == s.ui.chop_sample && s.ui.chop_clean_slot >= 0 ? 2 : 0;

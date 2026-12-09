@@ -446,7 +446,7 @@ to go back to **TRIM**. Chop does not work on a sampled instrument.
 | **−** / **+** | The slice before / after. |
 | **SHIFT** + **K1** / **K2** | Zoom in at the slice's start / end. |
 | **PAD BANK** | The next 16 slices on the pads (A: 1–16, B: 17–32, up to H). **SHIFT** + **PAD BANK**: the 16 before. On the **TO PADS** sheet: the bank the slices start in. |
-| **B1** (**CANCEL**) | Leave without changing the pads. |
+| **B1** (**BACK**) | Leave Chop without changing the pads. The cuts stay with the sample; **ERASE** + **CHOP** takes them out. While **CLEAN** separates, **B1** is **CANCEL**. |
 | **B2** (**PREVIEW**) | Turn on or off hearing a cut after you move it. The LED shows on. Not on Auto, where **B2** is **CLEAN**. |
 | **B3** (**TO PADS**) | Put the slices on pads, as Poly, Mono, Thru or Kit, with a pattern of them. |
 | **SHIFT** + **B1** (**EXTRACT**) | Save the slice as a new file in `Melodee/Samples/Edits` and put it on the next empty pad. **SHIFT** + **ERASE** does the same. |

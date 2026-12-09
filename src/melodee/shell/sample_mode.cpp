@@ -112,7 +112,7 @@ void chop_button(Context& c) {
     }
     // The stock app's Chop mode (stock_sample_mode), on another Sample mode page: Chop ends it, the page stays.
     if (ui.chop_held && ui.page == PageId::Stage) { ui.chop_held = false; return; }
-    if (c.track().engine != EngineKind::Sampler || !c.pad().used()) return;
+    if (!kit_pad(c, "Chop")) return; // a pad with no sample, or a track that is not a kit: "Chop: no sample"
     if (c.refuse_instrument("Chop")) return;
     const auto& pad = c.pad();
     if (ui.chop_sample != pad.sample || ui.chop_from != pad.start || ui.chop_to != pad.end) {
