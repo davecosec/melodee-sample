@@ -858,6 +858,7 @@ public:
     // and the sheet down once its file is no longer under the cursor.
     bool browse_open(unsigned focus);
     void browse_close();
+    bool browse_pad(unsigned pad, uint8_t velocity); // the sheet up: a kit pad selects it and plays the kept part (issue 150)
     void browse_erase(int handle); // -1 both
     void browse_tick(uint32_t ms);
     std::string browse_path; // the file the sheet trims

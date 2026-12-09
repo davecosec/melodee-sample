@@ -500,6 +500,26 @@ void Context::browse_close() {
     if (library) library->load(slot, "");
 }
 
+// A kit pad while the sheet is up (issue 150): the pad is selected, as any tap selects it, so Push loads onto it (onto the
+// layer in hand when Layers' LOAD opened Samples), and it plays the sheet's START to END instead of its own sound.
+// Recording, 16 Levels, Note Repeat or the arp: the pad plays as always.
+bool Context::browse_pad(unsigned pad, uint8_t velocity) {
+    auto& t = track();
+    if (!ui.browse.up() || ui.page != PageId::Samples || ui.sheet_open || t.engine != EngineKind::Sampler
+        || t.levels || t.repeat || t.arp || host_recording())
+        return false;
+    const auto h = browse_handles(project, ui.browse);
+    if (!h.frames) return false;
+    t.last_pad = uint8_t(t.bank % sampler_banks * 16 + pad % 16);
+    Command a {Command::Type::Audition, ui.track, 0, 0, int16_t(velocity)};
+    a.pad.sample = uint16_t(ui.browse.slot); a.pad.start = h.start; a.pad.end = h.end;
+    a.pad.level = stock_browser() ? stock_preview_level() : ui.settings.preview_level; // as the sheet's own audition
+    send(a);
+    previewing = ui.track;
+    ui.browse.heard_at = 0; // a moved end due to be heard is heard here
+    return true;
+}
+
 void Context::browse_erase(int handle) {
     auto& b = ui.browse;
     if (!b.up()) return;

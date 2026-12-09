@@ -193,12 +193,18 @@ and end.
 With **PREVIEW** on, the part you keep plays once each time you stop moving
 **START**. Each time you stop moving **END**, its last second plays.
 
+While the trim view is open, a pad plays the part you keep, not its own
+sound, and becomes the pad the encoder push loads onto. Opened from Layers'
+**LOAD**, the sample goes onto the layer in hand of that pad. With
+**SEQ RECORD**, 16 Levels, Note Repeat or the arp on, pads play as always.
+
 | Control | Action |
 | --- | --- |
 | **K2** / **K3** | Start and end. The first turn opens the trim view. |
 | **SHIFT** + **K2** / **K3** | Zoom in on the start or the end, as on Trim. |
 | Encoder | Move the point you turned last, in finer steps. |
 | Encoder push | Load the trimmed sample onto the last pad you hit. |
+| Pad | Play the part you keep. The pad becomes the one the encoder push loads onto. |
 | **SHIFT** + pad | Load the trimmed sample onto the next empty pad. |
 | **−** / **+**, **K1** | Move to another file. The trim view closes. |
 | **B1** | Close the trim view without loading. |

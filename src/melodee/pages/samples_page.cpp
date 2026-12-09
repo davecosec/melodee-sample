@@ -560,6 +560,14 @@ bool samples_shift_pad(Context& c) {
     return true;
 }
 
-const PageSpec samples_page {draw, play_pad, wheel, push, soft, nudge}; // Minus / Plus move the list
+namespace {
+// A pad: with the trim sheet up, the kept part on the pad Push loads onto (issue 150); else the pad.
+void sheet_pad(Context& c, unsigned n, uint8_t velocity, bool down) {
+    if (down && c.browse_pad(n, velocity)) return;
+    play_pad(c, n, velocity, down);
+}
+} // namespace
+
+const PageSpec samples_page {draw, sheet_pad, wheel, push, soft, nudge}; // Minus / Plus move the list
 
 } // namespace melodee
