@@ -18,6 +18,7 @@
 #include "melodee/pages/common.h"
 #include "melodee/pages/input_meter.h"
 #include "melodee/pages/pages.h"
+#include "melodee/ui/widgets.h"
 #include <cmath>
 
 namespace melodee {
@@ -25,13 +26,6 @@ using namespace ui;
 
 namespace {
 const char* const rows[] {"KEYS", "NOTE", "SOUND"};
-
-void block(Paint& p, float x, float y, float w, const juce::String& caps, const juce::String& value, const juce::String& unit,
-           juce::Colour value_colour) {
-    p.text(caps, x, y, w, 12, caps_text(colour::mid));
-    float vw = p.text(value, x, y + 13, w, 24, p.fit(value, plain(value_colour, type::value, Weight::SemiBold), w, type::list));
-    if (unit.isNotEmpty()) p.text(unit, x + vw + 5, y + 21, w - vw - 5, 14, p.fit(unit, plain(colour::sec, type::body), w - vw - 5, type::floor));
-}
 
 juce::String clock(float seconds) {
     int s = int(std::lround(std::max(0.0f, seconds)));
@@ -163,7 +157,7 @@ void draw(Paint& p, const Snapshot& s) {
         // the line at its end where it is now. Under them the speed and time left, and the whole job's bar.
         const juce::String dash = juce::String::fromUTF8("\xe2\x80\x94");
         const bool live = ours && job.pattern >= 0;
-        block(p, x0, y, 80, "NOTE", live ? juce::String(note_name(job.pattern)) : dash, "", colour::text);
+        fact(p, x0, y, 80, "NOTE", live ? juce::String(note_name(job.pattern)) : dash, "", colour::text);
         if (live && job.velocity) p.text("VEL " + juce::String(int(job.velocity)), x0, y + 40, 80, 12, caps_text(colour::mid));
         const float bx = x0 + 88, bw = zone::width - zone::pad - bx, by = y - 2, bh = 70;
         p.fill(bx, by, bw, bh, colour::panel, 5);
@@ -212,17 +206,17 @@ void draw(Paint& p, const Snapshot& s) {
         // "12:30", CARD "<= 120 MB".
         const float sw = 84, kw4 = 78, tw = 64, cw = zone::width - 2.0f * zone::pad - sw - kw4 - tw;
         const unsigned per = layers * takes;
-        block(p, x0, y, sw, drums ? "SOUNDS" : "SAMPLES", juce::String(drums ? unsigned(roots.size()) : samples),
+        fact(p, x0, y, sw, drums ? "SOUNDS" : "SAMPLES", juce::String(drums ? unsigned(roots.size()) : samples),
               drums || per < 2 ? juce::String() : juce::String(roots.size()) + juce::String::fromUTF8(" \xc3\x97 ") + juce::String(per), colour::text);
-        block(p, x0 + sw, y, kw4, "KEYS", juce::String(note_name(a.low)) + juce::String::fromUTF8("\xe2\x80\x93") + juce::String(note_name(a.high)), "", colour::text);
+        fact(p, x0 + sw, y, kw4, "KEYS", juce::String(note_name(a.low)) + juce::String::fromUTF8("\xe2\x80\x93") + juce::String(note_name(a.high)), "", colour::text);
         // About how long it takes, at the speed the check played it; a dash until the check has heard it.
         const float expected = a.seconds_expected();
-        block(p, x0 + sw + kw4, y, tw, "TIME", expected > 0 ? clock(expected) : juce::String::fromUTF8("\xe2\x80\x94"), "", colour::text);
+        fact(p, x0 + sw + kw4, y, tw, "TIME", expected > 0 ? clock(expected) : juce::String::fromUTF8("\xe2\x80\x94"), "", colour::text);
         // At most: each note its hold and its whole tail, 24-bit stereo at the device's rate (a mono sound takes half).
         // From 1000 MB on, in GB.
         const double mb = double(samples) * (a.hold_most() + a.tail) * std::max(1u, s.audio_rate) * 6.0 / (1024.0 * 1024.0);
         const double room = mb >= 1000 ? mb / 1024.0 : mb;
-        block(p, x0 + sw + kw4 + tw, y, cw, "CARD", juce::String::fromUTF8("\xe2\x89\xa4 ") + (room >= 10 ? juce::String(int(std::lround(room))) : juce::String(room, 1)),
+        fact(p, x0 + sw + kw4 + tw, y, cw, "CARD", juce::String::fromUTF8("\xe2\x89\xa4 ") + (room >= 10 ? juce::String(int(std::lround(room))) : juce::String(room, 1)),
               mb >= 1000 ? "GB" : "MB", colour::text);
         // What the check heard, under them: the glide, the layers split at the accent, the takes.
         const AutoZone side = a.found.kind == AutoKind::Mono || !a.found.split ? a.found.zone(0) : a.found.upper; // a split's mono side

@@ -53,6 +53,11 @@ struct ListRow {
 // Returns where the row's right-hand facts begin (a page draws a mark of its own just before them).
 float list_row(Paint& p, float x, float y, float w, const ListRow& row);
 
+// A fact, not a knob (Auto Sample's SAMPLES / TIME / CARD, Stems' LENGTH / TAKES, Print's SPEED / LEFT): a label in
+// capitals over a value, a unit beside it. A value too wide for `w` gives up size down to the list's.
+void fact(Paint& p, float x, float y, float w, const juce::String& caps, const juce::String& value, const juce::String& unit,
+          juce::Colour value_colour);
+
 // A thin level bar, horizontal: track LINE, `fill` 0..1 in `c`.
 void gauge(Paint& p, float x, float y, float w, float fill, juce::Colour c, float thickness = 2);
 

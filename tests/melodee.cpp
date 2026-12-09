@@ -124,7 +124,9 @@
 #include "melodee/shell/sound_list.h"
 #include "melodee/shell/key_pick.h"
 #include "melodee/shell/knob_fx_names.h"
+#include "melodee/shell/empty_pad.h"
 #include "melodee/ui/card_rows.h"
+#include "melodee/ui/pad_grid.h"
 #include "melodee/shell/button_jobs.h"
 #include "melodee/shell/page_stack.h"
 #include "melodee/shell/tap_hold.h"
@@ -5634,6 +5636,16 @@ void key_pick() {
     CHECK(card_sheet_top(0, 8) == 0 && card_sheet_top(5, 8) == 0);          // a project's eight: rows 1-3 ...
     CHECK(card_sheet_top(6, 8) == 1 && card_sheet_top(7, 8) == 1);          // ... then 2-4 for the last two
     CHECK(card_sheet_top(2, 8) == 0);                                         // back up: the top again
+    // The pads' grid (ui/pad_grid.h): pad 1 bottom left, pad 16 top right, as the panel.
+    constexpr ui::PadGrid grid {10, 50, 20, 10, 4, 2};
+    CHECK(grid.at(0).x == 10 && grid.at(0).y == 50 + 3 * 12);   // pad 1
+    CHECK(grid.at(3).x == 10 + 3 * 24 && grid.at(3).y == 86);    // pad 4: the bottom row's right end
+    CHECK(grid.at(12).x == 10 && grid.at(12).y == 50);           // pad 13: top left
+    CHECK(grid.at(15).x == 82 && grid.at(15).y == 50);           // pad 16
+    // VARY's target: the next empty pattern after the one in hand, round to the first; none: -1.
+    CHECK(next_empty_pattern(5, [](unsigned n) { return n == 2 || n == 9; }) == 9);
+    CHECK(next_empty_pattern(9, [](unsigned n) { return n == 2 || n == 9; }) == 2);
+    CHECK(next_empty_pattern(0, [](unsigned) { return false; }) == -1);
 }
 
 void card_access() {

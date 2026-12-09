@@ -222,16 +222,6 @@ unsigned problems(Paint& p, const LoadedSample& m, float y, unsigned rows, bool 
     return row + 1;
 }
 
-// Volume and pan as the sample pages have them: thin meters at the sides of y..y+h.
-void side_meters(Paint& p, const Snapshot& s, const PadSound& pad, float y, float h, juce::Colour c) {
-    p.fill(px, y, 5, h, colour::line, 2.5f);
-    float vol = pad.level / 127.0f;
-    p.fill(px, y + h * (1 - vol), 5, h * vol, c, 2.5f);
-    p.fill(px + pw - 5, y, 5, h, colour::line, 2.5f);
-    p.fill(px + pw - 7, y + h / 2 - 0.5f, 9, 1, colour::dim);
-    p.fill(px + pw - 7, y + h / 2 - 3 + pad.pan / 50.0f * (h / 2 - 3), 9, 6, knob_shade(s.ui.track, 2), 1.5f);
-}
-
 // The whole map from y0 to y1: facts, tiles, keys and their Cs, what went wrong; ZONES adds the zone in hand under
 // it. `lit`: the zone outlined (ZONES) or the one a hit plays.
 void map_picture(Paint& p, const Snapshot& s, float y1, int lit, bool zones_page) {
@@ -361,7 +351,7 @@ void instrument_picture(Paint& p, const Snapshot& s, StageKind kind) {
     float y0 = key_strip(p, s, pad_key);
     if (kind == StageKind::Tune) { tune_picture(p, s, y0); return; }
     const float y = y0 + 2, h = bottom - 4 - y, x = px + 13, w = pw - 26;
-    side_meters(p, s, pad, y, h, c);
+    side_meters(p, px, y, pw, h, pad.level / 127.0f, pad.pan / 50.0f, c, knob_shade(s.ui.track, 2)); // as the sample pages have them
     if (envelope) {
         const bool amp = kind == StageKind::AmpEnv;
         int a = amp ? pad.attack : pad.filter_attack, d = amp ? pad.decay : pad.filter_decay, rl = amp ? pad.release : pad.filter_release;

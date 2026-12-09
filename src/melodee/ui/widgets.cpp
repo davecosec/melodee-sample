@@ -106,6 +106,13 @@ float list_row(Paint& p, float x, float y, float w, const ListRow& row) {
     return right;
 }
 
+void fact(Paint& p, float x, float y, float w, const juce::String& caps, const juce::String& value, const juce::String& unit,
+          juce::Colour value_colour) {
+    p.text(caps, x, y, w, 12, caps_text(colour::mid));
+    float vw = p.text(value, x, y + 13, w, 24, p.fit(value, plain(value_colour, type::value, Weight::SemiBold), w, type::list));
+    if (unit.isNotEmpty()) p.text(unit, x + vw + 5, y + 21, w - vw - 5, 14, p.fit(unit, plain(colour::sec, type::body), w - vw - 5, type::floor));
+}
+
 void gauge(Paint& p, float x, float y, float w, float fill, juce::Colour c, float thickness) {
     p.fill(x, y, w, thickness, colour::line, thickness / 2);
     fill = std::clamp(fill, 0.0f, 1.0f);

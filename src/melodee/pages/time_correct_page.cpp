@@ -20,6 +20,7 @@
 #include "melodee/model/print.h"
 #include "melodee/shell/seq_layer.h"
 #include "melodee/shell/time_correct.h"
+#include "melodee/ui/pad_grid.h"
 #include <algorithm>
 #include <cmath>
 
@@ -40,9 +41,11 @@ void draw_patterns(Paint& p, const Snapshot& s, juce::Colour c) {
     const unsigned t = s.ui.track % track_count, view = s.ui.tc_groove_track % track_count, bank = s.ui.tc_groove_bank % pattern_banks;
     const uint16_t from = s.pattern.feel.groove_from;
     const float x0 = zone::pad, w = zone::width - 2 * zone::pad, gap = 4, cw = (w - 3 * gap) / 4, ch = 31, y0 = zone::picture_y + 4;
+    const PadGrid grid {x0, y0, cw, ch, gap, gap};
     for (unsigned k = 0; k < pattern_pads; ++k) {
-        const unsigned n = bank * pattern_pads + k, row = 3 - k / 4, col = k % 4;
-        const float x = x0 + col * (cw + gap), y = y0 + row * (ch + gap);
+        const unsigned n = bank * pattern_pads + k;
+        const PadCell at = grid.at(k);
+        const float x = at.x, y = at.y;
         const bool lit = from && from == groove_source(view, n), here = view == t && n == s.track().pattern % pattern_count;
         const bool notes = s.sketches[view][n].notes;
         p.fill(x, y, cw, ch, lit ? c : notes ? colour::surf : colour::quiet, 3);

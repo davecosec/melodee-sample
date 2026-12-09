@@ -23,6 +23,7 @@
 #include "melodee/shell/sequences.h"
 #include "melodee/ui/widgets.h"
 #include "melodee/shell/pattern_name.h"
+#include "melodee/ui/pad_grid.h"
 #include <algorithm>
 
 namespace melodee {
@@ -69,8 +70,9 @@ void draw(Paint& p, const Snapshot& s) {
     constexpr float cw = 41, ch = 32, gap = 3, grid_w = 4 * cw + 3 * gap, grid_h = 4 * ch + 3 * gap;
     float gx = zone::pad, gy = zone::picture_y + (zone::picture_h - grid_h) / 2;
     bool blink = (s.now / 150) % 2;
+    const PadGrid grid {gx, gy, cw, ch, gap, gap};
     for (unsigned k = 0; k < pattern_pads; ++k) {
-        unsigned n = s.ui.pad_pattern(k), row = 3 - k / 4, column = k % 4, with = 0, waiting = 0;
+        unsigned n = s.ui.pad_pattern(k), with = 0, waiting = 0;
         bool kept = false;
         for (unsigned t = 0; t < track_count; ++t) {
             const auto& tr = s.project.tracks[t];
@@ -81,7 +83,8 @@ void draw(Paint& p, const Snapshot& s) {
             // in hand: a launch of it still waiting for its bar
             waiting += n == hand && s.playing && !tr.off && tr.pattern == unsigned(target) && s.playing_patterns[t] != unsigned(target);
         }
-        float x = gx + column * (cw + gap), y = gy + row * (ch + gap);
+        const PadCell at = grid.at(k);
+        const float x = at.x, y = at.y;
         const auto& sc = s.project.scenes[n];
         const juce::Colour ink = sc.colour ? slot_colour(sc.colour - 1u) : colour::text; // its colour (issue 19), else white
         bool playing = kept && n == hand && !waiting; // only the sequence in hand lights

@@ -14,6 +14,7 @@
 #include "melodee/pages/common.h"
 #include "melodee/pages/page.h"
 #include "melodee/ui/app_look.h"
+#include "melodee/ui/pad_grid.h"
 #include <iterator>
 
 namespace melodee {
@@ -73,9 +74,10 @@ void draw_name_sheet(Paint& p, const Snapshot& s) {
     constexpr float gx = 4, gy = 3, top = zone::picture_y + 42;
     float cw = (zone::width - 2 * zone::pad - 3 * gx) / 4, ch = (zone::knobs_y - 1 - top - 3 * gy) / 4;
     bool fresh = e.last_pad >= 0 && s.now - e.last_at < NameEntry::retap_ms;
+    const PadGrid grid {zone::pad, top, cw, ch, gx, gy};
     for (unsigned n = 0; n < 16; ++n) {
-        unsigned row = 3 - n / 4, column = n % 4;
-        float x = zone::pad + column * (cw + gx), y = top + row * (ch + gy), mid = y + ch / 2;
+        const PadCell at = grid.at(n);
+        const float x = at.x, y = at.y, mid = y + ch / 2;
         bool lit = fresh && e.last_pad == int(n);
         p.fill(x, y, cw, ch, lit ? accent : colour::surf, 3);
         auto ink = lit ? colour::bg : colour::text, faint = lit ? colour::bg.withAlpha(0.5f) : colour::mid;

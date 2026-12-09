@@ -33,6 +33,7 @@
 #include "melodee/ui/widgets.h"
 #include "melodee/ui/waveform.h"
 #include "melodee/pages/sampler_common.h"
+#include "melodee/ui/pad_grid.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -309,9 +310,11 @@ void draw_sounds(Paint& p, const Snapshot& s, juce::Colour c) {
     }
     constexpr float gap = 4, top = zone::picture_y + 4, grid_w = zone::width - 2 * zone::pad;
     constexpr float w = (grid_w - 3 * gap) / 4, ch = (zone::picture_h - 8 - 3 * gap) / 4;
+    constexpr PadGrid grid {zone::pad, top, w, ch, gap, gap};
     for (unsigned k = 0; k < 16; ++k) {
-        const unsigned kit = bank * 16 + k, row = 3 - k / 4, column = k % 4;
-        const float x = zone::pad + column * (w + gap), y = top + row * (ch + gap);
+        const unsigned kit = bank * 16 + k;
+        const PadCell at = grid.at(k);
+        const float x = at.x, y = at.y;
         const bool keygroup = source.engine == EngineKind::Keygroup;
         const auto& sound = source.pads[keygroup ? 0 : kit % sampler_pads];
         const bool used = sound.used() && (!keygroup || kit == 0);

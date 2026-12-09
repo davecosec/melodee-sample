@@ -17,6 +17,8 @@
 #include "melodee/pages/common.h"
 #include "melodee/pages/pages.h"
 #include "melodee/shell/pattern_name.h"
+#include "melodee/ui/pad_grid.h"
+#include "melodee/ui/widgets.h"
 #include <cmath>
 
 namespace melodee {
@@ -24,14 +26,6 @@ using namespace ui;
 
 namespace {
 constexpr float cell = 31, gap = 3, grid = 4 * cell + 3 * gap;
-
-// A label in capitals over a value with a unit beside it.
-void block(Paint& p, float x, float y, float w, const juce::String& caps, const juce::String& value, const juce::String& unit,
-           juce::Colour value_colour) {
-    p.text(caps, x, y, w, 12, caps_text(colour::mid));
-    float vw = p.text(value, x, y + 13, w, 24, plain(value_colour, type::value, Weight::SemiBold));
-    if (unit.isNotEmpty()) p.text(unit, x + vw + 5, y + 21, w - vw - 5, 14, p.fit(unit, plain(colour::sec, type::body), w - vw - 5, type::floor));
-}
 
 juce::String clock(float seconds) {
     int s = int(std::lround(std::max(0.0f, seconds)));
@@ -84,9 +78,11 @@ void draw(Paint& p, const Snapshot& s) {
     // The patterns as the pads sit: pads 13-16 along the top, 1-4 along the bottom.
     float gx = zone::pad, gy = zone::picture_y + (zone::picture_h - grid) / 2;
     unsigned live = s.playing ? s.playing_patterns[t] % pattern_count : track.pattern % pattern_count;
+    const PadGrid pads {gx, gy, cell, cell, gap, gap};
     for (unsigned k = 0; k < pattern_pads; ++k) {
-        unsigned n = s.ui.pad_pattern(k), row = 3 - k / 4, column = k % 4;
-        float x = gx + column * (cell + gap), y = gy + row * (cell + gap);
+        unsigned n = s.ui.pad_pattern(k);
+        const PadCell at = pads.at(k);
+        const float x = at.x, y = at.y;
         bool has = s.sketches[t][n].notes, lit = has && lit_at(n);
         juce::Colour text = colour::dim;
         bool snow = false;
@@ -117,11 +113,11 @@ void draw(Paint& p, const Snapshot& s) {
     float x = gx + grid + 14, w = zone::width - zone::pad - x, y = zone::picture_y + 6;
     if (printing) {
         if (ours && job.times_real > 0) {
-            block(p, x, y, w, "SPEED", juce::String::fromUTF8("\xc3\x97") + juce::String(job.times_real, 1), "real time", colour::ice);
-            block(p, x, y + 44, w, "LEFT", clock(job.seconds_left), "", colour::text);
+            fact(p, x, y, w, "SPEED", juce::String::fromUTF8("\xc3\x97") + juce::String(job.times_real, 1), "real time", colour::ice);
+            fact(p, x, y + 44, w, "LEFT", clock(job.seconds_left), "", colour::text);
         } else {
-            block(p, x, y, w, "SPEED", juce::String::fromUTF8("\xe2\x80\x94"), "", colour::dim);
-            block(p, x, y + 44, w, "LEFT", juce::String::fromUTF8("\xe2\x80\x94"), "", colour::dim);
+            fact(p, x, y, w, "SPEED", juce::String::fromUTF8("\xe2\x80\x94"), "", colour::dim);
+            fact(p, x, y + 44, w, "LEFT", juce::String::fromUTF8("\xe2\x80\x94"), "", colour::dim);
         }
         juce::String now = ours && job.pattern >= 0 ? juce::String(pattern_name(unsigned(job.pattern))) : juce::String(ours ? "MAPPING" : "WAITING");
         p.text(now, x, y + 92, w, 12, caps_text(colour::mid));
@@ -130,17 +126,17 @@ void draw(Paint& p, const Snapshot& s) {
         float done = ours && job.count ? (float(job.through) + (job.pattern >= 0 ? job.fraction : 0)) / float(job.count) : 0;
         if (done > 0) p.fill(x, by, bw * std::clamp(done, 0.0f, 1.0f), 6, colour::ice, 3);
     } else {
-        block(p, x, y, w, "PATTERNS", juce::String(picked), "of " + juce::String(notes), colour::text);
+        fact(p, x, y, w, "PATTERNS", juce::String(picked), "of " + juce::String(notes), colour::text);
         if (midi) {
-            block(p, x, y + 44, w, "MIDI TRACKS", "Later", "", colour::amber);
+            fact(p, x, y + 44, w, "MIDI TRACKS", "Later", "", colour::amber);
         } else {
             double bytes = 0;
             for (unsigned n = 0; n < pattern_count; ++n) if (s.sketches[t][n].notes && lit_at(n)) bytes += print_bytes(s, t, n, sheet.tail);
             double mb = bytes / (1024.0 * 1024.0);
-            block(p, x, y + 44, w, "CARD", mb >= 10 ? juce::String(int(std::lround(mb))) : juce::String(mb, 1), "MB", colour::text);
+            fact(p, x, y + 44, w, "CARD", mb >= 10 ? juce::String(int(std::lround(mb))) : juce::String(mb, 1), "MB", colour::text);
             float load = s.machine.track_load[t];
             float saved = frozen ? (s.live_load[t] > 0 ? std::max(0.0f, s.live_load[t] - load) : -1) : load;
-            block(p, x, y + 88, w, "CPU", saved < 0 ? juce::String::fromUTF8("\xe2\x80\x94")
+            fact(p, x, y + 88, w, "CPU", saved < 0 ? juce::String::fromUTF8("\xe2\x80\x94")
                                                     : juce::String::fromUTF8("\xe2\x88\x92") + juce::String(int(std::lround(saved * 100))),
                   saved < 0 ? juce::String() : juce::String("% of a block"), colour::ice);
         }

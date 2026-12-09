@@ -15,6 +15,7 @@
 #include "melodee/shell/sequences.h"
 #include "melodee/ui/widgets.h"
 #include "melodee/shell/pattern_name.h"
+#include "melodee/ui/pad_grid.h"
 #include <cmath>
 
 namespace melodee {
@@ -57,9 +58,11 @@ void draw_seq_sheet(Paint& p, const Snapshot& s) {
     // The patterns as the pads sit: pads 13-16 along the top, 1-4 along the bottom.
     constexpr float cell = 31, gap = 3, grid = 4 * cell + 3 * gap;
     float gx = zone::pad, gy = zone::picture_y + (zone::picture_h - grid) / 2;
+    const PadGrid pads {gx, gy, cell, cell, gap, gap};
     for (unsigned k = 0; k < pattern_pads; ++k) {
-        unsigned n = s.ui.pad_pattern(k), row = 3 - k / 4, column = k % 4;
-        float x = gx + column * (cell + gap), y = gy + row * (cell + gap);
+        unsigned n = s.ui.pad_pattern(k);
+        const PadCell at = pads.at(k);
+        const float x = at.x, y = at.y;
         bool notes = s.sketches[t][n].notes, playing = n == live, waiting = int(n) == queued;
         if (every) { // a sequence (model/scene_links.h): the one in hand white, the rest brighter the more tracks play
                      // notes there, plain when it keeps nothing; its chain place as a pattern's

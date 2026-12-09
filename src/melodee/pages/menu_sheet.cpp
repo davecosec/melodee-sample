@@ -8,6 +8,7 @@
 #include "melodee/pages/common.h"
 #include "melodee/shell/menu.h"
 #include "melodee/ui/widgets.h"
+#include "melodee/ui/pad_grid.h"
 
 namespace melodee {
 using namespace ui;
@@ -104,8 +105,10 @@ void draw_menu(Paint& p, const Snapshot& s) {
     constexpr float gap = 4, tw = (zone::width - 2 * zone::pad - 3 * gap) / 4, th = 36, top = zone::picture_y + 2;
     const auto& places = menu_places();
     unsigned lit = ui.menu_tile % 16;
+    constexpr PadGrid grid {zone::pad, top, tw, th, gap, gap};
     for (unsigned pad = 0; pad < 16; ++pad) { // pads 13-16 along the top, 1-4 along the bottom
-        float x = zone::pad + float(pad % 4) * (tw + gap), y = top + float(3 - pad / 4) * (th + gap);
+        const PadCell at = grid.at(pad);
+        const float x = at.x, y = at.y;
         auto c = group_colour(places[pad].group);
         bool on = pad == lit;
         if (!menu_tile_shown(ui, pad) || (ui.lesson && pad != 15)) { p.fill(x, y, tw, th, colour::quiet, 4); continue; } // Basic leaves it out, or a lesson runs: its pad stays empty

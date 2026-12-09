@@ -13,6 +13,7 @@
 #include "melodee/pages/sampler_common.h"
 #include "melodee/shell/sampler_map.h"
 #include "melodee/ui/waveform.h"
+#include "melodee/ui/pad_grid.h"
 #include <cstdio>
 
 namespace melodee {
@@ -36,9 +37,11 @@ void draw(Paint& p, const Snapshot& s) {
     constexpr float gap = 4, top = zone::picture_y + 4, grid_w = zone::width - 2 * zone::pad;
     constexpr float w = (grid_w - 3 * gap) / 4, ch = (zone::picture_h - 8 - 3 * gap) / 4;
     auto lines = bank_lines(s.heads, bank); // what sounds: how far through, how strong
+    constexpr PadGrid grid {zone::pad, top, w, ch, gap, gap};
     for (unsigned n = 0; n < 16; ++n) {
-        unsigned kit = bank * 16 + n, row = 3 - n / 4, column = n % 4;
-        float x = zone::pad + column * (w + gap), y = top + row * (ch + gap);
+        unsigned kit = bank * 16 + n;
+        const PadCell at = grid.at(n);
+        const float x = at.x, y = at.y;
         bool last = kit == track.last_pad, held = s.ui.held_pads & (1u << n);
         bool sounding = lines[n].strength > 0 && lines[n].through > 0;
         const auto pc = pad_colour(s, kit); // its own colour (Stage's COLOUR, an MPC kit's), else the track's

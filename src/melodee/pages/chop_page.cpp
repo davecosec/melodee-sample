@@ -328,8 +328,7 @@ void draw(Paint& p, const Snapshot& s) {
             const float l = bx + std::clamp((from - rf) / region, 0.0f, 1.0f) * sw, r = bx + std::clamp((to - rf) / region, 0.0f, 1.0f) * sw;
             p.fill(std::min(l, bx + sw - 2), sy, std::max(2.0f, r - l), sh, c, 2);
             const double times = double(region) / shown;
-            p.text(juce::String::fromUTF8("\xc3\x97") + (times < 10 ? juce::String(times, 1) : juce::String(int(std::lround(times)))),
-                   bx + sw + 6, by, 48, 16, caps_text(c));
+            zoom_readout(p, times, bx + sw + 6, by, 48, 16, c);
         }
     }
     if (s.ui.sheet_open) { // TO PADS asks how the slices play, as Simpler's Playback: the wheel moves, Push lays them

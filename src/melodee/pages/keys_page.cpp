@@ -30,6 +30,7 @@
 #include "melodee/shell/levels_keys.h"
 #include "melodee/shell/progression_jobs.h"
 #include "melodee/ui/widgets.h"
+#include "melodee/ui/pad_grid.h"
 
 namespace melodee {
 namespace {
@@ -106,9 +107,10 @@ void chord_grid(Paint& p, const Snapshot& s) {
     auto c = colour_of(s);
     constexpr float gap = 4, top = zone::picture_y + 2;
     constexpr float w = (zone::width - 2 * zone::pad - 3 * gap) / 4, ch = (zone::picture_h - 4 - 3 * gap) / 4;
+    const PadGrid grid {zone::pad, top, w, ch, gap, gap};
     for (unsigned pad = 0; pad < 16; ++pad) {
-        unsigned row = 3 - pad / 4, column = pad % 4;
-        float x = zone::pad + column * (w + gap), y = top + row * (ch + gap);
+        const PadCell at = grid.at(pad);
+        const float x = at.x, y = at.y;
         bool held = s.ui.held_pads & (1u << pad);
         unsigned index = track.engine == EngineKind::Sampler ? pad % 16 : prog_index(track, pad);
         const auto& chord = track.prog.chords[index];
@@ -167,9 +169,10 @@ void draw(Paint& p, const Snapshot& s) {
     };
     constexpr float gap = 4, top = zone::picture_y + 2;
     constexpr float w = (zone::width - 2 * zone::pad - 3 * gap) / 4, ch = (zone::picture_h - 4 - 3 * gap) / 4;
+    const PadGrid grid {zone::pad, top, w, ch, gap, gap};
     for (unsigned pad = 0; pad < 16; ++pad) {
-        unsigned row = 3 - pad / 4, column = pad % 4;
-        float x = zone::pad + column * (w + gap), y = top + row * (ch + gap);
+        const PadCell at = grid.at(pad);
+        const float x = at.x, y = at.y;
         bool held = s.ui.held_pads & (1u << pad);
         auto note = pad_note(s.project, track, pad);
         if (drums) { // the voice there by name, else its note; no voice at all: dark

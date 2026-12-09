@@ -24,6 +24,7 @@
 #include "melodee/model/step_order.h"
 #include "melodee/ui/widgets.h"
 #include "melodee/shell/pattern_name.h"
+#include "melodee/ui/pad_grid.h"
 #include <algorithm>
 #include <iterator>
 
@@ -48,7 +49,9 @@ unsigned scene_of(const Project& project, const UiState& ui) { return sequence_i
 
 void draw_cell(Paint& p, const Snapshot& s, unsigned k) {
     unsigned t = s.ui.track % track_count, n = s.ui.pad_pattern(k);
-    float x = grid_x + (k % 4) * (cell_w + cell_gap), y = grid_y + (3 - k / 4) * (cell_h + cell_gap);
+    constexpr PadGrid grid {grid_x, grid_y, cell_w, cell_h, cell_gap, cell_gap};
+    const PadCell at = grid.at(k);
+    const float x = at.x, y = at.y;
     auto c = track_colour(t);
     const auto& track = s.project.tracks[t];
     const auto& sketch = s.sketches[t][n];

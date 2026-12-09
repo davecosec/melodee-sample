@@ -25,6 +25,7 @@
 #include "melodee/pages/pages.h"
 #include "melodee/pages/sampler_common.h"
 #include "melodee/shell/ask.h"
+#include "melodee/ui/pad_grid.h"
 #include <algorithm>
 #include <cstdio>
 #include <vector>
@@ -140,9 +141,11 @@ void punch_draw(Paint& p, const Snapshot& s) {
     juce::StringArray pad_names; // one case for the sixteen
     for (unsigned n = 0; n < 16; ++n) if (punch_on_pad(bank, n) >= 0) pad_names.add(punch_title(PunchKind(punch_on_pad(bank, n))));
     bool pad_capitals = cells_in_capitals(p, pad_names, plain(colour::text, type::small, Weight::SemiBold), cw - 8);
+    constexpr PadGrid grid {sx, gy, cw, ch, gap, gap};
     for (unsigned n = 0; n < 16; ++n) {
         int kind = punch_on_pad(bank, n);
-        float x = sx + (n % 4) * (cw + gap), y = gy + (3 - n / 4) * (ch + gap);
+        const PadCell at = grid.at(n);
+        const float x = at.x, y = at.y;
         if (kind < 0) { p.fill(x, y, cw, ch, colour::quiet, 3); continue; }
         int e = s.ui.engaged_at(kind), row = row_of(kind);
         bool on = s.ui.punch_sounding(kind), waiting = e >= 0 && !on, latch = e >= 0 && s.ui.engaged[size_t(e)].latched;

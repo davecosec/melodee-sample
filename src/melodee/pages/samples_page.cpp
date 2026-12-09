@@ -360,8 +360,7 @@ void draw_sheet(Paint& p, const Snapshot& s) {
     if (ex >= x - 1 && ex <= x + w + 1) icon(p, Icon::Flag, ex - 2, wy - 14, 12, ec, 1.5f);
 
     const double times = double(frames) / std::max(1u, view.width());
-    if (times >= 1.05) p.text(juce::String::fromUTF8("\xc3\x97") + (times < 10 ? juce::String(times, 1) : juce::String(int(std::lround(times)))),
-                              x, iy, 60, 14, caps_text(c));
+    if (times >= 1.05) zoom_readout(p, times, x, iy, 60, 14, c);
     auto secs = [](uint32_t f) { char text[24]; std::snprintf(text, sizeof(text), "%.3f s", f / double(dsp::model_rate)); return juce::String(text); };
     const auto lead = plain(colour::text, type::small, Weight::SemiBold), rest = plain(colour::mid, type::small, Weight::SemiBold),
                dim = plain(colour::dim, type::small, Weight::SemiBold);

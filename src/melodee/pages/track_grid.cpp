@@ -6,6 +6,7 @@
 #include "melodee/pages/common.h"
 #include "melodee/shell/pad_bank.h"
 #include "melodee/shell/pattern_name.h"
+#include "melodee/ui/pad_grid.h"
 #include <cmath>
 
 namespace melodee {
@@ -98,9 +99,10 @@ void strip(Paint& p, const Snapshot& s) {
 
 void track_grid(Paint& p, const Snapshot& s) {
     int copying = s.ui.copying == UiState::Copying::Tracks ? s.ui.copy_from : -1;
+    constexpr PadGrid grid {zone::pad, top, cell_w, cell_h, gap, gap};
     for (unsigned t = 0; t < track_count; ++t) {
-        unsigned row = 3 - t / 4, col = t % 4; // pad 1 bottom left
-        cell(p, s, t, zone::pad + col * (cell_w + gap), top + row * (cell_h + gap), copying);
+        const PadCell at = grid.at(t); // pad 1 bottom left
+        cell(p, s, t, at.x, at.y, copying);
     }
     strip(p, s);
 }

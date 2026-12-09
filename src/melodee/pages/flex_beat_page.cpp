@@ -10,6 +10,7 @@
 #include "melodee/engine/pad_fx_info.h"
 #include "melodee/pages/common.h"
 #include "melodee/pages/pages.h"
+#include "melodee/ui/pad_grid.h"
 
 namespace melodee {
 namespace {
@@ -35,9 +36,10 @@ void draw(Paint& p, const Snapshot& s) {
     juce::StringArray names; // one case for all sixteen
     for (unsigned n = 0; n < flex_pads; ++n) names.add(juce::String(flex_beat(n).name).toUpperCase());
     bool capitals = cells_in_capitals(p, names, plain(c, type::small, Weight::SemiBold), w - 8);
+    const PadGrid grid {zone::pad, top, w, ch, gap, gap};
     for (unsigned n = 0; n < flex_pads; ++n) {
-        unsigned row = 3 - n / 4, column = n % 4;
-        float x = zone::pad + column * (w + gap), y = top + row * (ch + gap);
+        const PadCell at = grid.at(n);
+        const float x = at.x, y = at.y;
         bool on = n == playing, chosen = n == s.ui.flex_chosen && !on && n;
         p.fill(x, y, w, ch, on ? c : n == 0 ? colour::quiet : colour::surf, 4);
         if (chosen) p.ring(x, y, w, ch, c, 4, 1); // waiting for its sixteenth

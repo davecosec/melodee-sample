@@ -16,6 +16,7 @@
 #include "melodee/shell/midi_track_jobs.h"
 #include "melodee/ui/widgets.h"
 #include "melodee/shell/pattern_name.h"
+#include "melodee/ui/pad_grid.h"
 #include <algorithm>
 #include <cmath>
 #include <complex>
@@ -74,10 +75,11 @@ void bars_picture(Paint& p, const Snapshot& s, const EditPage& page) {
 void drum_map_picture(Paint& p, const Snapshot& s) {
     const auto& t = s.track();
     auto c = colour_of(s);
-    float cw = (pw - 3 * 4) / 4, ch = (ph - 3 * 4) / 4;
+    const PadGrid grid {px, py, (pw - 3 * 4) / 4, (ph - 3 * 4) / 4, 4, 4};
+    const float cw = grid.w, ch = grid.h;
     for (unsigned pad = 0; pad < 16; ++pad) {
-        unsigned col = pad % 4, row = 3 - pad / 4; // pad 1 bottom left
-        float x = px + col * (cw + 4), y = py + row * (ch + 4);
+        const PadCell at = grid.at(pad); // pad 1 bottom left
+        const float x = at.x, y = at.y;
         int key = pad_note(s.project, t, pad).key;
         bool last = drum_pads(t) && t.last_pad % sampler_pads == 16 * drum_bank(t) + pad;
         p.fill(x, y, cw, ch, last ? c.withAlpha(0.25f) : colour::surf, 3);

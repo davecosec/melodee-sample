@@ -42,6 +42,7 @@
 #include "melodee/ui/widgets.h"
 #include "melodee/shell/free_length.h"
 #include "melodee/shell/pattern_name.h"
+#include "melodee/ui/pad_grid.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -532,16 +533,11 @@ void wave_picture(Paint& p, const Snapshot& s, const StagePage& page) {
         glyph(Icon::Reverse, pad.reverse);
         if (page.kind == StageKind::Trim && s.ui.trim_zoom) {
             double times = zoom_factor(s.sample.frames, s.ui.trim_zoom);
-            p.text(juce::String::fromUTF8("\xc3\x97") + (times < 10 ? juce::String(times, 1) : juce::String(int(std::lround(times)))), gx, gy - 1, 44, 14, caps_text(c));
+            zoom_readout(p, times, gx, gy - 1, 44, 14, c);
         }
     };
     // Volume and pan, as two thin meters at the sides.
-    p.fill(px, wy, 5, wh, colour::line, 2.5f);
-    float vol = pad.level / 127.0f;
-    p.fill(px, wy + wh * (1 - vol), 5, wh * vol, c, 2.5f);
-    p.fill(px + pw - 5, wy, 5, wh, colour::line, 2.5f);
-    p.fill(px + pw - 7, wy + wh / 2 - 0.5f, 9, 1, colour::dim);
-    p.fill(px + pw - 7, wy + wh / 2 - 3 + pad.pan / 50.0f * (wh / 2 - 3), 9, 6, knob_shade(s.ui.track, 2), 1.5f);
+    side_meters(p, px, wy, pw, wh, pad.level / 127.0f, pad.pan / 50.0f, c, knob_shade(s.ui.track, 2));
 
     // Filter and Kit filter: the wave gives a third of its height to the filter's own band below it (frequency, not time).
     const bool band = page.kind == StageKind::Filter || page.kind == StageKind::KitFilter;
@@ -972,9 +968,11 @@ void colours_picture(Paint& p, const Snapshot& s) {
     const auto& t = s.track();
     const unsigned bank = t.bank % sampler_banks;
     constexpr float gap = 4, y0 = top + 4, w = (pw - 3 * gap) / 4, h = (bottom - top - 8 - 3 * gap) / 4;
+    constexpr PadGrid grid {px, y0, w, h, gap, gap};
     for (unsigned n = 0; n < 16; ++n) {
-        const unsigned kit = bank * 16 + n, row = 3 - n / 4, column = n % 4;
-        const float x = px + column * (w + gap), y = y0 + row * (h + gap);
+        const unsigned kit = bank * 16 + n;
+        const PadCell at = grid.at(n);
+        const float x = at.x, y = at.y;
         const bool used = t.pads[kit].used();
         const auto fill = used ? pad_colour(s, kit) : colour::surf;
         p.fill(x, y, w, h, fill, 3);
