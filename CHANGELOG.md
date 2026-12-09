@@ -27,6 +27,7 @@ Changes in Melodee for the Akai MPC Sample. Install and update steps, and the no
 - **ERASE + pad asked "Erase Events"**. On a kit, **ERASE** and a pad now ask "Erase pad A01?" and say how many notes in this pattern go.
 - **Compressor's B3 lit when it was off**. **B3** read BYPASS and lit while the compressor was bypassed, while the header's LED lit while it worked. **B3** now reads ON and lights while the compressor works, as the header's LED does.
 - **Settings and MIDI Config cards restated the row**. The **K1** card repeated the highlighted row's name, in mixed case or on two lines when it was long ("CV/sync division"). It now reads VALUE; the row in hand names the setting.
+- **Keys showed knobs that do nothing**. On the Drums layout, **K1** ROOT and **K2** SCALE did not change the pads. With Chromatic, **K2** SCALE did not, and the header read "D Chromatic" beside SCALE Dorian. Drums now shows LAYOUT alone, and Chromatic ROOT and LAYOUT.
 
 ## 0.13.2 (2026-12-08)
 

@@ -1186,7 +1186,13 @@ std::array<Binding, 3> base_bindings(const Project& project, const UiState& ui, 
         if (prog_pads(track)) // the progression's key and voicing (the wheel picks the progression)
             return {Binding {Kind::ProgKey, 0, 0, 11, int(prog_key(track))}, Binding {Kind::ProgVoicing, 0, 0, int(ProgVoicing::Count) - 1, track.prog_voicing},
                     Binding {Kind::Layout, 0, 0, int(PadLayout::Count) - 1, int(track.layout)}};
-        return project_key(project, Binding {Kind::Layout, 0, 0, int(PadLayout::Count) - 1, int(track.layout)});
+    {
+        Binding layout {Kind::Layout, 0, 0, int(PadLayout::Count) - 1, int(track.layout)};
+        if (drum_pads(track)) return {Binding {}, Binding {}, layout}; // notes 36 up whatever the key: no root, no scale
+        auto key = project_key(project, layout);
+        if (track.layout == PadLayout::Chromatic) key[1] = {}; // every semitone from the root: the scale changes nothing
+        return key;
+    }
     case PageId::Sounds: { // every list: K1 jumps, the other pots draw nothing (the engine is Stage PRESET's K3)
         std::array<uint16_t, max_listed> list {};
         unsigned listed = sound_list(track, ui, list);

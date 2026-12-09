@@ -1337,6 +1337,14 @@ void parity_basics() {
     CHECK(page_bindings(*project, ui, pattern, false)[2].kind == Binding::Kind::Layout);    // Shift + wheel after a plain turn
     auto second = shift_bindings(*project, ui, pattern);
     CHECK(!second[0].bound() && !second[1].bound() && second[2].bound());
+    // Only the cards that change the pads: Chromatic has no SCALE, Drums (notes 36 up) neither ROOT nor SCALE.
+    ui.shift = false;
+    project->tracks[0].layout = PadLayout::Chromatic;
+    auto chromatic = page_bindings(*project, ui, pattern);
+    CHECK(chromatic[0].kind == Binding::Kind::Root && !chromatic[1].bound() && chromatic[2].kind == Binding::Kind::Layout);
+    project->tracks[0].layout = PadLayout::Drums;
+    auto drums = page_bindings(*project, ui, pattern);
+    CHECK(!drums[0].bound() && !drums[1].bound() && drums[2].kind == Binding::Kind::Layout && drums[2].value == int(PadLayout::Drums));
 }
 
 // Phase 1b: Shift + Pad 1-16 as printed, their toggles and lights, and the

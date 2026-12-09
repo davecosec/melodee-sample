@@ -4,15 +4,15 @@
 // pads filling the picture as they sit: each its note large and its degree
 // in the scale small, the roots filled in the track's colour, the pad played
 // white. The key and scale are the header's chip (Chromatic, or 16 Levels'
-// note, when the layout is that). K1 root, K2 scale, K3 layout; Shift + K3
-// transposes the pads by semitones. Minus / Plus the octave. Push opens
+// note, when the layout is that). K1 root, K2 scale (none on Chromatic, which
+// plays every semitone), K3 layout; Shift + K3 transposes the pads by semitones. Minus / Plus the octave. Push opens
 // Edit, the engine's every page.
 //
 // Drums (K3's last layout; a drum plug-in picks it itself): the pads as a
 // kit's, notes 36 up whatever the key, each named by the plug-in's voice
 // there (else its note, a pad without a voice dark), the drum hit last in the
 // track's colour. The chip says DRUMS, the pill the bank; Minus / Plus (and
-// Pad Bank) step the bank, A-D.
+// Pad Bank) step the bank, A-D. K3 alone: the key changes nothing here.
 //
 // Prog (K3's last layout): each pad one chord of the track's progression, an
 // MPC 3 .progression file (model/progression.h): its name short, a slash bass

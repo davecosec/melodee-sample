@@ -271,7 +271,9 @@ the scale and **K3** the pad layout.
 ![Keys](../images/screens/keys.png)
 
 - **K1**: root. **K2**: scale. **K3**: layout (Scale, Chromatic, Chords,
-  16 Levels, Drums or Prog). Drums lays the pads out as a kit's; see
+  16 Levels, Drums or Prog). Chromatic plays every semitone from the root,
+  so it has no **K2**. Drums lays the pads out as a kit's, with **K3**
+  alone; see
   [Drum machine plug-ins](plug-ins.md#drum-machine-plug-ins). Prog plays
   chord progressions; see [Chord progressions](#chord-progressions).
 - **−** / **+**: octave.
