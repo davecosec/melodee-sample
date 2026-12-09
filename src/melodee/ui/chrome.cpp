@@ -42,13 +42,22 @@ float item(Paint& p, const HeaderItem& it, float x, bool measure_only) {
         float tw = it.text.isEmpty() ? 0 : p.width(it.text, style);
         float gw = glyph ? 10 + (tw > 0 ? 3 : 0) : 0;
         float w = gw + tw + 8;
+        // A chip's second part, 2 px after it: a play glyph and its text on its own fill.
+        const bool then = it.kind == Kind::Chip && it.then.isNotEmpty();
+        const float tw2 = then ? p.width(it.then, style) : 0, w2 = then ? 10 + 3 + tw2 + 8 : 0;
         if (!measure_only) {
             p.fill(x, top, w, item_h, it.kind == Kind::Pill ? colour::surf : it.colour, 3);
             if (glyph && it.icon == Icon::DeepSnow && it.kind == Kind::Chip) deep_snow(p, x + 4, header_mid - 5, 10, colour::bg, it.colour, 1.5f); // on the chip's fill
             else if (glyph) icon(p, it.icon, x + 4, header_mid - 5, 10, style.colour, 1.5f);
             if (tw > 0) p.text(it.text, x + 4 + gw, top, tw + 1, item_h, style);
+            if (then) {
+                const float x2 = x + w + 2;
+                p.fill(x2, top, w2, item_h, it.then_colour, 3);
+                icon(p, Icon::Play, x2 + 4, header_mid - 5, 10, style.colour, 1.5f);
+                p.text(it.then, x2 + 4 + 13, top, tw2 + 1, item_h, style);
+            }
         }
-        return w;
+        return then ? w + 2 + w2 : w;
     }
     case Kind::Text: {
         auto style = plain(it.colour, type::body, Weight::Medium);

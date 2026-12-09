@@ -80,6 +80,8 @@ ui::Header header_of(const Snapshot& s) {
         h.lead = 2;
         return h;
     }
+    // Seq Record armed: what the take will do (step 10), first; Stage's audio pages say it on their take's pill.
+    if (h.armed && !stock_sequencer() && !(s.track().is_audio() && s.ui.page == PageId::Stage)) h.left.push_back(armed_chip(s));
     // Count-In: the beat counted before the take, an amber metronome chip.
     if (s.count_in) h.left.push_back(ui::chip(ui::Icon::Metro, juce::String(s.count_in), ui::colour::amber));
     if (s.following) h.left.push_back(ui::chip(s.following_mtc ? "EXT MTC" : "EXT CLOCK", ui::colour::text)); // MIDI clock / MTC in leads (phase 9, 9b)
@@ -115,11 +117,21 @@ ui::HeaderItem bank_pill(const Snapshot& s) {
                     ui::colour::text);
 }
 
-// The pattern the editors and the pattern cards edit: in the track's colour, amber while another one plays.
+// The pattern the editors and the pattern cards edit: in the track's colour, amber while another one plays, and then
+// (step 10: a launch waiting for the pattern's end) the one heard beside it, a play glyph and its name: B5 ▶A1.
 ui::HeaderItem edit_pattern_chip(const Snapshot& s) {
-    unsigned edited = s.track().pattern % pattern_count;
-    bool apart = s.playing && s.playing_patterns[s.ui.track % track_count] % pattern_count != edited;
-    return ui::chip(ui::Icon::Pattern, juce::String(pattern_name(edited)), apart ? ui::colour::amber : colour_of(s));
+    unsigned edited = s.track().pattern % pattern_count, heard = s.playing_patterns[s.ui.track % track_count] % pattern_count;
+    bool apart = s.playing && heard != edited;
+    auto chip = ui::chip(ui::Icon::Pattern, juce::String(pattern_name(edited)), apart ? ui::colour::amber : colour_of(s));
+    if (apart && !s.track().off && !stock_sequencer()) { chip.then = juce::String(pattern_name(heard)); chip.then_colour = colour_of(s); }
+    return chip;
+}
+
+// Seq Record armed (step 10): what the take will do, red. Notes: the grid Rec Quantize puts them on (the pattern's Q),
+// or OFF. An audio track: one pass of the pattern, replacing the take it has.
+ui::HeaderItem armed_chip(const Snapshot& s) {
+    if (s.track().is_audio()) return ui::chip(s.pattern.audio.used() ? "REPLACES TAKE" : "1 PASS", ui::colour::rec);
+    return ui::chip(ui::Icon::Magnet, s.ui.settings.rec_quantize ? juce::String("Q ") + division_name(s.pattern.division) : juce::String("Q OFF"), ui::colour::rec);
 }
 
 ui::HeaderItem tag_of(const Snapshot& s, unsigned track) {

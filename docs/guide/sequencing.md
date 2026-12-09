@@ -224,8 +224,10 @@ pads record too (see [Recording slices](kits-and-sampling.md#recording-slices)).
 - **SHIFT** + **TAP TEMPO**: metronome Off, On, or Rec (only while
   recording).
 - **SHIFT** + **Pad 10**: **Rec Quantize** on or off, as on the stock MPC.
-  Notes land on the pattern's Q (**K2** on Patterns). The Patterns header
-  shows a magnet with **ON** or **OFF**. Mutes and solos have their own
+  Notes land on the pattern's Q (**K2** on Patterns). While recording is
+  armed, the header shows it in red: a magnet and **Q 1/16**
+  (the pattern's Q), or **Q OFF**. The Patterns header also shows a magnet
+  with **ON** or **OFF** when there is room. Mutes and solos have their own
   setting, **Mute quantize** (see [Mute and solo](basics.md#mute-and-solo)).
 - Hold **PLAY** while playing: Fill. Notes with a FILL condition play.
 - **ERASE** + **SEQ RECORD** on a kit: erase all notes of the selected pad
@@ -275,7 +277,9 @@ into the song. See [Record into the song](song.md#record-into-the-song).
 **SHIFT** + **SEQ** for **Step Edit**, on any page.
 
 The header of Roll, Motion and Step Edit names the pattern they edit
-(**B4**). It is amber while the track plays another pattern. The cards
+(**B4**). While the track plays another pattern (a launch waits for the
+pattern's end), it is amber, and beside it ▶ and the pattern you hear:
+**B4** **▶A1**. The cards
 that belong to one pattern name it too: **B4 LENGTH**, **B4 Q**.
 
 A MIDI keyboard playing the track writes notes on Roll and Step Edit as the

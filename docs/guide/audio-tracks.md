@@ -47,6 +47,8 @@ not record.
 1. Select the pattern to record into. Its length is the length of the take:
    set it on **Patterns** (**K1**).
 2. Press **SEQ RECORD**. The pattern's chip turns red: the track is armed.
+   It adds **REPLACES** when the pattern already has a take. On other
+   pages the header shows a red **1 PASS**, or **REPLACES TAKE**.
 3. Press **PLAY**. After the count-in (when Count-In is on), one pass of the
    pattern is recorded from its top. At the end of the pass recording stops,
    **SEQ RECORD** turns off and the pattern plays on with its new take.

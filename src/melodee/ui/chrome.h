@@ -53,6 +53,8 @@ struct HeaderItem {
     bool spare = false;                // a page's item that is left out when a long name leaves it no room
     juce::String shorter {};           // Pill: what it says when the row is still too long with the spare ones out
     bool wraps = false;                // Chip, last on the left (a notice): see Header
+    juce::String then {};              // Chip: a second part beside it, a play glyph and this on `then_colour`
+    juce::Colour then_colour {};       // (the editors' pattern and the one heard while a launch waits, step 10)
 };
 inline HeaderItem pill(juce::String text, juce::Colour c = colour::mid) { return {HeaderItem::Kind::Pill, text, c, 0, {}}; }
 inline HeaderItem chip(juce::String text, juce::Colour c) { return {HeaderItem::Kind::Chip, text, c, 0, {}}; }

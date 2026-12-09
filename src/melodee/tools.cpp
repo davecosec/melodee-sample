@@ -2362,6 +2362,10 @@ const Preview previews[] {
          audio_scene(s, false); on_stage(s, 12, 1, 0);
          s.ui.rec_armed = true; s.speaker_quieted = true; s.take.left = 0.4f; s.take.right = 0.36f;
      }},
+    {"stageaudioarmedtake", [](Shell&, Snapshot& s) { // Seq Record pressed on A1, which has a take: the pill says the new one replaces it
+         audio_scene(s, true); on_stage(s, 12, 1, 0);
+         s.ui.rec_armed = true; s.take.left = 0.4f; s.take.right = 0.36f;
+     }},
     {"stageaudiorec", [](Shell&, Snapshot& s) { // recording A1, in its second bar
          audio_scene(s, false); on_stage(s, 12, 1, 0);
          s.ui.recording = true; s.ui.audio_rec_track = 12; s.ui.audio_rec_running = true; s.speaker_quieted = true;

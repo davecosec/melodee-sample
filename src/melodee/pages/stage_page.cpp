@@ -1173,6 +1173,8 @@ void draw(Paint& p, const Snapshot& s) {
         juce::String name = juce::String(pattern_name(t.pattern)) + juce::String::fromUTF8(" \xc2\xb7 ") + juce::String(bars)
                           + (bars == 1 ? " BAR" : " BARS");
         const bool mine = s.ui.audio_rec_track == int(s.ui.track % track_count);
+        if ((mine || s.ui.rec_armed) && !s.ui.audio_rec_running && !s.ui.recording && s.pattern.audio.used())
+            name += juce::String::fromUTF8(" \xc2\xb7 REPLACES"); // armed: the take goes over the one it has (step 10)
         if (mine && s.ui.audio_rec_running) h.left.push_back(chip(Icon::Pattern, name, colour::rec));
         else if (mine || (s.ui.rec_armed && !s.ui.recording)) h.left.push_back(pill(Icon::Pattern, name, colour::rec));
         else h.left.push_back(pill(Icon::Pattern, name));
