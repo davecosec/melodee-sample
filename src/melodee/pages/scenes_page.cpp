@@ -143,6 +143,7 @@ void pad(Context& c, unsigned pad, uint8_t, bool down) {
 }
 
 // The wheel: the scene in hand's tempo by a BPM, from the tempo now when it has none; under 30, none of its own.
+// None is the end of the range: a turn back from it stays there (issue 153), a turn on starts at the tempo now.
 // Shift + wheel: its colour, none then the sixteen track colours.
 void wheel(Context& c, int delta) {
     unsigned hand = c.project.scene % pattern_count;
@@ -151,6 +152,7 @@ void wheel(Context& c, int delta) {
         c.set_scene_colour(hand, std::clamp(int(c.project.scenes[hand].colour) + delta, 0, 16));
         return;
     }
+    if (!c.project.scenes[hand].tempo && delta < 0) return;
     int now = c.project.scenes[hand].tempo ? int(c.project.scenes[hand].tempo) : int(c.tempo_now()) / 10 * 10 - delta * 10;
     c.set_scene_tempo(hand, now + delta * 10);
 }

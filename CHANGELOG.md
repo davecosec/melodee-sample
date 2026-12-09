@@ -17,6 +17,7 @@ Changes in Melodee for the Akai MPC Sample. Install and update steps, and the no
 ### Fixed
 
 - **The Project list forgot its sort** (#152). Sorting by **Name** with **K2** went back to **Newest** each time a project was loaded. The sort is now kept through loads and restarts.
+- **A sequence's tempo came back when turned past none** (#153). On Sequences, turning the encoder back past no tempo of its own (**—**) set the tempo playing now again. The encoder now stops there; turning it forward starts from the tempo playing now.
 - **SHIFT + Pad 16 and SHIFT + Pad 8 did nothing in a new project**. While an empty track's types were on screen, the printed Shift jobs waited, so Project and Settings were reached only through the MENU. **SHIFT** + **Pad 16** now opens Project and **SHIFT** + **Pad 8** Settings there too.
 - **Undo brought plug-ins back at their defaults**. Undo after removing a plug-in effect, or after clearing a track or a pad that used a plug-in, opened the plug-in again with its default settings. It now opens with the settings it had.
 - **LOAD did not save the open project first**. With Autosave on, loading another project from the Project list lost the changes of the last 3 seconds, or the changes made while playing. **LOAD** now saves the open project first, as **NEW** does, and its card says **SAVES FIRST**. A project not saved yet says **CHANGES LOST**, and **LOAD** asks once more.
