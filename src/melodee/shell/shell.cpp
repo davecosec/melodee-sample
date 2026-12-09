@@ -669,7 +669,7 @@ void Shell::check_pickup(unsigned n, const Binding& binding) {
 void Shell::pot(unsigned n, int position, bool syncing) {
     if ((ui_.menu || ui_.history) && !syncing) return; // the MENU or the undo list is up: the cards under it wait
     auto bindings = page_bindings(*project_, ui_, context_.pattern());
-    // Samples, K2 / K3 on an audio file: its trim sheet comes up, the file read (shell/browse_trim.h).
+    // Samples, K2 (or Shift + K1 / K2) on an audio file: its trim sheet comes up, the file read (shell/browse_trim.h).
     if (!syncing && !ui_.browse.up() && ui_.page == PageId::Samples
         && (bindings[n].kind == Binding::Kind::BrowseStart || bindings[n].kind == Binding::Kind::BrowseEnd || bindings[n].kind == Binding::Kind::BrowseZoom)
         && context_.browse_open(bindings[n].kind == Binding::Kind::BrowseZoom ? unsigned(bindings[n].id) : bindings[n].kind == Binding::Kind::BrowseEnd))

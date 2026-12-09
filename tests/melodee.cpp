@@ -3547,10 +3547,11 @@ void zoom_and_fine_edit() {
     CHECK(page_bindings(project, trim, none, true)[0].max == zoom_top);
 }
 
-// Samples' trim sheet (shell/browse_trim.h): K2 START and K3 END on an audio file under the cursor, none on a folder
-// or a kit; not read yet, cards that move nothing; read, START and END in frames across the whole file, the view about
-// follow_view round the end turned last and going along with it; Shift + K2 / K3 a zoom of one's own, and then the
-// pot turns across the view; the file's end kept as 0; what a moved end plays once.
+// Samples' trim sheet (shell/browse_trim.h): on the list K1 JUMP and K2 END on an audio file under the cursor, none on
+// a folder or a kit; the sheet up, K1 START, K2 END, K3 JUMP (D9-A, as TRIM); not read yet, cards that move nothing;
+// read, START and END in frames across the whole file, the view about follow_view round the end turned last and going
+// along with it; Shift + K1 / K2 a zoom of one's own, and then the pot turns across the view; the file's end kept as
+// 0; what a moved end plays once.
 void browse_trim_sheet() {
     using K = Binding::Kind;
     Project project;
@@ -3562,8 +3563,8 @@ void browse_trim_sheet() {
     CHECK(cards[0].kind == K::FileJump && !cards[1].bound() && !cards[2].bound()); // a folder or a kit: K1 alone
     ui.files_audio = true;
     cards = page_bindings(project, ui, none, false);
-    CHECK(cards[1].kind == K::BrowseStart && cards[1].id == 1 && cards[2].kind == K::BrowseEnd && cards[2].id == 1);
-    CHECK(page_bindings(project, ui, none, true)[1].kind == K::BrowseZoom && page_bindings(project, ui, none, true)[2].id == 1);
+    CHECK(cards[0].kind == K::FileJump && cards[1].kind == K::BrowseEnd && cards[1].id == 1 && !cards[2].bound()); // K2 raises it
+    CHECK(page_bindings(project, ui, none, true)[0].kind == K::BrowseZoom && page_bindings(project, ui, none, true)[1].id == 1);
     ui.sheet_open = true; // LOAD KIT's cards over the list: no trim
     CHECK(!page_bindings(project, ui, none, false)[1].bound());
     ui.sheet_open = false;
@@ -3572,8 +3573,9 @@ void browse_trim_sheet() {
     CHECK(!browse_set(ui.browse, project, K::BrowseStart, 100) && !browse_view(project, ui.browse).width());
     project.samples.edit(5).frames = 441000; std::snprintf(project.samples.edit(5).path, sizeof(SampleRef::path), "/x.wav");
     cards = page_bindings(project, ui, none, false);
-    CHECK(cards[1].kind == K::BrowseStart && cards[1].id == 0 && cards[1].min == 0 && cards[1].max == 440999 && cards[1].value == 0);
-    CHECK(cards[2].kind == K::BrowseEnd && cards[2].min == 1 && cards[2].max == 441000 && cards[2].value == 441000);
+    CHECK(cards[0].kind == K::BrowseStart && cards[0].id == 0 && cards[0].min == 0 && cards[0].max == 440999 && cards[0].value == 0);
+    CHECK(cards[1].kind == K::BrowseEnd && cards[1].min == 1 && cards[1].max == 441000 && cards[1].value == 441000);
+    CHECK(cards[2].kind == K::FileJump); // JUMP on K3 while the sheet is up
     FrameView view = browse_view(project, ui.browse);
     CHECK(view.from == 0 && view.width() == zoom_width(441000, zoom_for_width(441000, follow_view)));
     CHECK(browse_set(ui.browse, project, K::BrowseStart, 22050) && ui.browse.start == 22050);
@@ -3583,19 +3585,19 @@ void browse_trim_sheet() {
     CHECK(browse_set(ui.browse, project, K::BrowseEnd, 500000) && ui.browse.end == 0); // the file's end: kept as 0
     CHECK(!browse_set(ui.browse, project, K::BrowseEnd, 441000));
     CHECK(browse_set(ui.browse, project, K::BrowseEnd, 300000) && browse_set(ui.browse, project, K::BrowseStart, 400000) && ui.browse.start == 299999);
-    CHECK(focus_handle(ui, page_bindings(project, ui, none, false)[2]) && ui.browse.focus == 1);
+    CHECK(focus_handle(ui, page_bindings(project, ui, none, false)[1]) && ui.browse.focus == 1);
     view = browse_view(project, ui.browse);
     CHECK(view.from < 300000 && view.to > 300000); // round END now
-    CHECK(!focus_handle(ui, page_bindings(project, ui, none, false)[2]));
-    CHECK(focus_handle(ui, page_bindings(project, ui, none, true)[1]) && ui.browse.focus == 0);
+    CHECK(!focus_handle(ui, page_bindings(project, ui, none, false)[1]));
+    CHECK(focus_handle(ui, page_bindings(project, ui, none, true)[0]) && ui.browse.focus == 0);
     CHECK(handle_kind(K::BrowseStart) && handle_kind(K::BrowseEnd) && !handle_kind(K::BrowseZoom));
 
-    // Shift + K2: a zoom of one's own; the pot then turns across the view on screen, kept while START moves inside it.
+    // Shift + K1: a zoom of one's own; the pot then turns across the view on screen, kept while START moves inside it.
     CHECK(browse_set(ui.browse, project, K::BrowseEnd, 441000) && ui.browse.end == 0);
     ui.browse.own_zoom = true; ui.browse.zoom = zoom_top; ui.browse.view = {};
     view = browse_view(project, ui.browse);
     cards = page_bindings(project, ui, none, false);
-    CHECK(view.width() == zoom_closest && cards[1].min == int(view.from) && cards[1].max == int(view.to));
+    CHECK(view.width() == zoom_closest && cards[0].min == int(view.from) && cards[0].max == int(view.to));
     CHECK(browse_set(ui.browse, project, K::BrowseStart, int(view.from) + 3) && browse_view(project, ui.browse).from == view.from);
     CHECK(browse_set(ui.browse, project, K::BrowseStart, int(view.to) + 100)); // past its edge: the view goes along
     CHECK(browse_view(project, ui.browse).to >= ui.browse.start && browse_view(project, ui.browse).from > view.from);

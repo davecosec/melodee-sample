@@ -1982,7 +1982,7 @@ const Preview previews[] {
          s.files[6].path = s.project.samples[4].path;
          s.files[5].starred = true;
          s.ui.files_count = uint16_t(s.files.size()); s.ui.turning = 0; s.ui.turned_at = s.now; // K1 JUMP turned
-         s.ui.files_audio = true; // a sample under the cursor: K2 START, K3 END (the trim sheet)
+         s.ui.files_audio = true; // a sample under the cursor: K2 END raises the trim sheet
      }},
     {"samplesstar", [](Shell&, Snapshot& s) { // Shift held on the browser: B3 STAR, its LED lit on a starred file
          s.ui.page = PageId::Samples; s.ui.track = 3; s.ui.files_cursor = 2; s.sample_root = "/media/card/Melodee/Samples";

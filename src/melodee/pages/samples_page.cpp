@@ -17,12 +17,13 @@
 // factory categories and the stock app's samples, read only), B3 hears each
 // file as the cursor lands on it. Shift + pad loads the file onto the
 // kit's next empty pad (here instead of the printed Shift + pad jobs). K1
-// jumps. On an audio file K2 is its START and K3 its END: the first turn
-// raises the trim sheet over the list (shell/browse_trim.h), the whole file
-// and a closer view round the end turned last; the wheel moves that end
-// finer, Minus / Plus go on to the next file, Push and Shift + pad load it
-// with START and END on the pad (the file on the card is not changed), B1
-// lowers it, Erase puts both ends back (Erase + K2 / K3: that one). The pads
+// jumps. On an audio file a turn of K2 END raises the trim sheet over the
+// list (shell/browse_trim.h), the whole file and a closer view round the end
+// turned last; while it is up K1 is START, K2 END, K3 JUMP (as on TRIM). The
+// wheel moves that end finer, Minus / Plus go on to the next file, Push and
+// Shift + pad load it with START and END on the pad (the file on the card is
+// not changed), B1 lowers it, Erase puts both ends back (Erase + K1 / K2:
+// that one). The pads
 // play the kit. Shift + B3 stars the file under the cursor;
 // the card's Samples folder and its top lead with STARRED and RECENT, which
 // Push opens as folders (shell/sample_lists.h). A file loaded here goes first
@@ -294,14 +295,14 @@ void draw_list(Paint& p, const Snapshot& s) {
 }
 
 // The trim sheet (shell/browse_trim.h), under the file's row: the whole file with the part kept tinted and a box on
-// the closer view; the closer view round the end turned last, its ends flagged in their cards' colours (K2, K3); the
+// the closer view; the closer view round the end turned last, its ends flagged in their cards' colours (K1, K2); the
 // zoom, the time kept (or heard of it) and the file's length. It rises from the cards as it opens.
 void draw_sheet(Paint& p, const Snapshot& s) {
     const float rise = sheet_rise(s);
     if (rise <= 0) return;
     const float top = zone::picture_y + 0.5f + list_row_h + list_row_gap + 2, bottom = float(zone::knobs_y);
     const float y = std::round(bottom - (bottom - top) * rise);
-    const auto c = colour_of(s), sc = knob_shade(s.ui.track, 1), ec = knob_shade(s.ui.track, 2);
+    const auto c = colour_of(s), sc = knob_shade(s.ui.track, 0), ec = knob_shade(s.ui.track, 1);
     p.g.saveState();
     p.g.reduceClipRegion(0, zone::picture_y, zone::width, int(bottom) - zone::picture_y);
     for (int n = 1; n <= 4; ++n) p.fill(0, y - float(n), float(zone::width), 1, colour::bg.withAlpha(0.5f - 0.1f * float(n))); // its shadow

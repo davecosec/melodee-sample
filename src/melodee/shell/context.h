@@ -865,7 +865,7 @@ public:
     std::string files_folder_seen;
     unsigned previews_seen = 0;
     int previewing = -1; // the track a preview plays on, -1 none
-    // Samples' trim sheet (shell/browse_trim.h, UiState::browse): K2 / K3 on an audio file read it into a slot and raise
+    // Samples' trim sheet (shell/browse_trim.h, UiState::browse): K2 (or Shift + K1 / K2) on an audio file read it into a slot and raise
     // the sheet (`focus` the handle turned); B1, a move to another file or leaving the page lower it, the slot freed
     // when nothing plays it; Erase alone puts both ends back. browse_tick: the kept part heard once a moved end is still,
     // and the sheet down once its file is no longer under the cursor.

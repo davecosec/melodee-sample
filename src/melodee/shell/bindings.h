@@ -141,7 +141,7 @@ struct Binding {
         InputMonitor, InputWet,
         PadOut, // Stage's SENDS on a kit, Shift + K2: the last pad's output (PadSound::out), 0 the kit, 1-8 a submix
         // Samples' trim sheet (shell/browse_trim.h): the file under the cursor's START and END in frames (id 1: not read
-        // yet, the card shows no value), Shift + K2 / K3 its zoom 0..100 (id 0 at START, 1 at END).
+        // yet, the card shows no value), Shift + K1 / K2 its zoom 0..100 (id 0 at START, 1 at END).
         BrowseStart, BrowseEnd, BrowseZoom,
         PreviewLevel, // the browser's preview level (Settings::preview_level), the fader's job on Samples
         // Motion's cards (K1-K3 on its three lanes, motion_lanes()): lane `id`, shown and turned as the lane's own card

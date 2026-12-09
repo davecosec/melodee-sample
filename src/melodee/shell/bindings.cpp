@@ -1010,11 +1010,11 @@ std::array<Binding, 3> shift_bindings(const Project& project, const UiState& ui,
             return track.used() ? std::array<Binding, 3> {Binding {Kind::FollowOther, 0, 0, int(FollowAction::Count) - 1, pattern.follow.other}, Binding {}, Binding {}}
                                 : std::array<Binding, 3> {};
         return pattern_shift_cards(project, ui, pattern);
-    case PageId::Samples: { // Shift + K2 / K3: the trim sheet's zoom at START or END, as on Trim
+    case PageId::Samples: { // Shift + K1 / K2: the trim sheet's zoom at START or END, as on Trim (either raises it)
         if (stock_browser()) return {Binding {}, Binding {}, Binding {Kind::PreviewLevel, 0, 0, 100, ui.preview_volume < 0 ? 71 : ui.preview_volume}}; // the stock app's Preview Vol
         if (ui.sheet_open || !(ui.browse.up() || ui.files_audio)) return {};
         const auto zoom = browse_zoom_cards(project, ui.browse);
-        return {Binding {}, zoom[0], zoom[1]};
+        return {zoom[0], zoom[1], Binding {}};
     }
     case PageId::Scenes: // roadmap P5: Shift + K1 the follow action's second, on the odds the first leaves
         if (!follow_shown(ui)) return pattern_shift_cards(project, ui, pattern); // Basic: as Patterns' Shift row
@@ -1476,12 +1476,14 @@ std::array<Binding, 3> base_bindings(const Project& project, const UiState& ui, 
     }
     case PageId::FlexBeat: // K1 One Shot / Loop, K3 mix (as on the MPC)
         return {Binding {Kind::FlexMode, 0, 0, 1, project.flex.mode}, Binding {}, Binding {Kind::FlexMix, 0, 0, 100, project.flex.mix}};
-    case PageId::Samples: { // every list: K1 jumps; on an audio file K2 START, K3 END (the trim sheet, shell/browse_trim.h)
+    case PageId::Samples: { // every list: K1 jumps; on an audio file K2 END raises the trim sheet (shell/browse_trim.h), and
+        // while it is up K1 START, K2 END, K3 JUMP, as TRIM's K1 START, K2 END
         if (stock_browser()) return {}; // the stock app's: no cards
         const Binding jump {Kind::FileJump, 0, 0, std::max(int(ui.files_count) - 1, 1), ui.files_cursor};
         if (ui.sheet_open || !(ui.browse.up() || ui.files_audio)) return {jump, Binding {}, Binding {}};
         const auto trim = browse_cards(project, ui.browse);
-        return {jump, trim[0], trim[1]};
+        if (!ui.browse.up()) return {jump, trim[1], Binding {}};
+        return {trim[0], trim[1], jump};
     }
     case PageId::Plugins:
         return {Binding {Kind::PluginJump, 0, 0, std::max(int(ui.plugins_count) - 1, 1), ui.plugins_cursor}, Binding {}, Binding {}};

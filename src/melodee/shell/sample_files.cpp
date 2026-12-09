@@ -572,7 +572,7 @@ void Context::browser_tick() {
         ui.files_drive = uint8_t(library->drive());
         if (here && ui.settings.preview) preview_cursor();
     }
-    if (here && (ui.files_cursor != audio_cursor || library->generation() != audio_generation)) { // K2 / K3's cards
+    if (here && (ui.files_cursor != audio_cursor || library->generation() != audio_generation)) { // the trim sheet's cards
         audio_cursor = ui.files_cursor; audio_generation = library->generation();
         const auto files = library->files();
         ui.files_audio = ui.files_cursor < files.size() && trimmable(files[ui.files_cursor]);
