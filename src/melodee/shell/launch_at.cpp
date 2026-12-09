@@ -75,11 +75,4 @@ unsigned Context::song_launch_bar(LaunchAt at, unsigned t) const {
     return std::max(playing + 1, unsigned(end / bar));
 }
 
-std::string Context::launch_wait(LaunchAt at, unsigned t) const {
-    if (!host.playing()) return "";
-    const uint32_t bar = std::max(1u, host.song_playing() ? project.bar_ticks() : project.bar_ticks(ui.lead_pattern));
-    const uint32_t bars = launch_tick(at, t) / bar - host.ticks() / bar; // bar lines from here to it
-    return bars > 1 ? ", in " + std::to_string(bars) + " bars" : ", next bar";
-}
-
 } // namespace melodee

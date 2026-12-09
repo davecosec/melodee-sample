@@ -17,6 +17,7 @@
 #include "melodee/shell/capture_ring.h"
 #include "melodee/shell/history.h"
 #include "melodee/shell/note_preview.h"
+#include "melodee/shell/notice.h"
 #include "melodee/shell/page_stack.h"
 #include "melodee/shell/progression_tree.h"
 #include "melodee/shell/song_range.h"
@@ -333,9 +334,16 @@ public:
     void restore_master(const MasterState& value);
     void restore_chain(unsigned chain, const Chain& value);
     void restore_chop(const ChopState& value);
-    void notice(const std::string& text);                    // a word over the header for a moment
+    // A notice over the header for a moment (shell/notice.h, N9-A): a glyph and one to three words, a name in
+    // notice_name() counted as one. `stock`: the stock app's words, put up in their place under the stock profile
+    // (stock_notices(): the app's pages show them as the stock app's pop-ups).
+    void notice(ui::Icon glyph, const std::string& words);
+    void notice(ui::Icon glyph, const std::string& words, const std::string& stock);
     // What an erase or change took, for 3 s with the undo keys beside it (D1-A; draw_notice).
-    void undo_notice(const std::string& text, UiState::NoticeUndo kind = UiState::NoticeUndo::Erased);
+    void undo_notice(ui::Icon glyph, const std::string& words, UiState::NoticeUndo kind = UiState::NoticeUndo::Erased);
+    // The header's job pill (shell/job_pill.cpp), each tick after the jobs' own ticks: the job that runs, from the
+    // state that is set while it runs, so it is on from its start to its end, whichever way it ends.
+    void job_tick();
     void delete_pad(unsigned kit);                           // Erase + pad on a kit, stopped: the pad empty
     void close_pad_gap(unsigned kit);                        // Erase + an empty pad, stopped: the pads after it down one, through its bank and the next
     void erase_pad_notes(unsigned kit);                      // recording, stopped: its notes out of the pattern, one edit
@@ -369,7 +377,7 @@ public:
     // one playing ends (Pattern end, the stock app's) or on the next bar. hand_launch(): which, for one track's
     // pattern or a sequence. launch_tick(): the tick a launch sent now takes over on, as the audio thread works it out
     // (EngineHost::launch_tick()) from where the tracks are (stopped, now); song_launch_bar(): the bar Seq Record
-    // writes it on while the song plays; launch_wait(): for a notice (", next bar", ", in 3 bars"; stopped, none).
+    // writes it on while the song plays. A notice of a launch that waits has the clock (N9-A).
     LaunchAt hand_launch(bool sequence) const;
     uint32_t launch_tick(LaunchAt at, unsigned track) const;
     // The tick each track's last launch sent while playing (not on Song) takes over on; Seq Record places a hit made
@@ -379,7 +387,6 @@ public:
     // then (below 0: its last bars). False when none waits.
     bool launch_waits(uint32_t ticks, int& position) const;
     unsigned song_launch_bar(LaunchAt at, unsigned track) const;
-    std::string launch_wait(LaunchAt at, unsigned track) const;
     // Sequence links (model/scene_links.h, shell/scene_jobs.cpp): a pattern picked by hand, launched and kept in the
     // sequence in hand (not while the song plays); true when that sequence kept nothing before. Without `at`, as
     // Launch says; an edit's pick (an undo, a new take, a capture) is NextBar. pick_off(): the track off by hand (on
@@ -1023,7 +1030,7 @@ public:
     struct LandingPad { uint8_t track = 0; uint8_t pad = 0; uint16_t slot = 0; };
     std::vector<LandingPad> landing_pads;
     void land_instruments();
-    bool refuse_instrument(const char* job);                 // true, and says so, when the last pad holds one
+    bool refuse_instrument();                                // true, and says so, when the last pad holds one
     // Stage's ZONES (round 3 "instrument C"): a press of kit pad `kit` of the selected track, `semitones` from its
     // note, at `velocity`: when the pad holds an instrument, the zone it reaches is the zone in hand.
     void follow_zone(unsigned kit, int semitones, int velocity);

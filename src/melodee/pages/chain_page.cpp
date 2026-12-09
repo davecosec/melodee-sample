@@ -380,7 +380,7 @@ bool chain_erase(Context& c) {
     ui.sheet_open = false;
     ui.fx_panel = false;
     ui.fx_row[at] = 0;
-    c.undo_notice(name + " removed"); // undo puts it back, a plug-in as it was heard (Context::keep_let_go)
+    c.undo_notice(ui::Icon::Trash, notice_name(name)); // undo puts it back, a plug-in as it was heard (Context::keep_let_go)
     return true;
 }
 
@@ -394,13 +394,13 @@ bool chain_copy(Context& c) {
     const auto& chain = c.project.chain(n);
     unsigned count = chain.count();
     if (cursor >= count) return false;
-    if (plugin_slot(chain.slots[cursor])) { c.notice("Copy: not a plug-in"); return true; }
-    if (count >= chain.size) { c.notice("The chain is full"); return true; }
+    if (plugin_slot(chain.slots[cursor])) { c.notice(ui::Icon::Ban, "No plug-in copy"); return true; }
+    if (count >= chain.size) { c.notice(ui::Icon::Ban, "Chain full"); return true; }
     c.copy_effect(n, cursor);
     ui.fx_cursor[at] = uint8_t(cursor + 1);
     ui.fx_row[at] = 0;
     ui.sheet_open = false;
-    c.notice(std::string(effect_info(EffectKind(chain.slots[cursor].kind)).name) + " copied");
+    c.notice(ui::Icon::Copy, notice_name(effect_info(EffectKind(chain.slots[cursor].kind)).name));
     return true;
 }
 

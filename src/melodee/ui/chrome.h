@@ -52,7 +52,6 @@ struct HeaderItem {
     Icon icon = Icon::None;            // Pill, Chip: a glyph before the text (or alone)
     bool spare = false;                // a page's item that is left out when a long name leaves it no room
     juce::String shorter {};           // Pill: what it says when the row is still too long with the spare ones out
-    bool wraps = false;                // Chip, last on the left (a notice): see Header
     juce::String then {};              // Chip: a second part beside it, a play glyph and this on `then_colour`
     juce::Colour then_colour {};       // (the editors' pattern and the one heard while a launch waits, step 10)
 };
@@ -70,9 +69,8 @@ inline HeaderItem track_tag(int track, juce::String engine, juce::String name, j
 // triangle, a stop square, the red dot while recording, a red ring while
 // armed), tempo, at most two state chips, and on the right the track, which
 // gives up its engine name, then its sound name, but never its number.
-// A last chip that `wraps` and still does not fit takes the room of the
-// transport sign and the tempo, then breaks onto up to three lines, the chip
-// growing down over the top of the picture: its text is always shown in full.
+// Nothing is cut: a row that still does not fit is reported to the preview's
+// text audit (a notice is a glyph and one to three words: shell/notice.h).
 struct Header {
     bool playing = false, recording = false, armed = false;
     juce::String bpm = "120";

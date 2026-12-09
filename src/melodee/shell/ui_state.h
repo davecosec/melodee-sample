@@ -10,6 +10,7 @@
 #include "melodee/shell/name_entry.h"
 #include "melodee/shell/settings.h"
 #include "melodee/shell/slices_to_pads.h"
+#include "melodee/ui/icon.h"
 #include <array>
 #include <cstdint>
 #include <string>
@@ -703,10 +704,18 @@ struct UiState {
     // colour_seq: the same sheet for sequence colour_scene's colour (Sequences' or Patterns' MENU).
     bool colour_sheet = false, colour_seq = false;
     uint8_t colour_track = 0, colour_before = 0, colour_scene = 0;
-    // A word over the header for a moment: what an undo, redo, delete or copy did. Up to 95 bytes of UTF-8:
-    // some notices carry a file or plug-in name.
+    // A notice over the header for a moment (shell/notice.h, N9-A): a glyph and one to three words, a name counted as
+    // one. Up to 95 bytes of UTF-8: some notices carry a file or plug-in name.
     char notice[96] {};
     uint32_t notice_at = 0;   // ms
+    ui::Icon notice_icon = ui::Icon::None;
+    uint8_t notice_words = 0; // its words, a name as one (the preview's text audit flags more than three)
+    // The header's job pill (N9-A, Context::job_tick): a job that runs (a print, a render, Stems, a file being written)
+    // in a glyph and one to three words, set each tick while it runs ("" none). `job_page`: the page that draws the job
+    // itself, where the pill stays out (255 none).
+    ui::Icon job_icon = ui::Icon::None;
+    char job[32] {};
+    uint8_t job_page = 255;
     // D1-A (one confirmation rule): a notice of what an erase or change undo restores, shown 3 s with the undo keys
     // (SHIFT -) beside it (Context::undo_notice); Erased adds the bin glyph. notice() sets None.
     enum class NoticeUndo : uint8_t { None, Erased, Changed };

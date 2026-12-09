@@ -86,13 +86,18 @@ ui::Header header_of(const Snapshot& s) {
     // Count-In: the beat counted before the take, an amber metronome chip.
     if (s.count_in) h.left.push_back(ui::chip(ui::Icon::Metro, juce::String(s.count_in), ui::colour::amber));
     if (s.following) h.left.push_back(ui::chip(s.following_mtc ? "EXT MTC" : "EXT CLOCK", ui::colour::text)); // MIDI clock / MTC in leads (phase 9, 9b)
-    // A render as it plays (Resample, the song's mixdown), or Resample waiting for its pad.
-    if (s.ui.rendering) {
-        unsigned seconds = s.render_frames / 44100;
-        char clock[32];
-        std::snprintf(clock, sizeof(clock), "%s %u:%02u", s.ui.rendering == 2 ? "MIXDOWN" : "RESAMPLE", seconds / 60, seconds % 60);
-        h.left.push_back(ui::chip(clock, ui::colour::rec));
-    } else if (s.ui.resample_pick) h.left.push_back(ui::chip(s.ui.resample_song ? "SONG: TAP A PAD" : "RESAMPLE: TAP A PAD", ui::colour::rec));
+    // A job that runs (N9-A, Context::job_tick): a pill while it runs, out on the page that draws the job itself. A
+    // render as it plays (Resample, the song's mixdown, its Stems) adds the time; Resample waiting for its pad says so.
+    if (s.ui.job[0] && s.ui.job_page != uint8_t(s.ui.page)) {
+        juce::String job = juce::String::fromUTF8(s.ui.job).toUpperCase();
+        if (s.ui.rendering) {
+            const unsigned seconds = s.render_frames / 44100;
+            char clock[16];
+            std::snprintf(clock, sizeof(clock), " %u:%02u", seconds / 60, seconds % 60);
+            job += clock;
+        }
+        h.left.push_back(ui::pill(s.ui.job_icon, job, ui::colour::text));
+    } else if (s.ui.resample_pick) h.left.push_back(ui::chip(ui::Icon::Pads, juce::String::fromUTF8(s.ui.resample_song ? "SONG \xc2\xb7 TAP PAD" : "RESAMPLE \xc2\xb7 TAP PAD"), ui::colour::rec));
     if (sample_held_named(s.ui, s.now)) { // Sample held on Steps or Roll: the sound the pads give, the editor in view
         const auto& t = s.track();
         juce::String what;
@@ -1139,7 +1144,7 @@ void octave(Context& c, int way) {
     auto& t = c.track();
     if (drum_pads(t)) { // Drums pads: − / + the bank, A-D
         t.bank = uint8_t(std::clamp(int(drum_bank(t)) + way, 0, int(drum_banks) - 1));
-        c.notice(std::string("Bank ") + char('A' + drum_bank(t)));
+        c.notice(ui::Icon::Pads, std::string("Bank ") + char('A' + drum_bank(t)));
         return;
     }
     t.octave = int8_t(std::clamp(t.octave + way, 0, 7));

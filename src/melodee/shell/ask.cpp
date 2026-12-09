@@ -40,12 +40,12 @@ void do_asked(Context& c, UiState::Ask kind) {
     else if (kind == UiState::Ask::EraseLane) c.clear_lane(int(ui.ask_target));
     else if (kind == UiState::Ask::ResetSettings) c.reset_settings();
     else if (kind == UiState::Ask::NewProject) c.start_new_project();
-    else if (kind == UiState::Ask::ClearLoop) { looper_do(c, looper::Do::Clear, unsigned(ui.ask_target)); c.notice("L" + std::to_string(ui.ask_target + 1) + " cleared"); }
+    else if (kind == UiState::Ask::ClearLoop) { looper_do(c, looper::Do::Clear, unsigned(ui.ask_target)); c.notice(ui::Icon::Trash, "L" + std::to_string(ui.ask_target + 1) + " cleared"); }
     else if (kind == UiState::Ask::LooperOff) set_looper(c, false);
     else if (kind == UiState::Ask::ClearPattern) { // Seq held + Erase + pad: that pattern of the selected track
         unsigned n = unsigned(ui.ask_target) % pattern_count;
         c.edit_pattern(ui.track, n, "Clear pattern", [&] { c.clear_pattern(ui.track, n); });
-        c.notice(pattern_name(n) + " cleared");
+        c.notice(ui::Icon::Trash, pattern_name(n) + " cleared");
     } else if (kind == UiState::Ask::ErasePunches) c.erase_punches(); // Erase + KEEP on Pad FX (pad-fx C)
     else if (kind == UiState::Ask::ClearTrack) clear_track(c, unsigned(ui.ask_target)); // Pad Bank held + Erase + pad
     else if (kind == UiState::Ask::DeleteFile) delete_asked(c);    // shell/delete_jobs.h: Erase in a browser
@@ -79,7 +79,8 @@ void do_asked(Context& c, UiState::Ask kind) {
         unsigned t = unsigned(ui.ask_target) % track_count;
         bool thaw = c.deep(t) && !((c.deep_hold >> t) & 1); // freeze plan F2d: its plug-ins load first
         c.unfreeze(t);
-        c.notice(thaw ? "Thawing track " + std::to_string(t + 1) : "Track " + std::to_string(t + 1) + " live");
+        // A thaw: the header's job pill shows it while it runs (Context::job_tick)
+        if (!thaw) c.notice(ui::Icon::Check, "Track " + std::to_string(t + 1) + " live");
     }
 }
 
@@ -94,7 +95,7 @@ std::string gone_text(Context& c, UiState::Ask kind, int target) {
         return key_label(t, target) + " \xc2\xb7 " + count(n, "note", "notes");
     }
     case UiState::Ask::EraseLane:
-        return lane_name(t, target, &c.project) + " \xc2\xb7 " + count(c.pattern().lane_points(lane_param(target), lane_pad(target)), "move", "moves");
+        return notice_name(lane_name(t, target, &c.project)) + " \xc2\xb7 " + count(c.pattern().lane_points(lane_param(target), lane_pad(target)), "move", "moves");
     case UiState::Ask::ClearPattern: return pattern_name(unsigned(target)) + " cleared";
     case UiState::Ask::ErasePunches: return count(unsigned(c.pattern().punches.size()), "punch", "punches");
     case UiState::Ask::ClearTrack: return "Track " + std::to_string(unsigned(target) % track_count + 1) + " cleared";
@@ -109,7 +110,7 @@ void ask(Context& c, UiState::Ask kind, int target) {
         const std::string gone = gone_text(c, kind, target);
         const unsigned pushes = c.edits.pushes;
         do_asked(c, kind);
-        if (c.edits.pushes != pushes && !gone.empty()) c.undo_notice(gone); // something went: what, with the undo keys
+        if (c.edits.pushes != pushes && !gone.empty()) c.undo_notice(ui::Icon::Trash, gone); // something went: what, with the undo keys
         return;
     }
     c.ui.ask = kind;

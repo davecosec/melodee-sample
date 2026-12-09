@@ -140,7 +140,7 @@ void Context::reverse_slice() {
     if (edit && finish_scope(*edit)) { edits.push(std::move(*edit)); dirty = true; }
     sync_chops(); // the next hit plays it so
     const bool heard = slice_heard_reversed(track(), ui.chop_sample, sl, n); // as it plays: the pad's Reverse turned round
-    notice("Slice " + std::to_string(n + 1) + (heard ? " Reverse on" : " Reverse off"));
+    notice(ui::Icon::Reverse, "Slice " + std::to_string(n + 1) + (heard ? " on" : " off")); // its Reverse
 }
 
 // The chops that changed since they were last sent (Chop's own as it is edited), a few a pass: the audio thread swaps
@@ -169,7 +169,7 @@ void Context::chop_change(unsigned first, std::function<void()> change) {
     if (acts_at_once(UiState::Ask::Rechop, asks_before_undoable())) { // D1-A: done, said once a visit, undo brings them back
         ui.chop_rechop_ok = true;
         change();
-        undo_notice(std::to_string(hits) + (hits == 1 ? " slice hit changed" : " slice hits changed"), UiState::NoticeUndo::Changed);
+        undo_notice(ui::Icon::Scissors, std::to_string(hits) + (hits == 1 ? " hit changed" : " hits changed"), UiState::NoticeUndo::Changed);
         return;
     }
     chop_pending = std::move(change);
@@ -242,7 +242,7 @@ void Context::chop_clear() {
     sl.whole(sl.start[0], sl.stop[sl.count - 1]);
     ui.chop_hand.clear(); ui.chop_slice = 0; ui.chop_more = false; ui.chop_focus = 0;
     chop_unfollow(ui);
-    notice("All cuts out");
+    notice(ui::Icon::Trash, "All cuts out");
 }
 
 // SHIFT + the wheel on Chop: the cut the wheel moves (the slice's start, or its end after K2) onto the next hit the way
@@ -333,7 +333,7 @@ bool Context::chop_cancel() {
     }
     if (changed) {
         const unsigned n = entry.ui.slices.count;
-        undo_notice("Chop cancelled \xc2\xb7 " + std::to_string(n) + (n == 1 ? " slice" : " slices"), UiState::NoticeUndo::Changed);
+        undo_notice(ui::Icon::Scissors, "Cancelled \xc2\xb7 " + std::to_string(n) + (n == 1 ? " slice" : " slices"), UiState::NoticeUndo::Changed);
     }
     return changed;
 }
