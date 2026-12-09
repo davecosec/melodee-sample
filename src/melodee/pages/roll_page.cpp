@@ -254,10 +254,9 @@ void draw(Paint& p, const Snapshot& s) {
         m.title = juce::String(lane >= 0 ? note_name(roll_row(*focused, lane) + named_by) : key_label(track, focused->key)) + juce::String::fromUTF8(" \xc2\xb7 ") +
                   (focused->slice ? juce::String(int(focused->slice)) + juce::String::fromUTF8(" \xc2\xb7 ") : juce::String()) + where(s, focused->tick);
         auto flag = [&](uint8_t f) { return bool(focused->flags & f); };
-        auto state = [&](uint8_t f) { return juce::String(flag(f) ? "ON" : "OFF"); };
-        m.items[RowAccent] = card_item(Icon::Accent, "ACCENT", state(step_accent), flag(step_accent));
-        m.items[RowSlide] = card_item(Icon::Slide, "SLIDE", state(step_slide), flag(step_slide));
-        m.items[RowTie] = card_item(Icon::Tie, "TIE TO NEXT", state(step_tie), flag(step_tie));
+        m.items[RowAccent] = card_toggle(Icon::Accent, "ACCENT", flag(step_accent));
+        m.items[RowSlide] = card_toggle(Icon::Slide, "SLIDE", flag(step_slide));
+        m.items[RowTie] = card_toggle(Icon::Tie, "TIE TO NEXT", flag(step_tie));
         m.items[RowDelete] = card_item(Icon::Trash, "DELETE NOTE", "", false, true);
         m.count = sheet_rows; m.current = ui.sheet_row % sheet_rows;
         card_sheet(p, m);

@@ -248,6 +248,11 @@ void card_sheet(Paint& p, const CardSheet& m) {
             float line_h = word.size + 3, block = lines.size() * line_h + (subs.isEmpty() ? 0 : 2 + 13 * subs.size());
             float ty = cy + (card_h - block) / 2;
             for (const auto& line : lines) { p.text(line, tx, ty, tw2, line_h, word); ty += line_h; }
+            if (it.toggle && !lines.isEmpty()) { // its LED after the last line: lit in the accent while on, a ring while off
+                const float lx = tx + std::min(p.width(lines[lines.size() - 1], word), tw2 - 8) + 7, ly = ty - line_h / 2;
+                if (it.on) p.circle(lx, ly, 3, it.off ? colour::dim : m.accent);
+                else { p.g.setColour(colour::dim); p.g.drawEllipse(lx - 2.6f, ly - 2.6f, 5.2f, 5.2f, 1.1f); }
+            }
             ty += 2;
             for (const auto& line : subs) { p.text(line, tx, ty, tw2, 13, p.fit(line, sub, tw2, type::floor)); ty += 13; }
         }

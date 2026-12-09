@@ -71,9 +71,13 @@ struct CardItem {
     bool on = false;        // a state that is on: the line under in the accent
     bool danger = false;    // a loss: glyph and words in REC
     bool off = false;       // not possible here: drawn dim
+    bool toggle = false;    // a thing on or off: an LED after the word, lit while `on` (as SoftKeys::toggles), no words
 };
 inline CardItem card_item(Icon i, juce::String word, juce::String sub = {}, bool on = false, bool danger = false, bool off = false) {
     CardItem c; c.icon = i; c.word = std::move(word); c.sub = std::move(sub); c.on = on; c.danger = danger; c.off = off; return c;
+}
+inline CardItem card_toggle(Icon i, juce::String word, bool on) {
+    CardItem c = card_item(i, std::move(word), {}, on); c.toggle = true; return c;
 }
 struct CardSheet {
     juce::String chip, title, detail;

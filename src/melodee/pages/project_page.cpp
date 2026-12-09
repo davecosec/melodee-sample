@@ -248,7 +248,7 @@ void draw(Paint& p, const Snapshot& s) {
             case Duplicate: m.items[k] = card_item(Icon::Copy, "DUPLICATE"); break;
             case MoveTo: m.items[k] = card_item(Icon::ArrowRight, "MOVE TO FOLDER"); break;
             case NewFolder: m.items[k] = card_item(Icon::Plus, "NEW FOLDER HERE"); break;
-            case OpenAtStart: m.items[k] = card_item(Icon::Flag, "OPEN AT START", start ? "ON" : "OFF", start); break;
+            case OpenAtStart: m.items[k] = card_toggle(Icon::Flag, "OPEN AT START", start); break;
             case Delete: m.items[k] = card_item(Icon::Trash, "DELETE", "", false, true); break;
             }
         }

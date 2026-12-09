@@ -196,10 +196,10 @@ void draw(Paint& p, const Snapshot& s) {
             switch (actions[r]) {
             case Action::Change: m.items[r] = card_item(Icon::Swap, "CHANGE", ""); break;
             case Action::Presets: m.items[r] = card_item(Icon::Star, "PRESETS", juce::String(int(s.ui.plugin_panel.programs))); break;
-            case Action::Bypass: m.items[r] = card_item(Icon::Power, "BYPASS", slot.bypass ? "ON" : "OFF", bool(slot.bypass)); break;
+            case Action::Bypass: m.items[r] = card_toggle(Icon::Power, "BYPASS", bool(slot.bypass)); break;
             case Action::Transport: {
                 bool on = unsigned(slot.params[0]) < max_plugins && s.project.plugins[unsigned(slot.params[0])].transport;
-                m.items[r] = card_item(Icon::Play, "TRANSPORT", on ? "ON" : "OFF", on);
+                m.items[r] = card_toggle(Icon::Play, "TRANSPORT", on);
                 break;
             }
             case Action::Left: m.items[r] = card_item(Icon::ArrowLeft, "MOVE LEFT", "", false, false, cursor == 0); break;
