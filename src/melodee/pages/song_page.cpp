@@ -437,11 +437,16 @@ void draw(Paint& p, const Snapshot& s) {
 
 int clip_index(const Context& c) { return c.project.song.clip_at(c.ui.track, c.ui.song_cursor); }
 
+// The next clip at the cursor; the cursor then goes to its end, where the next one would follow it, as a duplicate's
+// does (step 11).
 void place(Context& c) {
     if (!c.track().used()) return;
     Clip clip;
     clip.track = c.ui.track; clip.pattern = c.ui.song_pattern; clip.bar = c.ui.song_cursor; clip.bars = c.ui.song_length;
-    if (c.project.song.place(clip)) c.sync_song();
+    if (!c.project.song.place(clip)) return;
+    c.ui.song_cursor = uint16_t(std::min<unsigned>(clip.end(), song_bars - 1));
+    c.ui.song_view = uint16_t(view_of(c.ui));
+    c.sync_song();
 }
 
 void duplicate(Context& c, int index) {
