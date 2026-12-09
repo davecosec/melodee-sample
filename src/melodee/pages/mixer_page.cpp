@@ -589,15 +589,9 @@ void nudge(Context& c, int way) {
     const unsigned n = mixer_strip(c.ui);
     switch (mixer_block_of(c.ui, channel_kind(n))) {
     case block_eq: c.ui.mixer_eq_group = uint8_t(std::clamp(int(c.ui.mixer_eq_group % 3) + way, 0, 2)); break;
-    case block_fx: {
-        const int chain = channel_chain(n);
-        if (chain < 0) break;
-        const auto& fx = c.project.chain(unsigned(chain));
-        const unsigned at = UiState::cursor_of(unsigned(chain)), last = std::min<unsigned>(fx.count(), fx.size - 1);
-        c.ui.fx_cursor[at] = uint8_t(std::clamp(int(std::min<unsigned>(c.ui.fx_cursor[at], last)) + way, 0, int(last)));
-        c.ui.fx_row[at] = 0;
+    case block_fx: // the effect before or after, as on every door to a chain (shell/bindings.h fx_door_step)
+        if (const int chain = channel_chain(n); chain >= 0) fx_door_step(c.ui, c.project.chain(unsigned(chain)), unsigned(chain), way);
         break;
-    }
     default: c.ui.mixer_row = way > 0 ? 1 : 0; break;
     }
 }

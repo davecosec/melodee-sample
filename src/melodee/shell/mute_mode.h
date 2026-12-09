@@ -18,7 +18,8 @@ class Context;
 constexpr uint32_t mute_hold_ms = 400; // longer than this, Mute was held, not tapped
 
 void mute_button(Context& c, bool pressed);
-// Mute tapped on the mixer's FX block: the lit effect switched off or on (its bypass). False elsewhere, or on the plus.
+// Mute tapped on a door to a chain (the mixer's FX block, a chain page, Stage's FX): the effect in hand switched off or
+// on (its bypass). False elsewhere, on the plus, or on a plug-in's full page.
 bool mute_effect(Context& c);
 // Whether mute mode works on kit pads here: the pads play the selected
 // track's kit (`kit_pads`), and the page is not one about tracks (Stage, Mix).

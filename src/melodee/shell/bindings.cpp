@@ -75,6 +75,20 @@ unsigned page_chain(const Project& project, const UiState& ui) {
     return ui.track % track_count;
 }
 
+int fx_door_chain(const Project& project, const UiState& ui) {
+    if (ui.picker_open) return -1;
+    const auto& t = project.tracks[ui.track % track_count];
+    switch (ui.page) {
+    case PageId::Mixer: return mixer_fx_lit(ui) ? channel_chain(mixer_strip(ui)) : -1;
+    case PageId::Rack: case PageId::Bus: case PageId::Master: return int(page_chain(project, ui));
+    case PageId::PadFx: return t.engine == EngineKind::Sampler ? int(page_chain(project, ui)) : -1; // pad effects belong to a kit's pads
+    case PageId::Stage:
+        if (!t.used() || stage_page_now(ui, t, stage_skip(project, ui, t)).kind != StageKind::Fx) return -1;
+        return int(stage_fx_chain(t, ui.track));
+    default: return -1;
+    }
+}
+
 namespace {
 // A kit pad's values as Motion lanes describe them (model/pad_params.h order).
 const ParamInfo pad_infos[pad_param_count] {
@@ -466,12 +480,7 @@ std::array<Binding, 3> mixer_cards(const Project& project, const UiState& ui, bo
     }
     if (block == block_fx) { // the lit effect of the channel's chain, as its FX page has it (the same cursor and row)
         const int chain = channel_chain(n);
-        if (chain < 0) return {};
-        const auto& c = project.chain(unsigned(chain));
-        const unsigned at = UiState::cursor_of(unsigned(chain)), slot = ui.fx_cursor[at];
-        if (slot >= c.count()) return {}; // the plus
-        if (c.slots[slot].kind == plugin_effect_kind) return shift_row ? std::array<Binding, 3> {} : plugin_cards(ui, unsigned(c.slots[slot].params[0]));
-        return effect_row(unsigned(chain) * 64 + slot * 8, c.slots[slot], shift_row ? 1 - ui.fx_row[at] % 2 : ui.fx_row[at]);
+        return chain < 0 ? std::array<Binding, 3> {} : door_effect_cards(project, ui, unsigned(chain), shift_row);
     }
     shift_row = second;
     switch (block) {
@@ -619,6 +628,17 @@ std::array<Binding, 3> plugin_cards(const UiState& ui, unsigned entry) {
         }
     return out;
 }
+} // namespace
+
+std::array<Binding, 3> door_effect_cards(const Project& project, const UiState& ui, unsigned chain, bool shift_row) {
+    const auto& c = project.chain(chain);
+    const unsigned at = UiState::cursor_of(chain), slot = ui.fx_cursor[at];
+    if (slot >= c.count()) return {}; // the plus
+    if (c.slots[slot].kind == plugin_effect_kind) return shift_row ? std::array<Binding, 3> {} : plugin_cards(ui, unsigned(c.slots[slot].params[0]));
+    return effect_row(chain * 64 + slot * 8, c.slots[slot], shift_row ? 1 - ui.fx_row[at] % 2 : ui.fx_row[at]);
+}
+
+namespace {
 // Knob FX's row (Shift: its second), while the mode is on.
 std::array<Binding, 3> knob_bindings(const Project& project, bool shift) {
     if (stock_knob_fx()) { // the stock app's insert: its knobs' 0..127 over each value 0..1
@@ -885,12 +905,8 @@ std::array<Binding, 3> stage_bindings(const Project& project, const UiState& ui,
         if (shift_row) return {Binding {Kind::ChordOn, 0, 0, 1, track.chord}, Binding {}, Binding {Kind::ArpHold, 0, 0, 1, track.arp_latch}};
         return {Binding {Kind::ChordType, 0, 0, 5, track.chord_type}, Binding {Kind::ChordVoicing, 0, 0, 3, track.chord_voicing},
                 Binding {Kind::ChordInvert, 0, 0, 3, track.chord_invert}};
-    case SK::Fx: { // the track's chain; on a kit the last pad's own (F4-B, the PadFx page's)
-        const unsigned chain = stage_fx_chain(track, t), slot = ui.fx_cursor[UiState::cursor_of(chain)];
-        const auto& fx = project.chain(chain);
-        if (slot >= fx.count()) return {};
-        return effect_row(chain * 64 + slot * 8, fx.slots[slot], shift_row ? 1 : 0);
-    }
+    case SK::Fx: // the track's chain; on a kit the last pad's own (F4-B, the PadFx page's): as the mixer's FX block has it
+        return door_effect_cards(project, ui, stage_fx_chain(track, t), shift_row);
     case SK::PluginSound: // the three performance knobs, the same on every plug-in (engine/macros.h)
         if (shift_row) return {};
         return {param(track, plugin_track::Macro1), param(track, plugin_track::Macro2), param(track, plugin_track::Macro3)};
@@ -1101,12 +1117,9 @@ std::array<Binding, 3> shift_bindings(const Project& project, const UiState& ui,
             amount = {Kind::ChopAmount, int32_t(mode), lows[mode], highs[mode], ui.chop_amount[mode]};
         return {Binding {Kind::ChopZoom, 0, 0, zoom_top, ui.chop_zoom}, Binding {Kind::ChopZoom, 1, 0, zoom_top, ui.chop_zoom}, amount};
     }
-    case PageId::Rack: case PageId::Bus: case PageId::Master: case PageId::PadFx: { // Shift + K: the device's other row (as Knob FX's Shift + K on the MPC)
-        unsigned chain = page_chain(project, ui), slot = ui.fx_cursor[UiState::cursor_of(chain)];
-        const auto& c = project.chain(chain);
-        if (slot >= c.count() || ui.picker_open) return {};
-        return effect_row(chain * 64 + slot * 8, c.slots[slot], 1 - ui.fx_row[UiState::cursor_of(chain)] % 2);
-    }
+    case PageId::Rack: case PageId::Bus: case PageId::Master: case PageId::PadFx: // Shift + K: the device's other row (as Knob FX's Shift + K on the MPC)
+        if (ui.picker_open) return {};
+        return door_effect_cards(project, ui, page_chain(project, ui), true);
     case PageId::Punch: // an MPC Pad FX in hand: Shift + K1-K3 are Melodee's depth, snap and tail
         if (ui.punch_selected < 0 || !punch_is_mpc(PunchKind(ui.punch_selected))) return {};
         return {Binding {Kind::PunchDepth, 0, 0, 100, project.punch_depth}, Binding {Kind::PunchSnap, 0, 0, 3, project.punch_snap},
@@ -1387,13 +1400,9 @@ std::array<Binding, 3> base_bindings(const Project& project, const UiState& ui, 
     case PageId::Rack:
     case PageId::Bus:
     case PageId::Master:
-    case PageId::PadFx: {
-        unsigned chain = page_chain(project, ui), slot = ui.fx_cursor[UiState::cursor_of(chain)];
-        const auto& c = project.chain(chain);
-        if (slot >= c.count() || ui.picker_open) return {};
-        if (c.slots[slot].kind == plugin_effect_kind) return plugin_cards(ui, unsigned(c.slots[slot].params[0]));
-        return effect_row(chain * 64 + slot * 8, c.slots[slot], ui.fx_row[UiState::cursor_of(chain)]); // a keyed kind's KEY last (roadmap P4)
-    }
+    case PageId::PadFx: // the effect in hand's row (the wheel steps them, a keyed kind's KEY last: roadmap P4)
+        if (ui.picker_open) return {};
+        return door_effect_cards(project, ui, page_chain(project, ui), false);
     case PageId::Pads: {
         if (track.engine != EngineKind::Sampler) return favourite_bindings(track); // a synth: its own three
         const auto& pad = track.pads[track.last_pad % sampler_pads];

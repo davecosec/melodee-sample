@@ -59,6 +59,10 @@ inline CopyHere copy_here(const Project& project, const UiState& ui, bool kit_pa
         return ui.fx_cursor[UiState::cursor_of(n)] < project.chain(n).count() ? CopyHere::Effect : CopyHere::None;
     }
     case PageId::Chop: return t.engine == EngineKind::Sampler && ui.slices.count ? CopyHere::Slice : CopyHere::None;
+    case PageId::Stage: // its FX: the effect in hand, as on its FX page ((b) step 6); the other pages as their pads say
+        if (const int n = fx_door_chain(project, ui); n >= 0)
+            return ui.fx_cursor[UiState::cursor_of(unsigned(n))] < project.chain(unsigned(n)).count() ? CopyHere::Effect : CopyHere::None;
+        break;
     default: break;
     }
     if (kit_pads) return CopyHere::Pads;

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 #include "melodee/shell/mute_mode.h"
+#include "melodee/shell/bindings.h"
 #include "melodee/shell/mixer_channels.h"
 #include "melodee/shell/looper_jobs.h"
 #include "melodee/shell/context.h"
@@ -24,9 +25,10 @@ void mute_button(Context& c, bool pressed) {
     }
     if (!ui.mute) return;
     ui.mute = false;
-    // A tap turns the latch on or off; a hold (or one that muted something) leaves it as it was. On the mixer's FX
-    // block, with no latch to undo, a tap switches the lit effect off or on instead (held, it still mutes channels);
-    // on a plug-in's own page that takes Mute (sample_screen.h keys()), the tap is the plug-in's.
+    // A tap turns the latch on or off; a hold (or one that muted something) leaves it as it was. On a door to a chain
+    // (the mixer's FX block, a chain page, Stage's FX: shell/bindings.h fx_door_chain), with no latch to undo, a tap
+    // switches the effect in hand off or on instead (held, it still mutes); on a plug-in's own page that takes Mute
+    // (sample_screen.h keys()), the tap is the plug-in's.
     if (!ui.mute_used && c.now - ui.mute_down <= mute_hold_ms) {
         if (!ui.mute_latch && (mute_effect(c) || c.plugin_screen_key(ScreenKey::Mute))) return;
         ui.mute_latch = !ui.mute_latch;
@@ -34,8 +36,8 @@ void mute_button(Context& c, bool pressed) {
 }
 
 bool mute_effect(Context& c) {
-    if (!mixer_fx_lit(c.ui)) return false;
-    const int chain = channel_chain(mixer_strip(c.ui));
+    if (c.ui.fx_panel) return false; // a plug-in's full page: Mute is its own, where it takes it
+    const int chain = fx_door_chain(c.project, c.ui); // the mixer's FX block, a chain page, Stage's FX ((b) step 6)
     if (chain < 0) return false;
     const auto& fx = c.project.chain(unsigned(chain));
     const unsigned slot = c.ui.fx_cursor[UiState::cursor_of(unsigned(chain))];

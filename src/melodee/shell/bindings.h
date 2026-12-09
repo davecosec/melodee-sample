@@ -3,6 +3,7 @@
 #pragma once
 #include "melodee/model/project.h"
 #include "melodee/shell/ui_state.h"
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <string>
@@ -257,6 +258,20 @@ inline Binding strip_card(unsigned n, StripPart part, const Strip& s) {
 }
 // The chain a page shows: the selected track's, its bus's, or the master's.
 unsigned page_chain(const Project& project, const UiState& ui);
+// One FX map on every door to a chain ((b) step 6, as the mixer's FX block since 2026-11-24): the chain whose effect in
+// hand the page in view shows, -1 none. The mixer's FX block (its channel's), a chain page (Rack, Bus, Master, a kit's
+// PadFx), Stage's FX (the track's; a kit's last pad's). None while the picker is up. On each, Minus / Plus the effect
+// before or after (fx_door_step), a MUTE tap switches it off or on, Push edits it, ERASE takes it out.
+int fx_door_chain(const Project& project, const UiState& ui);
+// Minus / Plus on a door: the effect before or after in chain `n`, the open slot (the plus) after the last.
+inline void fx_door_step(UiState& ui, const Chain& chain, unsigned n, int way) {
+    const unsigned at = UiState::cursor_of(n), last = std::min<unsigned>(chain.count(), chain.size - 1);
+    ui.fx_cursor[at] = uint8_t(std::clamp(int(std::min<unsigned>(ui.fx_cursor[at], last)) + way, 0, int(last)));
+    ui.fx_row[at] = 0;
+}
+// The effect in hand's three on K1-K3 on any door, its FX page's row (fx_row); `shift_row` its other one. A plug-in's
+// own three (none on Shift); none on the plus.
+std::array<Binding, 3> door_effect_cards(const Project& project, const UiState& ui, unsigned chain, bool shift_row);
 // Patterns' K1: lengths in bars, as on the MPC: every bar to 16 (issue 52: 3, 5, 7 ..), then longer steps to 128 so
 // the pot's travel still finds each; Shift + K1 in sixteenths, 1 to pattern_step_max (issue 27: 5/16 against a
 // 16-step pattern on another track).

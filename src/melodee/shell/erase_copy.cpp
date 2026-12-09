@@ -87,6 +87,7 @@ bool erase_tap(Context& c) {
     }
     case PageId::Scenes: c.clear_scene(c.project.scene % pattern_count); return true; // the sequence in hand (one undo)
     case PageId::Mixer: return mixer_fx_lit(ui) && chain_erase(c); // its FX block: the lit effect out
+    case PageId::Stage: return fx_door_chain(c.project, ui) >= 0 && chain_erase(c); // its FX: the effect in hand out ((b) step 6)
     case PageId::Looper: {
         unsigned loop = ui.loop % loop_tracks;
         if (c.host.looper().view(loop).state == Looper::State::Empty) c.notice("L" + std::to_string(loop + 1) + " is empty");

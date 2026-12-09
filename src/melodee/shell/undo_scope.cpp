@@ -135,8 +135,8 @@ UndoScope press_scope(const Project& project, const UiState& ui, SurfaceButton b
     if (ui.seq_held) return {}; // the Sequence layer: launches and pages; a copy keeps its own edit (shell/seq_layer.cpp)
     if (!pad && ui.page == PageId::Song && !ui.shift && !ui.song_export && (button == B::Loop || button == B::NoteRepeat)) return of(S::Song, ui); // the brace, the clip's repeats
     if (!pad && (button == B::Loop || (button == B::Chop && ui.shift))) return pad_scope(ui, project);
-    if (!pad && button == B::Mute && !ui.shift && !ui.mute_latch && mixer_fx_lit(ui) && channel_chain(mixer_strip(ui)) >= 0)
-        return of(S::Chain, ui, unsigned(channel_chain(mixer_strip(ui)))); // the mixer's FX block: a tap switches the lit effect
+    if (const int door = fx_door_chain(project, ui); !pad && button == B::Mute && !ui.shift && !ui.mute_latch && !ui.fx_panel && door >= 0)
+        return of(S::Chain, ui, unsigned(door)); // a door to a chain ((b) step 6): a tap switches the effect in hand
     if (!pad && (button == B::KnobFx || button == B::Mute || button == B::NoteRepeat || button == B::PadBank || button == B::Play
                  || button == B::Stop || button == B::SeqRecord)) return {}; // modes and the transport, not edits
     switch (ui.page) {
@@ -155,6 +155,7 @@ UndoScope press_scope(const Project& project, const UiState& ui, SurfaceButton b
     case PageId::Edit: return of(S::Sound, ui);
     case PageId::Roll: case PageId::StepEdit: return pattern_scope(project, ui); // notes written, toggled, moved
     case PageId::Stage: { // a kit's TRIM: Shift + B1 Loop Lock and Shift + B2 Normalize, as on the old Trim
+        if (const int door = fx_door_chain(project, ui); door >= 0 && !pad) return of(S::Chain, ui, unsigned(door)); // FX: ERASE on the effect in hand
         const auto& t = project.tracks[ui.track % track_count];
         bool kit_page = stage_kit_page(stage_page_now(ui, t, stage_skip(project, ui, t)).kind) != PageId::Count;
         return kit_page && ui.shift && !pad ? pad_scope(ui, project) : UndoScope {};

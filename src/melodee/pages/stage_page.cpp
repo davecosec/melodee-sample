@@ -13,9 +13,10 @@
 // B3 mix, sends, effects; a MIDI track: B1 device, program, CC, B2 arp and
 // chord, B3 EDIT (the Edit page); an empty track what it becomes. The wheel fine-edits the card touched last
 // (PRESETS: walks the presets; EDIT: the rows; an empty track: walks its list), Push moves to the next card
-// (PRESETS: the whole list; FX: the next effect, then the open slot, where Push opens the effect picker; an empty
-// track: makes it),
-// Shift + Push is Back.
+// (PRESETS: the whole list; an empty track: makes it), Shift + Push is Back. FX keeps the mixer's FX block's map
+// ((b) step 6): Minus / Plus the effect before or after and the open slot after the last, Push the effect in hand on
+// its FX page (the plus: the effect picker, back here once one is in), a MUTE tap switches it off or on, ERASE takes
+// it out.
 // The pads play the track; on a kit the pad played is the pad edited.
 #include "melodee/shell/ask.h"
 #include "melodee/engine/arp.h"
@@ -1352,19 +1353,10 @@ void push(Context& c) {
     if (!t.used()) { new_track_push(c); return; } // the card in the middle: a type's sources, or the track made
     if (page.kind == StageKind::PluginScreen && c.plugin_screen_input(ScreenKey::Push, 1)) return; // its own screen's
     if (page.kind == StageKind::Preset) { c.stage_tick(UINT32_MAX); c.open(PageId::Sounds); return; }
-    if (page.kind == StageKind::Fx) { // the chain's effects, then its open slot (the plus), where Push adds one
+    if (page.kind == StageKind::Fx) { // as the mixer's FX block ((b) step 6): the effect in hand to edit on its FX page;
+        // the plus (an empty chain's too) the picker on that chain (a kit pad's: PadFx), back here once one is in
         const unsigned chain = stage_fx_chain(t, c.ui.track);
-        const auto& fx = c.project.chain(chain);
-        auto& slot = c.ui.fx_cursor[UiState::cursor_of(chain)];
-        const unsigned count = fx.count(), open = count < fx.size ? 1u : 0u;
-        if (open && slot >= count) { // the plus, or an empty chain: the picker on that chain (a kit pad's: PadFx), to add after the last
-            c.ui.fx_loop = -1;
-            c.open(t.engine == EngineKind::Sampler ? PageId::PadFx : PageId::Rack);
-            c.ui.fx_cursor[UiState::cursor_of(chain)] = uint8_t(count);
-            c.ui.picker_open = true; c.ui.picker_items = false; c.ui.picker_replaces = false;
-            return;
-        }
-        slot = uint8_t((slot + 1) % (count + open));
+        c.open_stage_chain(c.ui.fx_cursor[UiState::cursor_of(chain)] >= c.project.chain(chain).count());
         return;
     }
     if (page.kind == StageKind::PluginSound) { // the whole list (PRESETS; B1 there comes back)
@@ -1391,6 +1383,11 @@ void nudge(Context& c, int way) {
     const auto kind = stage_page_now(c.ui, c.track(), stage_skip(c.project, c.ui, c.track())).kind;
     if (kind == StageKind::PluginEdit || kind == StageKind::PluginScreen) { // its own screen's, else its pages
         if (!c.plugin_screen_input(ScreenKey::Step, way)) plugin_page_step(c, way);
+        return;
+    }
+    if (kind == StageKind::Fx && c.track().used()) { // the effect before or after, the plus after the last (as the mixer's FX block)
+        const unsigned chain = stage_fx_chain(c.track(), c.ui.track);
+        fx_door_step(c.ui, c.project.chain(chain), chain, way);
         return;
     }
     if (c.track().engine == EngineKind::Sampler) sampler_bank(c, way);

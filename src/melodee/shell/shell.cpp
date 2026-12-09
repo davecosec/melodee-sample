@@ -322,9 +322,10 @@ void Shell::button(Button b, bool pressed) {
     if (pressed && b != Button::Erase && b != Button::Shift && ui_.erase) ui_.erase_used = true; // Erase + a button: its release erases nothing
     // Erase's release is a press of its own (a tap erases the thing in focus): one undo step, as any page press.
     // The encoder's too: its tap acts when it is let go (held, it opens the MENU: shell/menu.h). And Mute's on the
-    // mixer's FX block (a tap switches the lit effect: shell/mute_mode.h), and the mixer's Minus / Plus (held, the
-    // strips or the card: shell/mixer_channels.h).
-    const bool release_acts = b == Button::Erase || b == Button::WheelPush || (b == Button::Mute && mixer_fx_lit(ui_))
+    // FX doors (the mixer's FX block, a chain page, Stage's FX: a tap switches the effect in hand, shell/mute_mode.h;
+    // (b) step 6), and the mixer's Minus / Plus (held, the strips or the card: shell/mixer_channels.h).
+    const bool release_acts = b == Button::Erase || b == Button::WheelPush
+                           || (b == Button::Mute && !ui_.fx_panel && fx_door_chain(context_.project, ui_) >= 0)
                            || ((b == Button::Minus || b == Button::Plus) && mixer_view.down) || (b == Button::TopRight && ui_.to_pads_hold.down);
     if ((!pressed && !release_acts) || b == Button::Shift || ((b == Button::Minus || b == Button::Plus) && ui_.shift)) { press(b, pressed); return; }
     PageEdit step(context_, b, false);

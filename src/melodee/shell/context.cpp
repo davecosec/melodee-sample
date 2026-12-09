@@ -406,7 +406,7 @@ void Context::open(PageId page) {
     // FX Select on a loop track is set by its caller after this, and on a submix (Shift + Knob FX on the mixer). The
     // chain's own side pages (the plug-in picker, a plug-in's presets) keep it, so coming back lands on that chain.
     auto chain_side = [](PageId p) { return p == PageId::Rack || p == PageId::Plugins || p == PageId::PluginPresets; };
-    if (!(chain_side(page) && chain_side(ui.page))) { ui.fx_loop = -1; ui.fx_sub = -1; ui.mixer_picker = false; }
+    if (!(chain_side(page) && chain_side(ui.page))) { ui.fx_loop = -1; ui.fx_sub = -1; ui.picker_door = UiState::PickerDoor::None; }
     ui.picker_open = false;
     ui.fx_panel = false; // an effect's full page closes with the page
     ui.song_export = false;
@@ -1709,17 +1709,31 @@ void Context::open_mixer_chain(bool picker) {
     case ChannelKind::Input: open(stock_record() ? PageId::InputConfig : PageId::Record); return; // Melodee's Input Config is on Record (R8-A)
     default: open(PageId::Rack); break;
     }
-    const unsigned chain = unsigned(channel_chain(n));
-    if (!picker || project.chain(chain).count() >= project.chain(chain).size) return;
+    if (picker) door_picker(unsigned(channel_chain(n)), UiState::PickerDoor::Mixer);
+}
+
+// Stage's FX ((b) step 6), as the mixer's FX block: an effect to edit on its FX page (a kit's pad chain on PadFx), the
+// plus the picker on that chain, back on Stage once one is in.
+void Context::open_stage_chain(bool picker) {
+    const auto& t = track();
+    const unsigned chain = stage_fx_chain(t, ui.track);
+    open(t.engine == EngineKind::Sampler ? PageId::PadFx : PageId::Rack);
+    if (picker) door_picker(chain, UiState::PickerDoor::Stage);
+}
+
+// The picker on chain `chain`'s open slot (the plus), opened through `door`; none on a full chain.
+void Context::door_picker(unsigned chain, UiState::PickerDoor door) {
+    if (project.chain(chain).count() >= project.chain(chain).size) return;
     ui.fx_cursor[UiState::cursor_of(chain)] = uint8_t(project.chain(chain).count()); // the plus
     ui.picker_open = true; ui.picker_items = false; ui.picker_replaces = false;
-    ui.mixer_picker = true;
+    ui.picker_door = door;
 }
 
 void Context::picker_done() {
-    if (!ui.mixer_picker) return;
-    ui.mixer_picker = false;
-    open(PageId::Mixer); // the channel and its FX block, as they were
+    const auto door = ui.picker_door;
+    ui.picker_door = UiState::PickerDoor::None;
+    if (door == UiState::PickerDoor::Mixer) open(PageId::Mixer); // the channel and its FX block, as they were
+    else if (door == UiState::PickerDoor::Stage) open(PageId::Stage); // its FX page, the new effect in hand
 }
 
 void Context::set_step(unsigned t, unsigned at, const Step& value) {

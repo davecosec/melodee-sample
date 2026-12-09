@@ -433,14 +433,16 @@ bool Context::plugin_screen_key(ScreenKey key) {
 int Context::plugin_in_focus() const {
     const auto& t = project.tracks[ui.track % track_count];
     if (ui.page == PageId::PluginPresets && ui.presets_entry < max_plugins) return ui.presets_entry;
-    if (ui.page == PageId::Stage && t.engine == EngineKind::Plugin && t.plugin < max_plugins) return t.plugin; // B1 PRESETS, EDIT
-    const bool mixer_fx = mixer_fx_lit(ui) && channel_chain(mixer_strip(ui)) >= 0; // the mixer's FX block: its lit effect
-    if ((fx_chain_page(ui.page) && !ui.picker_open) || mixer_fx) {
-        unsigned n = mixer_fx ? unsigned(channel_chain(mixer_strip(ui))) : page_chain(project, ui), k = ui.fx_cursor[UiState::cursor_of(n)];
-        const auto& chain = project.chain(n);
+    // A door to a chain (the mixer's FX block, a chain page, Stage's FX: shell/bindings.h fx_door_chain): its effect in
+    // hand, when that is a plug-in.
+    if (const int n = fx_door_chain(project, ui); n >= 0) {
+        const unsigned k = ui.fx_cursor[UiState::cursor_of(unsigned(n))];
+        const auto& chain = project.chain(unsigned(n));
         if (k < chain.count() && chain.slots[k].kind == plugin_effect_kind && unsigned(chain.slots[k].params[0]) < max_plugins)
             return chain.slots[k].params[0];
+        if (ui.page != PageId::Stage) return -1;
     }
+    if (ui.page == PageId::Stage && t.engine == EngineKind::Plugin && t.plugin < max_plugins) return t.plugin; // B1 PRESETS, EDIT (and FX on no plug-in)
     return -1;
 }
 

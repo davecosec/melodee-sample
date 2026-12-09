@@ -604,7 +604,10 @@ struct UiState {
     uint32_t loop_clear_at = 0;
     int8_t fx_loop = -1;
     int8_t fx_sub = -1; // the effect page (Rack) on a mixer submix's chain (Shift + Knob FX on the mixer), -1 none
-    bool mixer_picker = false; // the effect picker came from the mixer's FX block (its plus): done or backed out, back there
+    // The door the effect picker came through ((b) step 6): the mixer's FX block or Stage's FX (its plus); done or
+    // backed out, back there. None: a chain page's own, which stays.
+    enum class PickerDoor : uint8_t { None, Mixer, Stage };
+    PickerDoor picker_door = PickerDoor::None;
     // SD card access (shell/card_access.h): the card as the service thread
     // last saw it, copied in on the MIDI thread.
     CardView card;

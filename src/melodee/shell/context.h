@@ -249,7 +249,12 @@ public:
     // The mixer's channel in hand's effect chain page (Shift + Knob FX there; Push on its FX block's plus with
     // `picker`: the picker open on the chain's free slot). The input's: Input Config, it has no chain.
     void open_mixer_chain(bool picker);
-    // The effect picker closed (an effect added, a plug-in picked or backed out of): from the mixer's plus, the mixer.
+    // Push on Stage's FX ((b) step 6): the effect in hand on its FX page (a kit's last pad's on PadFx); on the plus
+    // (`picker`) the picker on that chain, which comes back to Stage.
+    void open_stage_chain(bool picker);
+    void door_picker(unsigned chain, UiState::PickerDoor door); // the picker on chain's plus, opened through `door`
+    // The effect picker closed (an effect added, a plug-in picked or backed out of): back through the door it came
+    // from (the mixer, Stage); a chain page's own stays.
     void picker_done();
     // Steps
     void set_step(unsigned track, unsigned step, const Step& value);

@@ -6,18 +6,23 @@
 // pad's chain is the last pad hit's, four slots), each its family's glyph
 // and name, and under it the one in hand drawn as what it does to sound.
 // B1-B3 are the MIX hub's MIXER, none, FX (FX again steps along the chains,
-// shell/mix_hub.h); the header names the chain. The wheel picks a device,
-// the three pots hold three of its parameters and Minus / Plus the other row
-// (two dots by its name). Push on a device opens its sheet: change, presets,
-// bypass, move, remove as cards, Bypass lit; the wheel moves, Push does it,
-// B1 back. A plug-in that draws its own screen (shell/screen_view.h) draws
-// everything under the slots instead, K1-K3 its three; Push opens its full
-// page (the wheel, Push and Minus / Plus its own, a B key or Shift + Push
-// back), and Shift + B3 opens its sheet (on any device). Push on the plus opens the
-// picker: 41 effects in six families, each with its glyph; Push enters a
-// family, B3 adds, B1 backs out. A bus or the master has no track, so it is
-// drawn in neutral. On PAD EFFECTS Shift + B1 FLATTEN renders the pad into a
-// sample of its own (shell/flatten_jobs.cpp); while it renders, CANCEL.
+// shell/mix_hub.h); the header names the chain. The mixer's FX block's map,
+// as on every door to a chain ((b) step 6, shell/bindings.h fx_door_chain):
+// Minus / Plus the effect before or after (the plus after the last), a MUTE
+// tap switches it off or on, ERASE takes it out. The three pots hold three of
+// its parameters, Shift its other row; the wheel steps its rows (two dots by
+// its name; a KEY row last, a plug-in's rows). Push on a device opens its
+// sheet: change, presets, bypass, move, remove as cards, Bypass lit; the
+// wheel moves, Push does it, B1 back. A plug-in that draws its own screen
+// (shell/screen_view.h) draws everything under the slots instead, K1-K3 its
+// three; Push opens its full page (the wheel, Push and Minus / Plus its own,
+// a B key or Shift + Push back), and Shift + B3 opens its sheet (on any
+// device). Push on the plus opens the picker: 41 effects in six families,
+// each with its glyph; Push enters a family, B3 adds, B1 backs out; opened
+// from the mixer's or Stage's plus, it goes back there. A bus or the master
+// has no track, so it is drawn in neutral. On PAD EFFECTS Shift + B1 FLATTEN
+// renders the pad into a sample of its own (shell/flatten_jobs.cpp); while it
+// renders, CANCEL.
 #include "melodee/engine/effect_info.h"
 #include "melodee/pages/common.h"
 #include "melodee/pages/pages.h"
@@ -227,6 +232,28 @@ void add_from_picker(Context& c) {
     c.picker_done();
 }
 
+// The effect in hand's rows: its other row, a KEY last (roadmap P4); a plug-in's rows, one at a time.
+void row_step(Context& c, int way) {
+    unsigned n = chain_here(c), at = UiState::cursor_of(n);
+    const auto& chain = c.project.chain(n);
+    unsigned cursor = c.ui.fx_cursor[at];
+    if (cursor < chain.count() && plugin_slot(chain.slots[cursor])) {
+        unsigned entry = unsigned(chain.slots[cursor].params[0]);
+        const auto& panel = c.ui.plugin_panel;
+        if (entry >= max_plugins || panel.entry != entry || !panel.rows) return;
+        auto& row = c.ui.plugin_row[entry];
+        row = uint16_t(std::clamp<int>(row + way, 0, panel.rows - 1));
+        c.ui.plugin_panel.row = row;
+        c.plugin_panel_at = 0;
+        return;
+    }
+    if (cursor >= chain.count()) return; // the plus: none
+    unsigned count = effect_rows(chain.slots[cursor], n);
+    c.ui.fx_row[at] = uint8_t(std::clamp(int(std::min<unsigned>(c.ui.fx_row[at], count - 1)) + way, 0, int(count) - 1));
+}
+
+// The wheel: the effect in hand's rows (Minus / Plus pick the effect, as on the mixer's FX block); in the picker and
+// the sheet, their lists; on a plug-in's full page, its own.
 void wheel(Context& c, int delta) {
     auto& ui = c.ui;
     if (ui.fx_panel) { c.plugin_screen_input(ScreenKey::Wheel, delta); return; } // its full page's
@@ -247,10 +274,7 @@ void wheel(Context& c, int delta) {
         ui.sheet_row = uint8_t(std::clamp<int>(ui.sheet_row + delta, 0, int(rows) - 1));
         return;
     }
-    const auto& chain = c.project.chain(n);
-    unsigned last = std::min<unsigned>(chain.count(), chain.size - 1);
-    ui.fx_cursor[at] = uint8_t(std::clamp<int>(ui.fx_cursor[at] + delta, 0, int(last)));
-    ui.fx_row[at] = 0;
+    row_step(c, delta);
 }
 
 void push(Context& c) {
@@ -330,34 +354,24 @@ void soft(Context& c, int key) {
     mix_soft(c, key); // the MIX hub's row
 }
 
-// Minus / Plus: the device's other row of parameters; a plug-in's rows, one at a time.
+// Minus / Plus: the effect before or after, the plus after the last (the mixer's FX block's map, (b) step 6); in the
+// picker and the sheet, as the wheel; on a plug-in's full page, its own.
 void nudge(Context& c, int way) {
     if (c.ui.fx_panel) { c.plugin_screen_input(ScreenKey::Step, way); return; } // its full page's
-    unsigned n = chain_here(c), at = UiState::cursor_of(n);
-    const auto& chain = c.project.chain(n);
-    unsigned cursor = c.ui.fx_cursor[at];
-    if (cursor < chain.count() && plugin_slot(chain.slots[cursor])) {
-        unsigned entry = unsigned(chain.slots[cursor].params[0]);
-        const auto& panel = c.ui.plugin_panel;
-        if (entry >= max_plugins || panel.entry != entry || !panel.rows) return;
-        auto& row = c.ui.plugin_row[entry];
-        row = uint16_t(std::clamp<int>(row + way, 0, panel.rows - 1));
-        c.ui.plugin_panel.row = row;
-        c.plugin_panel_at = 0;
-        return;
-    }
-    unsigned rows = cursor < chain.count() ? effect_rows(chain.slots[cursor], n) : 2; // a KEY row after (roadmap P4)
-    c.ui.fx_row[at] = uint8_t(std::clamp(int(std::min<unsigned>(c.ui.fx_row[at], rows - 1)) + way, 0, int(rows) - 1));
+    if (c.ui.picker_open || c.ui.sheet_open) { wheel(c, way); return; }
+    if (c.ui.page == PageId::PadFx && c.track().engine != EngineKind::Sampler) return; // pad effects belong to a kit's pads
+    unsigned n = chain_here(c);
+    fx_door_step(c.ui, c.project.chain(n), n, way);
 }
 } // namespace
 
-// Erase tapped on a chain page (shell/erase_copy.h): the effect in focus out, as REMOVE. False on an empty slot or
-// with the picker open.
+// Erase tapped on a door to a chain (shell/erase_copy.h; a chain page, the mixer's FX block, Stage's FX): the effect
+// in focus out, as REMOVE. False on an empty slot or with the picker open.
 bool chain_erase(Context& c) {
     auto& ui = c.ui;
-    if (ui.picker_open) return false;
-    if (ui.page == PageId::PadFx && c.track().engine != EngineKind::Sampler) return false;
-    unsigned n = chain_here(c), at = UiState::cursor_of(n), cursor = ui.fx_cursor[at];
+    const int door = fx_door_chain(c.project, ui);
+    if (door < 0) return false;
+    unsigned n = unsigned(door), at = UiState::cursor_of(n), cursor = ui.fx_cursor[at];
     const auto& chain = c.project.chain(n);
     if (cursor >= chain.count()) return false;
     std::string name = effect_info(EffectKind(chain.slots[cursor].kind)).name;
@@ -370,13 +384,13 @@ bool chain_erase(Context& c) {
     return true;
 }
 
-// Shift + Erase on a chain page: the effect in focus again in the slot after it, its values and bypass too (the
+// Shift + Erase on a door to a chain: the effect in focus again in the slot after it, its values and bypass too (the
 // rest move along one); the cursor goes onto the copy. Not a plug-in, and not into a full chain.
 bool chain_copy(Context& c) {
     auto& ui = c.ui;
-    if (ui.picker_open) return false;
-    if (ui.page == PageId::PadFx && c.track().engine != EngineKind::Sampler) return false;
-    unsigned n = chain_here(c), at = UiState::cursor_of(n), cursor = ui.fx_cursor[at];
+    const int door = fx_door_chain(c.project, ui);
+    if (door < 0) return false;
+    unsigned n = unsigned(door), at = UiState::cursor_of(n), cursor = ui.fx_cursor[at];
     const auto& chain = c.project.chain(n);
     unsigned count = chain.count();
     if (cursor >= count) return false;
