@@ -165,7 +165,7 @@ public:
     void rename_project(const std::string& path, const std::string& name); // Rename on the file sheet
     void name_marker(unsigned bar);                         // Shift + Push on a marker
     void save_sound();                                      // Shift + Sample Select away from Sounds, synth tracks
-    void save_sample();                                     // Shift + Sample Select on a kit: the Name sheet for Save Sample
+    void save_sample();                                     // Shift + Sample Select on a kit: Save Sample, named after the pad's sample
     // Shift + Sample Select on Samples: the SAVE BANK sheet (which of the kit's filled banks go in one bank file), or
     // with one bank filled its Name sheet at once. save_bank_pick(): a bank's card, picked or not; save_bank_name():
     // SAVE (the banks picked) or WHOLE KIT (every filled bank), then the Name sheet.
@@ -222,6 +222,14 @@ public:
     std::string chop_file(const std::string& path) const; // the file a sample's chop goes into ("": none yet)
     unsigned free_unused_samples(); // roadmap P3, as the project is saved: slots nothing uses any more freed; how many
     bool restore_chop();      // the sample's chop (its WAV's slices, or changed here), whatever the pad's region; false: none
+    // Chop's B1 CANCEL (D14-A): the chop as Chop opened with it (chop_visit, taken as open() brings Chop up) put back,
+    // and its sample's chop as the WAV held it then: written back when this visit wrote it (a save on Chop). A chop
+    // Chop made on opening (`fresh`, the file had none) is then left out of the next save (chop_dropped). The undo
+    // step is the press's (the Chop scope). True when the slices changed.
+    struct ChopVisit { bool open = false, fresh = false; ChopState ui {}; SampleChop kept {}; };
+    ChopVisit chop_visit;
+    uint16_t chop_dropped = no_sample; // keep_chop writes no chop of Chop's for this sample (CANCEL on a fresh chop)
+    bool chop_cancel();
     void layer_load();        // Shift + B1 on Layers (roadmap P3): Samples, its Push onto the layer in hand
     void layer_clear();       // Shift + B2 on Layers: the layer in hand (2-4) taken off the pad
     void load_layer(const std::string& path, const std::string& name, uint32_t start = 0, uint32_t end = 0); // Push on Samples opened by layer_load()
@@ -783,7 +791,9 @@ public:
     void trim_moved(const FrameView& was); // a Trim or Chop handle moved: the view zoomed in keeps it in sight
     void chop_moved(const FrameView& was);
     bool exact_cut = false;                // the wheel's cut is where it goes (not pulled back by zero_cut)
-    unsigned chop_to_pads(SlicePlay play, bool pattern, unsigned bank = 0); // the slices onto pads, from the first free one from `bank` on, as `play` lays them; `pattern`: a pattern of them too; the pads laid
+    // The slices onto pads, from the first free one from `bank` on, as `play` lays them; `pattern`: a pattern of them
+    // too; the pads laid. `tapped`: B3's tap, no sheet seen (D10-C): the notice names what was laid, with the undo keys.
+    unsigned chop_to_pads(SlicePlay play, bool pattern, unsigned bank = 0, bool tapped = false);
     void follow_tempos(); // Follow on: each pad's own tempo, from its length as whole bars
     bool host_recording() const;                                       // a take is armed, cued or running
     // Input Config and Sample Record (parity phase 6, shell/sample_record.cpp).
@@ -850,7 +860,7 @@ public:
     void trim_sample();                                  // Shift + Pad 13: the last pad's region as a file of its own, one undo
     void extract_slice();                                // Chop, Shift + B1: the slice as a file, onto the next empty pad
     void stock_extract();                                // the stock app's (stock_sample_mode; shell/flatten_jobs.cpp)
-    void save_sample_as(const std::string& name);        // Save Sample's Name sheet, Done: the region as Samples/<name>.wav
+    void save_sample_as(const std::string& name);        // Save Sample (the stock app's Name sheet, Done): the region as Samples/<name>.wav
     // The browser's Push, Shift + pad; `start`, `end` (frames, end 0 the file's end): the trim sheet's, onto the pad.
     void load_file(const std::string& path, const std::string& name, bool next_empty, uint32_t start = 0, uint32_t end = 0);
     void files_landed();                                 // the library changed: made files onto their pads

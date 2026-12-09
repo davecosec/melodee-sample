@@ -400,6 +400,7 @@ void Shell::lights(SurfaceLights& lights, uint32_t now) {
     if (!stock_controls() && encoder_tick(enc, now)) menu_open(context_); // the encoder held: the MENU (shell/menu.h)
     if (!stock_controls() && history_tick(history_hold, now)) history_open(context_); // Shift + Minus held: the undo list (shell/history_list.h)
     mixer_view_tick(mixer_view, ui_, now); // the mixer's Plus / Minus held: the card or the strips (shell/mixer_channels.h)
+    if (to_pads_tick(ui_.to_pads_hold, now)) chop_to_pads_sheet(context_); // Chop's B3 held: TO PADS' sheet (shell/slices_to_pads.h)
     lesson_tick(context_, now); // a lesson: its kit loaded, or its last step done (shell/lesson_jobs.h)
     if (ui_.levels_sheet && ui_.track != ui_.levels_sheet_track) ui_.levels_sheet = 0; // 16 Levels' FILE or SET (shell/levels_keys.h): another track selected closes it
     if (ui_.colour_sheet && !ui_.colour_seq && ui_.track != ui_.colour_track) track_colour_button(context_, SurfaceButton::TopRight); // TRACK COLOUR: kept as it is

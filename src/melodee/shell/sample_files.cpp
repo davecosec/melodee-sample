@@ -9,7 +9,8 @@
 // - Extract (Shift + B1 on Chop): the slice in hand as a file ("NAME-Slice
 //   n"), onto the next empty pad. One undo.
 // - Save Sample (Shift + Sample Select on a kit): the region as
-//   Samples/<name>.wav, named on the Name sheet; the pad is left as it is.
+//   Samples/<NAME>.wav, named after the pad's sample (" 2" when taken); the
+//   pad is left as it is.
 // - Loading a file from the browser onto the last pad keeps the pad's
 //   settings (volume, tune, envelopes, filter ...; its region, loop point,
 //   Normalize and # Beats start again, as they belong to the old file);

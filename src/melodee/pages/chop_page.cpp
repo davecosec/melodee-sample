@@ -31,18 +31,23 @@
 // goes on; played to the end, no red. A take is one undo step.
 // Shift + B1 Extract (the slice as a file, onto the next empty pad), Shift +
 // B2 Split (the slice in two), Shift + B3 Merge (with the slice before);
-// Erase + pad takes a slice out (it joins the one before; slice 1 the one after). B3 TO PADS asks
-// how they play, as Simpler's Playback (cards POLY, MONO, THRU, KIT, starting on
-// the last pick, kept with the settings; the wheel moves, Push lays them, B1
-// BACK), then lays every slice onto pads from the first free one as regions
-// of the same file (MONO: one mute group; THRU: that, each on to the
-// region's end). The sheet's FROM pad is the first free one from pad 1 of the
-// bank it opens on (the kit's first free pad's); PAD BANK / SHIFT + PAD BANK
+// Erase + pad takes a slice out (it joins the one before; slice 1 the one after). B3 TO PADS
+// tapped lays every slice onto pads at once (D10-C), the way picked last, as
+// it is let go: from the first free pad on, as regions of the same file
+// (MONO: one mute group; THRU: that, each on to the region's end), the notice
+// naming how many, the first pad and the way, with the undo keys. B3 held
+// (shell/slices_to_pads.h to_pads_hold_ms) opens TO PADS' sheet: how they play,
+// as Simpler's Playback (cards POLY, MONO, THRU, KIT, starting on the last
+// pick, kept with the settings; the wheel moves, Push lays them, B1 BACK).
+// The FROM pad is the first free one from pad 1 of the bank the sheet opens
+// on (the kit's first free pad's), as a tap lays them; PAD BANK / SHIFT + PAD BANK
 // steps that bank while it is open (shell/slices_to_pads.h), the filled pads
 // skipped; none free from there, the cards stay and say so. The PATTERN card (Push turns it on or off, the cards stay)
 // writes a pattern of the slices too, as Live's Slice to New MIDI Track
-// (Context::chop_to_pads; one undo step with the pads); B1
-// drops the chop; B2 PREVIEW (CLEAN on Auto) turns off the slice heard once a
+// (Context::chop_to_pads; one undo step with the pads); B1 CANCEL puts
+// back the slices Chop opened with, and the WAV's when a save on Chop wrote
+// this visit's into it (D14-A, Context::chop_cancel; one undo step), then goes
+// back; every other way out keeps the cuts; B2 PREVIEW (CLEAN on Auto) turns off the slice heard once a
 // moved cut is still, its LED lit while on, kept with the settings; Zero Snap is
 // always on (every cut onto a zero crossing, shell/chop.h). Erase + Chop takes every cut out (one slice
 // again; on Manual pad 1 red for a new take); Push only lays TO PADS' cards.
@@ -135,10 +140,10 @@ void draw(Paint& p, const Snapshot& s) {
     if (s.ui.sheet_open && slices.count) frame(p, s, {{"BACK", "", ""}, -1, c, {KeyIcon::Back, KeyIcon::None, KeyIcon::None}}, h); // TO PADS' cards
     else if (s.ui.shift) frame(p, s, {{"EXTRACT", "SPLIT", "MERGE"}, -1, c}, h);
     else {
-        // B1 BACK (the cuts stay: Erase + Chop takes them out), CANCEL while CLEAN separates; B2 CLEAN on Auto,
-        // PREVIEW on the other types; each a toggle, its LED lit while on.
+        // B1 CANCEL: the slices as Chop opened with them (D14-A; while CLEAN separates, CLEAN called off); B2 CLEAN on
+        // Auto, PREVIEW on the other types; each a toggle, its LED lit while on.
         const bool auto_type = s.ui.chop_mode == ChopMode::Auto, clean = auto_type && !s.ui.chop_cleaning;
-        SoftKeys keys {{s.ui.chop_cleaning ? "CANCEL" : "BACK", clean ? "CLEAN" : auto_type ? "" : "PREVIEW", "TO PADS"}, 2, colour::text,
+        SoftKeys keys {{"CANCEL", clean ? "CLEAN" : auto_type ? "" : "PREVIEW", "TO PADS"}, 2, colour::text,
                        {KeyIcon::Back, KeyIcon::None, KeyIcon::Check}};
         if (clean) {
             keys.toggles = 2;
@@ -445,19 +450,34 @@ void soft(Context& c, int key) {
         return;
     }
     if (key == 0 && ui.chop_cleaning) { if (c.library) c.library->stop_stems(); return; } // CANCEL: CLEAN's stems called off
-    if (key == 0) c.back();
+    if (key == 0) { c.chop_cancel(); c.back(); } // CANCEL: the slices as on opening, and the file's (D14-A); then back
     if (key == 1 && ui.chop_mode == ChopMode::Auto) c.chop_clean_key();
     else if (key == 1) { // PREVIEW: a moved cut heard once it is still, or not; kept with the settings
         ui.settings.chop_preview = !ui.settings.chop_preview;
         if (c.store) c.store->save_settings(ui.settings.text());
         if (!ui.settings.chop_preview) ui.chop_heard_at = 0; // one due goes too
     }
-    if (key == 2 && ui.slices.count) { // asks: POLY, MONO, THRU or KIT, from the bank of the kit's first free pad
-        ui.sheet_open = true; ui.sheet_row = uint8_t(ui.settings.slice_play % unsigned(SlicePlay::Count));
-        ui.to_pads_bank = slices_start_bank(c.track().pads);
-    }
+    if (key == 2 && ui.slices.count) to_pads_press(ui.to_pads_hold, c.now); // a tap lays them as it is let go, held the sheet
 }
 } // namespace
+
+// B3 held on Chop: TO PADS' sheet asks POLY, MONO, THRU or KIT, from the bank of the kit's first free pad.
+void chop_to_pads_sheet(Context& c) {
+    auto& ui = c.ui;
+    if (ui.page != PageId::Chop || ui.sheet_open || !ui.slices.count || ui.ask != UiState::Ask::None || stock_sample_mode()) return;
+    ui.sheet_open = true; ui.sheet_row = uint8_t(ui.settings.slice_play % unsigned(SlicePlay::Count));
+    ui.to_pads_bank = slices_start_bank(c.track().pads);
+}
+
+// B3 tapped on Chop: the slices laid at once, the way picked last on the sheet, from the bank the sheet would open on;
+// then their sound, as the sheet's Push. None laid (no empty pad): Chop stays and the notice says why.
+void chop_to_pads_now(Context& c) {
+    auto& ui = c.ui;
+    if (ui.page != PageId::Chop || ui.sheet_open || !ui.slices.count || ui.ask != UiState::Ask::None || stock_sample_mode()) return;
+    const auto play = SlicePlay(ui.settings.slice_play % unsigned(SlicePlay::Count));
+    if (!c.chop_to_pads(play, ui.settings.slice_pattern, slices_start_bank(c.track().pads), true)) return;
+    c.open(PageId::Stage);
+}
 
 const PageSpec chop_page {draw, pad, wheel, push, soft, pick}; // Minus / Plus pick slices
 

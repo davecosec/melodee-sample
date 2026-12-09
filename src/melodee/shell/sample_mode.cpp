@@ -116,21 +116,25 @@ void chop_button(Context& c) {
     if (!kit_pad(c, "Chop")) return; // a pad with no sample, or a track that is not a kit: "Chop: no sample"
     if (c.refuse_instrument("Chop")) return;
     const auto& pad = c.pad();
+    bool fresh = c.chop_dropped == pad.sample; // CANCEL left the chop Chop made on opening: still not the file's
     if (ui.chop_sample != pad.sample || ui.chop_from != pad.start || ui.chop_to != pad.end) {
-        c.keep_chop(); // the slices left into their sample's WAV file, if they changed
+        c.keep_chop(); // the slices left into their sample's WAV file, if they changed (not a chop CANCEL left out)
         ui.chop_sample = pad.sample; ui.chop_from = pad.start; ui.chop_to = pad.end;
         ui.chop_slice = 0; ui.chop_zoom = 0; ui.chop_zoom_auto = false; ui.chop_focus = 0; ui.chop_fine = false; ui.chop_view = {}; ui.chop_heard_at = 0;
         ui.chop_hand.clear(); ui.slices.reverse = {}; // another region: none of the last one's hand cuts or reversed slices
-        if (!c.restore_chop()) { // as it was left, else cut afresh by the type picked last
+        fresh = !c.restore_chop();
+        if (fresh) { // as it was left, else cut afresh by the type picked last
             ui.chop_mode = ChopMode(ui.settings.chop_mode % unsigned(ChopMode::Count));
             if (stock_sample_mode()) ui.chop_mode = stock_chop_mode(stock_chop_type(ui.chop_mode, ui.chop_amount[size_t(ChopMode::Regions)]));
             stock_chop_of_pad(c, false);
             c.rechop();
         } else stock_chop_of_pad(c, true);
     }
+    c.chop_dropped = no_sample; // from here on, kept as any chop
     ui.chop_rechop_ok = false; // a new visit: a change under slice hits asks again (issue 24)
     ui.chop_held = stock_sample_mode(); // the stock app's Chop mode: on until Chop again or another mode
     c.open(PageId::Chop);
+    c.chop_visit.fresh = fresh; // B1 CANCEL: a chop made here goes into no file
 }
 
 // The stock app's 16 Levels on the kit (app_profile stock_levels): its type, the settings' scale and origin pad.

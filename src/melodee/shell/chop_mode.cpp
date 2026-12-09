@@ -288,7 +288,7 @@ void Context::keep_chop() {
             if (mode == 1) pad.stock_threshold = uint8_t(std::clamp(amount, 0, 100));
         }
     }
-    if (ui.chop_sample < sample_slots && ui.slices.count) {
+    if (ui.chop_sample < sample_slots && ui.slices.count && ui.chop_sample != chop_dropped) {
         const auto& kept = project.chops[ui.chop_sample];
         SampleChop now;
         now.from = ui.chop_from; now.to = ui.chop_to; now.mode = ui.chop_mode;
@@ -306,6 +306,36 @@ void Context::keep_chop() {
         }
     }
     write_chops();
+}
+
+namespace {
+bool same_chop(const SampleChop& a, const SampleChop& b) {
+    return a.from == b.from && a.to == b.to && a.mode == b.mode && a.amount == b.amount && a.slices.same(b.slices) && a.hand.same(b.hand);
+}
+} // namespace
+
+bool Context::chop_cancel() {
+    if (!chop_visit.open || ui.page != PageId::Chop) return false;
+    const ChopVisit entry = chop_visit;
+    chop_visit.open = false;
+    end_take();
+    const bool changed = !(chop_of(ui) == entry.ui);
+    if (changed) restore_chop(entry.ui);
+    const unsigned sample = entry.ui.sample;
+    if (sample < sample_slots) {
+        if (!same_chop(project.chops[sample], entry.kept)) { // a save on Chop wrote this visit's slices: the file's again
+            auto& kept = project.chops.edit(sample);
+            kept = entry.kept;
+            kept.unwritten = true; // none: its slices taken out of the file
+            write_chops();
+        }
+        if (entry.fresh) chop_dropped = uint16_t(sample); // made on opening: the next save writes none
+    }
+    if (changed) {
+        const unsigned n = entry.ui.slices.count;
+        undo_notice("Chop cancelled \xc2\xb7 " + std::to_string(n) + (n == 1 ? " slice" : " slices"), UiState::NoticeUndo::Changed);
+    }
+    return changed;
 }
 
 // Every chop not yet in its WAV file written there, on a thread of its own (a file is copied whole). A file that

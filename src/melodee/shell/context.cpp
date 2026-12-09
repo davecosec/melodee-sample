@@ -391,6 +391,8 @@ void Context::open(PageId page) {
     }
     if (page != ui.page) punch_release(); // a pad held over a page change would never let go
     if (page != ui.page && ui.page == PageId::Chop) for (unsigned n = 0; n < 16; ++n) slice_release(n); // and a slice hit held (issue 24)
+    if (page == PageId::Chop && ui.page != PageId::Chop) // a visit to Chop: what B1 CANCEL puts back (D14-A)
+        chop_visit = {true, false, chop_of(ui), ui.chop_sample < sample_slots ? project.chops[ui.chop_sample] : SampleChop {}};
     if (page != PageId::Stage && page != PageId::Chop) ui.chop_held = false; // the stock app's Chop mode ends with Sample mode
     if (page == PageId::Tracks || page == PageId::Sends) page = PageId::Mixer; // gone with the mixer (docs/MIXER_PLAN.md step 6)
     if (page != PageId::Stage && page != PageId::Plugins && page != PageId::Samples && page != PageId::Record)
@@ -1476,7 +1478,9 @@ void Context::save_sound() {
 }
 
 // Shift + Sample Select on a sampler track: the last pad's region as a WAV
-// file under the card's Samples, named on the Name sheet (save_sample_as()).
+// file under the card's Samples, named after the pad's sample as Trim Sample
+// names its file (D10-A; " 2" when taken), no Name sheet; RENAME in the
+// browser after. The stock app's asks for a name on its Name sheet.
 // Jobs that cut or read one region of one file have nothing to do on an instrument.
 bool Context::refuse_instrument(const char* job) {
     const auto& sound = pad();
@@ -1500,7 +1504,7 @@ void Context::save_sample() {
         ui.name.cursor = 0;
         return;
     }
-    open_name(NameTarget::Sample, ref.name, sizeof(project.name) - 1, false); // a file's name may run as long as a project's
+    save_sample_as(ref.name[0] ? std::string(ref.name) : std::string("SAMPLE"));
 }
 
 // Shift + Sample Select on the Samples browser: the SAVE BANK sheet, the
@@ -2518,7 +2522,7 @@ void Context::follow_tempos() {
 
 bool Context::host_recording() const { return host.recorder().state() != TakeRecorder::State::Idle; }
 
-unsigned Context::chop_to_pads(SlicePlay play, bool with_pattern, unsigned bank) {
+unsigned Context::chop_to_pads(SlicePlay play, bool with_pattern, unsigned bank, bool tapped) {
     auto& t = track();
     uint32_t frames = ui.chop_sample < sample_slots ? project.samples[ui.chop_sample].frames : 0;
     if (!frames || (play == SlicePlay::Kit && !library)) return 0;
@@ -2553,7 +2557,7 @@ unsigned Context::chop_to_pads(SlicePlay play, bool with_pattern, unsigned bank)
         edit.pads_after.emplace_back(uint8_t(pad), pad_state(t, pad));
     };
     unsigned pad = first, laid = 0;
-    std::string said;
+    std::string said, written; // written: the pattern's name, when one was
     if (play == SlicePlay::Kit) { // one pad a sound, kicks first; the hats in one mute group
         const unsigned from = chop_cut_slot(); // with CLEAN on: the sounds and the pads from the DRUMS stem
         const auto loaded = library->slot(from);
@@ -2605,11 +2609,22 @@ unsigned Context::chop_to_pads(SlicePlay play, bool with_pattern, unsigned bank)
             sync_pattern(ui.track, target);
             if (target != t.pattern % pattern_count) { edit.pattern_was = int16_t(t.pattern % pattern_count); pick(ui.track, target, LaunchAt::NextBar); }
             const unsigned bars = made.length / std::max(1u, project.bar_ticks(target));
-            said += (said.empty() ? "" : "; ") + std::string("P") + std::to_string(target + 1) + ": " + std::to_string(made.events.size()) +
+            written = pattern_name(target);
+            said += (said.empty() ? "" : "; ") + written + ": " + std::to_string(made.events.size()) +
                     (made.events.size() == 1 ? " note, " : " notes, ") + std::to_string(bars) + (bars == 1 ? " bar" : " bars");
         } else said += (said.empty() ? "" : "; ") + std::string("No empty pattern for the slices");
     }
     if (laid) edits.push(std::move(edit));
+    if (tapped && laid) { // "12 slices · B01 · POLY · A2": what was laid where, the way picked last
+        char label[4];
+        pad_label(first, label);
+        std::string text = std::to_string(laid) + (play == SlicePlay::Kit ? (laid == 1 ? " sound" : " sounds") : (laid == 1 ? " slice" : " slices"))
+                         + " \xc2\xb7 " + label + " \xc2\xb7 " + slice_play_name(play);
+        if (!written.empty()) text += " \xc2\xb7 " + written;
+        else if (with_pattern) text += ", no empty pattern";
+        undo_notice(text, UiState::NoticeUndo::Changed);
+        return laid;
+    }
     if (!said.empty()) notice(said);
     return laid;
 }

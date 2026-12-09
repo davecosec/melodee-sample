@@ -3122,9 +3122,26 @@ const Preview previews[] {
          s.ui.name.start(NameTarget::Sound, "PLUCK", name_length - 1, true);
          s.ui.name.digits = true; s.ui.name.insert(' '); s.ui.name.pad(1, s.now - 2000);
      }},
-    {"savesample", [](Shell&, Snapshot& s) { // Shift + Sample Select on a kit: Save Sample's Name sheet
+    {"savesample", [](Shell&, Snapshot& s) { // Shift + Sample Select on a kit: saved at once, named after the pad's sample (D10-A)
          on_stage(s, 3, 0, 0); s.sample = break_sample();
-         s.ui.name.start(NameTarget::Sample, "BREAK", name_length - 1, false);
+         std::snprintf(s.ui.notice, sizeof(s.ui.notice), "Saved BREAK 2"); s.ui.notice_at = s.now;
+     }},
+    {"choptopads", [](Shell&, Snapshot& s) { // Chop's B3 tapped: the slices laid with the last choice, Stage, and Undo beside it (D10-C)
+         on_stage(s, 3, 0, 0); s.sample = break_sample();
+         undo_said(s, "12 slices \xc2\xb7 B01 \xc2\xb7 POLY \xc2\xb7 A2", UiState::NoticeUndo::Changed);
+     }},
+    {"chopcancelled", [](Shell&, Snapshot& s) { // Chop's B1 CANCEL: the slices as on entry, the WAV too (D14-A)
+         on_stage(s, 3, 0, 0); s.sample = break_sample();
+         undo_said(s, "Chop cancelled \xc2\xb7 12 slices", UiState::NoticeUndo::Changed);
+     }},
+    {"takereplaced", [](Shell&, Snapshot& s) { // a take onto a pad that had a sound: its settings gone to the defaults, said
+         s.ui.page = PageId::Record; s.ui.track = 3;
+         auto& in = s.ui.settings.input;
+         in.source = InputSource::Rear; in.length = 2 + 3; in.threshold = -30;
+         s.ui.rec_pad = 16; s.ui.rec_track = 3; s.take.level = 0.2f;
+         s.take.state = uint8_t(TakeRecorder::State::Idle); s.take.length = 4 * 88200; s.take.frames = 4 * 88200;
+         for (unsigned c = 0; c < 128; ++c) s.take.peaks[c] = uint8_t(std::clamp((c % 22 < 3 ? 0.9 : 0.5) * (c < 4 ? 0.1 : 1.0), 0.0, 1.0) * 255);
+         undo_said(s, "Take on B01, 3 cuts, pad reset", UiState::NoticeUndo::Changed);
      }},
     {"nameproject", [](Shell&, Snapshot& s) { // Save on a project with no file yet: a name first (QUICKSTART.md)
          s.ui.page = PageId::Project; s.playing = true; s.ui.project_cursor = 4;

@@ -325,7 +325,7 @@ void Shell::button(Button b, bool pressed) {
     // mixer's FX block (a tap switches the lit effect: shell/mute_mode.h), and the mixer's Minus / Plus (held, the
     // strips or the card: shell/mixer_channels.h).
     const bool release_acts = b == Button::Erase || b == Button::WheelPush || (b == Button::Mute && mixer_fx_lit(ui_))
-                           || ((b == Button::Minus || b == Button::Plus) && mixer_view.down);
+                           || ((b == Button::Minus || b == Button::Plus) && mixer_view.down) || (b == Button::TopRight && ui_.to_pads_hold.down);
     if ((!pressed && !release_acts) || b == Button::Shift || ((b == Button::Minus || b == Button::Plus) && ui_.shift)) { press(b, pressed); return; }
     PageEdit step(context_, b, false);
     press(b, pressed);
@@ -344,6 +344,10 @@ void Shell::press(Button b, bool pressed) {
     }
     if (b == Button::Minus && !pressed && history_hold.down) { // Shift + Minus let go: a tap undoes one step
         if (history_release(history_hold)) context_.undo();
+        return;
+    }
+    if (b == Button::TopRight && !pressed && ui.to_pads_hold.down) { // Chop's B3 let go: a tap lays the slices (shell/slices_to_pads.h)
+        if (to_pads_release(ui.to_pads_hold)) chop_to_pads_now(context_);
         return;
     }
     if ((b == Button::Minus || b == Button::Plus) && !pressed && mixer_view.down && (b == Button::Plus) == (mixer_view.way > 0)) {

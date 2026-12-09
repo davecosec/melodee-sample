@@ -212,6 +212,7 @@ void Context::restore_chain(unsigned n, const Chain& value) {
 }
 
 void Context::restore_chop(const ChopState& c) {
+    chop_dropped = no_sample; // an undo or redo of Chop's slices: kept as they come back
     ui.slices = c.slices; ui.chop_hand = c.hand; ui.chop_mode = ChopMode(c.mode); ui.chop_slice = c.slice; ui.chop_amount = c.amount;
     ui.chop_sample = c.sample; ui.chop_from = c.from; ui.chop_to = c.to;
     ui.chop_take_at = 0; ui.chop_more = false;

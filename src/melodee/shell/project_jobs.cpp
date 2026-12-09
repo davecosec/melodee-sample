@@ -52,10 +52,19 @@ void Context::load_kit_file(const std::string& path, const std::string& name, bo
     notice("Loading kit from " + name);
 }
 
+namespace {
+// A kit with no pad filled: LOAD KIT has nothing there to replace, so it skips its sheet (D10-B).
+bool kit_empty(const Track& t) {
+    for (auto n : kit_bank_pads(t)) if (n) return false;
+    return true;
+}
+} // namespace
+
 void Context::load_kit(const Project& from, const std::string& name) {
     int k = kit_track(from);
     if (k < 0) { notice("No kit in " + name); return; }
     if (ui.recording) { notice("Load Kit: not in a take"); return; }
+    if (kit_ask && track().engine == EngineKind::Sampler && kit_empty(track())) kit_ask = false; // an empty kit: as WHOLE KIT
     if (kit_ask && track().engine == EngineKind::Sampler) { // the LOAD KIT sheet: its filled banks, the bank in view gets the first
         kit_ask = false;
         kit_held = std::make_unique<Project>(from);
@@ -143,7 +152,7 @@ void Context::load_bank_file(const std::string& path, const std::string& name) {
 }
 
 // A bank file of several banks (Save Bank's SAVE with banks picked): the LOAD KIT sheet, each of its banks going into
-// the bank it was saved from, as WHOLE KIT would put them.
+// the bank it was saved from, as WHOLE KIT would put them. On an empty kit no sheet: loaded so at once (D10-B).
 void Context::load_bank_set(std::unique_ptr<BankSet> set, const std::string& name) {
     if (track().engine != EngineKind::Sampler) { notice("Load Bank: kit tracks"); return; }
     if (ui.recording) { notice("Load Bank: not in a take"); return; }
@@ -154,6 +163,7 @@ void Context::load_bank_set(std::unique_ptr<BankSet> set, const std::string& nam
     sheet.pads = bank_set_pads(*set);
     for (unsigned b = 0; b < sampler_banks; ++b) if (sheet.pads[b]) sheet.into[b] = int8_t(b);
     banks_held = std::move(set);
+    if (kit_empty(track())) { load_kit_banks(true); return; }
     ui.sheet_open = true;
     ui.sheet_row = 0; // LOAD
 }
