@@ -931,6 +931,12 @@ std::vector<uint8_t> PluginRack::state(unsigned entry) const {
     return {static_cast<const uint8_t*>(block.getData()), static_cast<const uint8_t*>(block.getData()) + block.getSize()};
 }
 
+bool PluginRack::holds(unsigned entry) const {
+    if (entry >= max_plugins) return false;
+    std::lock_guard<std::mutex> held(lock);
+    return !entries[entry].path.empty();
+}
+
 void PluginRack::restore(unsigned entry, std::vector<uint8_t> state) {
     if (entry >= max_plugins) return;
     std::lock_guard<std::mutex> held(lock);

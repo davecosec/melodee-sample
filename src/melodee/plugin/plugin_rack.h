@@ -98,6 +98,9 @@ public:
     std::string reload_notice();
     // One entry's state as it is now, as states() gives it.
     std::vector<uint8_t> state(unsigned entry) const;
+    // Whether sync() named a plug-in for `entry` (loaded, loading, failed or asleep): what an edit that no longer uses it
+    // lets go of at the next sync() (Context::keep_let_go).
+    bool holds(unsigned entry) const;
     // Undo or redo of a plug-in replaced (shell/plugin_jobs.cpp): the entry opened again at the next sync() with
     // `state`, whichever plug-in the project names for it then.
     void restore(unsigned entry, std::vector<uint8_t> state);

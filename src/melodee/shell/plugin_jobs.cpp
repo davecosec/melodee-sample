@@ -31,6 +31,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <cstring>
 #include <cstdio>
 #include <filesystem>
 #include <memory>
@@ -198,6 +199,50 @@ void Context::swap_plugin(Edit& e, bool after) {
     if (!plugins) return;
     plugins->restore(entry, after ? swap.state_after : swap.state_before);
     plugins->sync(project, plugins_asleep());
+}
+
+// Before each sync(): a plug-in the rack holds that nothing in the project uses any more is let go at that sync, and
+// its state with it. When an edit was kept since the last look, that edit is what let it go (an effect erased, a track
+// or kit pad cleared): the state goes into it, so undo opens the plug-in again as it was heard. A project opened, an
+// undo or a redo keeps nothing here.
+void Context::keep_let_go() {
+    if (edits.pushes == let_go_pushes) return;
+    let_go_pushes = edits.pushes;
+    Edit* e = edits.latest();
+    if (!e || !plugins) return;
+    for (unsigned n = 0; n < max_plugins; ++n) {
+        if (!plugins->holds(n) || plugin_used_by(project, n)) continue;
+        if (std::any_of(e->kept_plugins.begin(), e->kept_plugins.end(), [n](const KeptPlugin& k) { return k.entry == n; })) continue;
+        KeptPlugin kept;
+        kept.entry = uint8_t(n);
+        kept.ref = project.plugins[n];
+        kept.state = plugins->state(n);
+        const size_t bytes = sizeof(KeptPlugin) + kept.state.size();
+        e->kept_plugins.push_back(std::move(kept));
+        edits.grew(bytes);
+    }
+}
+
+// Undo (`after` false, once the edit's users are back): each plug-in it let go of opens again with its state, while its
+// entry still names the same plug-in. Redo (`after` true, before the edit is made again): each one's state as heard
+// now, for the next undo.
+void Context::restore_let_go(Edit& e, bool after) {
+    if (!plugins || e.kept_plugins.empty()) return;
+    bool restored = false;
+    for (auto& k : e.kept_plugins) {
+        const auto& ref = project.plugins[k.entry % max_plugins];
+        if (std::strcmp(ref.path, k.ref.path) != 0 || ref.id != k.ref.id) continue; // the entry holds another plug-in now
+        if (after) {
+            if (!plugins->holds(k.entry)) continue;
+            const size_t was = k.state.size();
+            k.state = plugins->state(k.entry);
+            if (k.state.size() > was) edits.grew(k.state.size() - was); // edits.redo() made it the newest again
+            continue;
+        }
+        plugins->restore(k.entry, k.state);
+        restored = true;
+    }
+    if (restored) plugins->sync(project, plugins_asleep());
 }
 
 void Context::set_plugin_param(int32_t id, int value) {
@@ -402,6 +447,7 @@ void Context::plugins_tick(uint32_t at) {
     if (library) plugins->set_card(library->card()); // the card's top folder, as the sample library found it
     split_shared_plugins();
     if (stock_knob_fx()) stock_vst_tick(); // Purist's Knob FX on a card VST2 effect (phase 9)
+    keep_let_go(); // before sync() lets go of what an edit no longer uses
     plugins->sync(project, plugins_asleep());
     delete_tick(*this); // the picker listed again once a plug-in is deleted (shell/delete_jobs.h)
     // The web page installed or deleted a plug-in: an open picker lists again, its cursor on the plug-in it was on.

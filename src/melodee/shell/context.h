@@ -287,6 +287,11 @@ public:
     void commit_edit(Edit&& edit);                                    // as it is after; kept if anything changed
     void apply_edit(const Edit& edit, bool after);
     void swap_plugin(Edit& edit, bool after); // a plug-in replaced, undone or done again (shell/plugin_jobs.cpp)
+    // Plug-ins the newest edit let go of, their states kept in it before sync() lets them go (shell/plugin_jobs.cpp);
+    // undone, each opens again with its state, and done again, its state is taken once more.
+    void keep_let_go();
+    void restore_let_go(Edit& edit, bool after);
+    unsigned let_go_pushes = 0; // History::pushes when keep_let_go() last looked
     void restore_song(const Song& value);
     void restore_motion(const TrackMotion& value); // a track's patterns' motion as it was (an effect moved or removed)
     TrackMotion track_motion(unsigned track) const;

@@ -2213,6 +2213,7 @@ void Context::undo() {
     if (!e) { notice("Nothing to undo"); return; }
     apply_edit(*e, false);
     swap_plugin(*e, false);
+    restore_let_go(*e, false); // the plug-ins it let go of, as they were heard
     usage.undo(now, false, e->what, ui.page);
     notice("Undo " + e->what);
 }
@@ -2226,6 +2227,7 @@ void Context::redo() {
     if (const Edit* next = edits.next(); next && edit_covers(*next)) { ask_unfreeze(edit_track(*next)); return; } // freeze plan F2c
     Edit* e = edits.redo();
     if (!e) { notice("Nothing to redo"); return; }
+    restore_let_go(*e, true); // their states as heard now, before it lets go of them again
     apply_edit(*e, true);
     swap_plugin(*e, true);
     usage.undo(now, true, e->what, ui.page);

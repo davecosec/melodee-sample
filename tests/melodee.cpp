@@ -12812,6 +12812,40 @@ void deep_freeze_f2d() {
         for (int n = 0; n < 100; ++n) big.push(preset_edit("P", 0, 0, was, now, std::vector<uint8_t>(size_t(1) << 20)));
         CHECK(big.size() < 64 && big.size() > 56 && big.bytes() <= History::budget);
     }
+    // A plug-in effect erased (or a track or kit pad cleared): the next sync lets the entry go and its state with it.
+    // Context::keep_let_go puts that state into the edit first (History::grew counts it), and undo hands it back
+    // (Context::restore_let_go, PluginRack::restore): the plug-in opens again as it was heard, not at its defaults.
+    {
+        PluginPlan p;
+        p.path = "Valhalla.vst3"; p.status = PluginStatus::Ready; p.rate = 48000;
+        const std::vector<uint8_t> heard(4096, 5);
+        History h;
+        h.push(Edit{}); // the erase
+        Edit* erased = h.latest();
+        const size_t before = h.bytes();
+        KeptPlugin kept;
+        kept.entry = 4;
+        std::snprintf(kept.ref.path, plugin_path_length, "Valhalla.vst3");
+        kept.state = heard; // PluginRack::state, taken before sync()
+        erased->kept_plugins.push_back(kept);
+        h.grew(sizeof(KeptPlugin) + heard.size());
+        CHECK(h.bytes() == before + sizeof(KeptPlugin) + heard.size() && edit_bytes(*erased) >= heard.size());
+        CHECK(plan_plugin(p, "", 0, false, 48000, true) == PluginStep::Unload && p.state.empty() && p.path.empty());
+        Edit* undone = h.undo();
+        CHECK(undone && undone->kept_plugins.size() == 1 && undone->kept_plugins[0].entry == 4);
+        p.state = undone->kept_plugins[0].state; p.reload = true; // PluginRack::restore
+        CHECK(plan_plugin(p, "Valhalla.vst3", 0, false, 48000, false) == PluginStep::Load && p.state == heard);
+        // Without the kept state (as before): the same entry used again loads at the plug-in's defaults.
+        PluginPlan bare;
+        bare.path = "Valhalla.vst3"; bare.status = PluginStatus::Ready; bare.rate = 48000; bare.state = heard;
+        CHECK(plan_plugin(bare, "", 0, false, 48000, true) == PluginStep::Unload);
+        CHECK(plan_plugin(bare, "Valhalla.vst3", 0, false, 48000, false) == PluginStep::Load && bare.state.empty());
+        // grew() keeps to the budget, dropping the oldest steps.
+        History full;
+        for (int n = 0; n < 8; ++n) full.push(Edit{});
+        full.grew(History::budget + 1);
+        CHECK(full.size() == 1 && full.bytes() > History::budget);
+    }
     std::puts("deep freeze ok");
 }
 
