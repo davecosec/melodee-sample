@@ -231,12 +231,22 @@ void set_presets_folder(UiState& ui, const std::string& folder) {
 }
 // A preset into a plug-in, however it was picked: its name kept with the project (shown again when it is opened), the
 // project changed (the plug-in's state, saved with it, now holds it) and, with Send program change, out on MIDI as
-// `place` in the list, unless it came in by MIDI (`send` false: never sent back).
-void take_program(Context& c, unsigned entry, const PluginProgram& p, unsigned place, bool send) {
+// `place` in the list, unless it came in by MIDI (`send` false: never sent back). Picked here (`keep`): one undo
+// step holding the plug-in's state before it (history.h preset_edit); a program in by MIDI keeps none.
+void take_program(Context& c, unsigned entry, const PluginProgram& p, unsigned place, bool send, bool keep) {
+    keep = keep && entry < max_plugins && c.project.plugins[entry].used() && c.plugins->status(entry) == PluginStatus::Ready;
+    PluginRef before;
+    std::vector<uint8_t> state;
+    if (keep) {
+        c.close_gesture(); // a pot's turns just made: their own step, before this one
+        before = c.project.plugins[entry];
+        state = c.plugins->state(entry);
+    }
     c.plugins->select_program(entry, p.index);
     if (entry < max_plugins)
         std::snprintf(c.project.plugins[entry].preset, sizeof(c.project.plugins[0].preset), "%s", program_key(p).c_str());
     c.dirty = true;
+    if (keep) c.edits.push(preset_edit(p.name, c.ui.track, entry, before, c.project.plugins[entry], std::move(state)));
     if (send) c.send_program(entry, place);
 }
 } // namespace
@@ -270,7 +280,7 @@ void Context::choose_plugin_program(int index) {
     if (!plugins) return;
     auto programs = plugins->programs(ui.presets_entry);
     if (index < 0 || size_t(index) >= programs.list.size()) return;
-    take_program(*this, ui.presets_entry, programs.list[size_t(index)], unsigned(index), true);
+    take_program(*this, ui.presets_entry, programs.list[size_t(index)], unsigned(index), true, true);
 }
 
 void Context::push_plugin_preset() {
@@ -304,7 +314,7 @@ void Context::pick_plugin_program(unsigned entry, int program) {
     const auto programs = plugins->programs(entry);
     for (size_t n = 0; n < programs.list.size(); ++n) {
         if (programs.list[n].index != program) continue;
-        take_program(*this, entry, programs.list[n], unsigned(n), true);
+        take_program(*this, entry, programs.list[n], unsigned(n), true, true);
         return;
     }
 }
@@ -326,7 +336,7 @@ void Context::midi_program(uint16_t tracks, unsigned place) {
         if (!((entries >> e) & 1)) continue;
         const auto programs = plugins->programs(e);
         if (place < programs.list.size()) {
-            take_program(*this, e, programs.list[place], place, false); // in by MIDI: not sent back
+            take_program(*this, e, programs.list[place], place, false, false); // in by MIDI: not sent back, no undo step
             said = "Program " + std::to_string(place + 1) + ": " + programs.list[place].name;
         } else if (said.empty()) {
             said = programs.list.empty() ? (programs.finding ? "Looking for presets" : "No presets in this plug-in")

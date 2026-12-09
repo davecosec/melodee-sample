@@ -12731,6 +12731,33 @@ void deep_freeze_f2d() {
         std::snprintf(replaced.plugin->before.name, sizeof(PluginRef::name), "Surge XT");
         CHECK(replaced.plugin->before.used() == false && std::string(replaced.plugin->before.name) == "Surge XT");
     }
+    // A preset loaded (shell/plugin_jobs.cpp take_program): one undo step with the same plug-in on both sides, the
+    // preset's name before and after, and the state before the load; undo reloads the same path with that state.
+    {
+        PluginRef was, now;
+        std::snprintf(was.path, plugin_path_length, "Surge XT.clap"); std::snprintf(was.name, sizeof(PluginRef::name), "Surge XT");
+        std::snprintf(was.preset, sizeof(PluginRef::preset), "Pad 1");
+        now = was;
+        std::snprintf(now.preset, sizeof(PluginRef::preset), "Lead 2");
+        History h;
+        h.push(preset_edit("Lead 2", track_count + 2, max_plugins + 3, was, now, std::vector<uint8_t>(32768, 9)));
+        const Edit* step = h.last();
+        CHECK(step && step->what == "Load preset Lead 2" && step->track == 2 && step->plugin && step->plugin->entry == 3);
+        CHECK(std::string(step->plugin->before.preset) == "Pad 1" && std::string(step->plugin->after.preset) == "Lead 2");
+        CHECK(std::string(step->plugin->before.path) == std::string(step->plugin->after.path));
+        CHECK(step->plugin->state_before.size() == 32768 && step->plugin->state_after.empty());
+        CHECK(h.bytes() >= 32768 && h.bytes() < 32768 + 4096); // the state is what it costs
+        Edit* undone = h.undo();
+        CHECK(undone && undone->plugin && undone->plugin->state_before.size() == 32768 && !h.can_undo() && h.can_redo());
+        PluginPlan p;
+        p.path = "Surge XT.clap"; p.status = PluginStatus::Ready; p.rate = 48000;
+        p.state = undone->plugin->state_before; p.reload = true; // PluginRack::restore
+        CHECK(plan_plugin(p, "Surge XT.clap", 0, false, 48000, true) == PluginStep::Load && p.state.size() == 32768);
+        // The 64 MB budget: preset loads of a 1 MB state (Surge XT's largest patches) keep about 64 steps, the newest.
+        History big;
+        for (int n = 0; n < 100; ++n) big.push(preset_edit("P", 0, 0, was, now, std::vector<uint8_t>(size_t(1) << 20)));
+        CHECK(big.size() < 64 && big.size() > 56 && big.bytes() <= History::budget);
+    }
     std::puts("deep freeze ok");
 }
 

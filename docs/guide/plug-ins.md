@@ -158,6 +158,8 @@ first page under **B1**, and Stage moves there as soon as the plug-in is open
 stays open, so you can play each preset in turn. **K1**–**K3** still set
 the three parameters shown on **EDIT**. **B1** goes back. Push the encoder on
 Stage's **PRESETS** page, or press **SHIFT** + **B2**, to open the same list.
+Each preset load is one undo step: **SHIFT** + **−** (undo) brings back the
+sound before it, edits made by hand included, after the plug-in opens again.
 
 ![Plug-in presets](../images/screens/pluginpresets.png)
 

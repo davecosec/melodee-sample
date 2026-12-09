@@ -211,6 +211,22 @@ struct Edit {
     size_t bytes = 0;                                      // what it holds, as History counted it when kept (edit_bytes)
 };
 
+// A preset loaded into a plug-in (shell/plugin_jobs.cpp): one undo step, kept as a plug-in replace keeps one, with the
+// same plug-in on both sides: the entry with the preset's name before and after, and the plug-in's state before the
+// load. Undo opens the plug-in again with that state (Context::swap_plugin), edits made by hand included.
+inline Edit preset_edit(const std::string& preset, unsigned track, unsigned entry, const PluginRef& before, const PluginRef& after,
+                        std::vector<uint8_t> state) {
+    Edit e;
+    e.what = "Load preset " + preset;
+    e.track = uint8_t(track % track_count);
+    e.plugin = std::make_unique<PluginSwap>();
+    e.plugin->entry = uint8_t(entry % max_plugins);
+    e.plugin->before = before;
+    e.plugin->after = after;
+    e.plugin->state_before = std::move(state);
+    return e;
+}
+
 // The memory an edit holds: itself and the copies it keeps, their notes, Motion and plug-in states included. Counted
 // once, when it is kept (a take that grows its edit afterwards is not counted again).
 inline size_t pattern_bytes(const Pattern& p) {
