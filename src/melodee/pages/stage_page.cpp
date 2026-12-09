@@ -40,6 +40,7 @@
 #include "melodee/shell/zoom_view.h"
 #include "melodee/ui/waveform.h"
 #include "melodee/ui/widgets.h"
+#include "melodee/shell/free_length.h"
 #include "melodee/shell/pattern_name.h"
 #include <algorithm>
 #include <cmath>
@@ -850,12 +851,16 @@ void glyph_hint(Paint& p, float cy, const juce::String& words, bool armed) {
     }
     p.text(words, 0, cy + 12, zone::width, 14, caps_text(armed ? colour::rec : colour::sec), juce::Justification::centred);
 }
+// An audio pattern with no take: what Seq Record and Play do to it, one pass or bar by bar (D13-B).
+juce::String records_hint(const Snapshot& s) {
+    return "RECORDS " + juce::String(pattern_name(s.track().pattern)) + (audio_take_free(s) ? " BAR BY BAR" : " ONCE");
+}
 void region_picture(Paint& p, const Snapshot& s, const StagePage& page) {
     const auto& r = s.pattern.audio;
     auto c = colour_of(s);
     const float h = 92;
     take_frame(p, s, h);
-    if (!r.used()) { glyph_hint(p, take_y + h / 2 - 8, "RECORDS P" + juce::String(s.track().pattern + 1) + " ONCE", false); return; }
+    if (!r.used()) { glyph_hint(p, take_y + h / 2 - 8, records_hint(s), false); return; }
     const float w = take_span(s, r);
     region_wave(p, s, r, take_x + 2, take_y + 2, w - 4, h - 4, c);
     if (page.kind == StageKind::Fades || page.kind == StageKind::Clip) {
@@ -917,7 +922,7 @@ void input_picture(Paint& p, const Snapshot& s) {
     } else if (r.used()) {
         region_wave(p, s, r, take_x + 2, take_y + 2, take_span(s, r) - 4, h - 4, c);
     } else {
-        glyph_hint(p, take_y + h / 2 - 8, "RECORDS P" + juce::String(s.track().pattern + 1) + " ONCE", false);
+        glyph_hint(p, take_y + h / 2 - 8, records_hint(s), false);
     }
     // The input's level, left over right; recording, which bar of how many.
     const float my = take_y + h + 10;
@@ -927,9 +932,10 @@ void input_picture(Paint& p, const Snapshot& s) {
         p.fill(px, sy, pw, 3, colour::line, 1.5f);
         if (level > 0) p.fill(px, sy, pw * level, 3, c, 1.5f);
     }
-    if (running) {
+    if (running) { // a Free take counts its bars without an end (D13-B)
         const unsigned bar = std::max(1u, s.project.bar_ticks(s.track().pattern)), bars = std::max(1u, (length + bar - 1) / bar);
-        juce::String where = "BAR " + juce::String(std::min(bars, s.position % length / bar + 1)) + " OF " + juce::String(bars);
+        juce::String where = "BAR " + juce::String(std::min(bars, s.position % length / bar + 1));
+        if (!s.ui.free_growing) where += " OF " + juce::String(bars);
         auto style = plain(colour::rec, type::small, Weight::Bold);
         float ww = p.width(where, style);
         p.text(where, px + pw - ww, my + 12, ww + 1, 14, style);
@@ -1179,9 +1185,11 @@ void draw(Paint& p, const Snapshot& s) {
         const auto& panel = s.ui.plugin_panel;
         h.left.push_back(pill(Icon::Chip, juce::String(panel.load / 10) + " %", panel.load > 700 ? colour::amber : colour::mid));
     } else if (t.is_audio() && t.used()) { // freeze plan F3: the pattern in hand and its bars; red armed, filled recording
-        const unsigned bar = std::max(1u, s.project.bar_ticks(s.track().pattern)), bars = std::max(1u, (s.pattern.length + bar - 1) / bar);
-        juce::String name = juce::String(pattern_name(t.pattern)) + juce::String::fromUTF8(" \xc2\xb7 ") + juce::String(bars)
-                          + (bars == 1 ? " BAR" : " BARS");
+        // An empty Free one, or one a take grows now, says FREE (D13-B); one that takes the length of its sequence's, that.
+        const unsigned bar = std::max(1u, s.project.bar_ticks(s.track().pattern));
+        const unsigned shown = std::max<uint32_t>(free_shown(s.pattern, s.ui.column_ticks), 1), bars = std::max(1u, (shown + bar - 1) / bar);
+        juce::String name = juce::String(pattern_name(t.pattern)) + juce::String::fromUTF8(" \xc2\xb7 ")
+                          + (audio_take_free(s) ? juce::String("FREE") : juce::String(bars) + (bars == 1 ? " BAR" : " BARS"));
         const bool mine = s.ui.audio_rec_track == int(s.ui.track % track_count);
         if ((mine || s.ui.rec_armed) && !s.ui.audio_rec_running && !s.ui.recording && s.pattern.audio.used())
             name += juce::String::fromUTF8(" \xc2\xb7 REPLACES"); // armed: the take goes over the one it has (step 10)

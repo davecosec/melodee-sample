@@ -206,7 +206,7 @@ void loop_sheet_key(Context& c, unsigned key) {
     case LoopJob::Commit: case LoopJob::CommitNote: commit_loop(c, loop, job == LoopJob::CommitNote); return; // says why when it cannot
     default: break;
     }
-    if (!loop_job_can(job, v, commit_pad(c.track()) >= 0)) return; // dim on the sheet: nothing to do
+    if (!loop_job_can(job, v, commit_to(c.track(), !c.takes_folder().empty()))) return; // dim on the sheet: nothing to do
     if (job == LoopJob::Toggle) looper_do(c, Do::Toggle, loop);              // on the boundary; again cancels
     else if (job == LoopJob::Clear) ask(c, UiState::Ask::ClearLoop, int(loop));
     else if (job == LoopJob::Now) looper_do(c, loop_going(v) ? Do::Halt : Do::Now, loop); // a take closes on its whole bars

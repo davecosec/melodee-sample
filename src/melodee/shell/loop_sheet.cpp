@@ -10,11 +10,13 @@ bool loop_going(const Looper::View& v) {
     return v.state == S::Armed || v.state == S::Recording || v.state == S::Playing || v.state == S::Overdub;
 }
 
-bool loop_job_can(LoopJob job, const Looper::View& v, bool can_commit) {
+bool loop_job_can(LoopJob job, const Looper::View& v, CommitTo to) {
     bool audio = v.length > 0;
+    bool still = audio && (v.state == S::Playing || v.state == S::Stopped);
     switch (job) {
     case LoopJob::Back: return true;
-    case LoopJob::Commit: case LoopJob::CommitNote: return can_commit && audio && (v.state == S::Playing || v.state == S::Stopped);
+    case LoopJob::Commit: return to != CommitTo::None && still;
+    case LoopJob::CommitNote: return to == CommitTo::Pad && still;
     case LoopJob::Toggle: return audio;
     case LoopJob::Clear: return v.state != S::Empty;
     case LoopJob::Now: return loop_going(v) || (audio && v.state == S::Stopped);
@@ -30,6 +32,11 @@ int commit_pad(const Track& t) {
         if (!t.pads[n].used()) return int(n);
     }
     return -1;
+}
+
+CommitTo commit_to(const Track& t, bool saved) {
+    if (t.is_audio()) return saved ? CommitTo::Take : CommitTo::None;
+    return commit_pad(t) >= 0 ? CommitTo::Pad : CommitTo::None;
 }
 
 namespace {

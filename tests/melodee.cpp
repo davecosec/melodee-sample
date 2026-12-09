@@ -10372,7 +10372,9 @@ void looper_chord_and_sheet() {
     // What each does in each state; BACK always.
     using S = Looper::State;
     auto view = [](S state, uint32_t length) { Looper::View v; v.state = state; v.length = length; return v; };
-    auto can = [&](LoopJob job, S state, uint32_t length, bool kit = true) { return loop_job_can(job, view(state, length), kit); };
+    auto can = [&](LoopJob job, S state, uint32_t length, bool kit = true) {
+        return loop_job_can(job, view(state, length), kit ? CommitTo::Pad : CommitTo::None);
+    };
     for (auto state : {S::Empty, S::Armed, S::Recording, S::Playing, S::Overdub, S::Stopped}) CHECK(can(LoopJob::Back, state, 0));
     // Empty: only BACK (and the cards).
     CHECK(!can(LoopJob::Commit, S::Empty, 0) && !can(LoopJob::Toggle, S::Empty, 0) && !can(LoopJob::Clear, S::Empty, 0)
@@ -10402,6 +10404,16 @@ void looper_chord_and_sheet() {
     CHECK(commit_pad(kit) == -1);
     Track synth; synth.engine = EngineKind::Plugin;
     CHECK(commit_pad(synth) == -1);
+    // D13-A: COMMIT goes to a kit's empty pad, or to an audio track's pattern as its take once the project is saved
+    // (+ NOTE stays a kit's: an audio track has no notes); a full kit, an unsaved audio track or a synth: nowhere.
+    Track audio; audio.engine = EngineKind::Audio;
+    CHECK(commit_to(audio, true) == CommitTo::Take && commit_to(audio, false) == CommitTo::None);
+    CHECK(commit_to(kit, true) == CommitTo::None && commit_to(synth, true) == CommitTo::None);
+    kit.pads[5].sample = no_sample;
+    CHECK(commit_to(kit, false) == CommitTo::Pad);
+    CHECK(loop_job_can(LoopJob::Commit, view(S::Playing, 44100), CommitTo::Take) && loop_job_can(LoopJob::Commit, view(S::Stopped, 44100), CommitTo::Take));
+    CHECK(!loop_job_can(LoopJob::CommitNote, view(S::Playing, 44100), CommitTo::Take));
+    CHECK(!loop_job_can(LoopJob::Commit, view(S::Overdub, 44100), CommitTo::Take) && !loop_job_can(LoopJob::Commit, view(S::Playing, 0), CommitTo::Take));
 
     // K1 SOURCE turns through what Push used to step: the input, the tracks there are, the other loops, the mix,
     // the hardware inputs that do not clash; its own source always among them.

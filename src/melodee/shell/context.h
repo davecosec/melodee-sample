@@ -85,10 +85,11 @@ public:
     int take_track = -1, take_pattern = -1;
     bool in_take(unsigned t, unsigned p) const { return take_edit && take_track == int(t) && take_pattern == int(p); } // Seq Record on this pattern
     // Free length (shell/free_length.h): the take growing its pattern a bar at a time (track -1: none); whether the
-    // audio thread counts it from its own bar yet, where it was last seen, and whether it reached 128 bars.
-    struct FreeTake { int track = -1, pattern = -1; bool rebased = false, full = false; uint32_t seen = 0; };
+    // audio thread counts it from its own bar yet, where it was last seen, whether it reached 128 bars, and whether it
+    // is an audio track's take (D13-B: it grows once the take has begun at the pattern's top).
+    struct FreeTake { int track = -1, pattern = -1; bool rebased = false, full = false, audio = false; uint32_t seen = 0; };
     FreeTake free_take;
-    void start_free(unsigned t, unsigned p, bool song); // a take on an empty Free pattern begins
+    void start_free(unsigned t, unsigned p, bool song, bool audio = false); // a take on an empty Free pattern begins
     void end_free();                                    // and ends: the pattern's length, as played
     void free_tick();                                   // often: it grows; K1's card
     void set_free();                                    // K1 below 1 bar: Free again
@@ -511,6 +512,20 @@ public:
     // (and a notice) when it cannot be. end_audio(): it ends now and is kept, or (not begun) is let go.
     bool record_audio(unsigned track);
     void end_audio(bool keep);
+    // D13-B, a take on an empty Free pattern of an audio track (start_free() with `audio`): the pattern as it was, so a
+    // take that brings nothing leaves it Free and Undo takes back the take and its length together (until the take is
+    // put in). close_audio_free(): Seq Record off while it grows: its pattern ends at the end of the bar playing, or
+    // in a bar's first eighth at that bar line, and the audio thread ends the take there; false when it has not begun.
+    std::unique_ptr<Edit> audio_free_edit;
+    bool close_audio_free();
+    // D13-A, COMMIT on the Looper's sheet with an audio track in hand: the loop's frames asked of the library's thread,
+    // then written as a take for the pattern that was in hand (one step Undo takes back; the pattern as long as the
+    // loop's bars). Track -1: none on its way. commit_loop_take(): false (and a notice) when it cannot be.
+    struct LoopTake { int track = -1; uint8_t pattern = 0, loop = 0; uint16_t tempo = 0; uint32_t ticks = 0; };
+    LoopTake loop_take;
+    bool commit_loop_take(unsigned loop);
+    void loop_take_tick();                           // its frames handed to the audio tracks' thread once copied
+    void land_loop_take(const AudioTakeDone& take); // and its file, whole, into the pattern
     // Seq Record on an audio track's lane with the song playing (shell/song_take.h): the take in a clip of its own, made
     // where it starts, in the track's first empty pattern no clip plays. The clip and the pattern go into the history as
     // Seq Record ends (one step: Undo takes back the clip and the take), the take into that step once its file is whole.

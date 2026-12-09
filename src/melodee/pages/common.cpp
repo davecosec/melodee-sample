@@ -133,10 +133,18 @@ ui::HeaderItem edit_pattern_chip(const Snapshot& s) {
 }
 
 // Seq Record armed (step 10): what the take will do, red. Notes: the grid Rec Quantize puts them on (the pattern's Q),
-// or OFF. An audio track: one pass of the pattern, replacing the take it has.
+// or OFF. An audio track: one pass of the pattern, replacing the take it has, or on an empty Free pattern FREE: it
+// grows a bar at a time (D13-B).
 ui::HeaderItem armed_chip(const Snapshot& s) {
-    if (s.track().is_audio()) return ui::chip(s.pattern.audio.used() ? "REPLACES TAKE" : "1 PASS", ui::colour::rec);
+    if (s.track().is_audio()) {
+        if (audio_take_free(s)) return ui::chip("FREE", ui::colour::rec);
+        return ui::chip(s.pattern.audio.used() ? "REPLACES TAKE" : "1 PASS", ui::colour::rec);
+    }
     return ui::chip(ui::Icon::Magnet, s.ui.settings.rec_quantize ? juce::String("Q ") + division_name(s.pattern.division) : juce::String("Q OFF"), ui::colour::rec);
+}
+
+bool audio_take_free(const Snapshot& s) {
+    return s.ui.free_growing || audio_take_kind(s.pattern, s.ui.column_ticks) == AudioTakeKind::Free;
 }
 
 ui::HeaderItem tag_of(const Snapshot& s, unsigned track) {

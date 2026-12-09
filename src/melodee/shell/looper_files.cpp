@@ -39,7 +39,12 @@ void commit_loop(Context& c, unsigned loop, bool note) {
     auto& t = c.track();
     auto v = c.host.looper().view(loop);
     std::string name = "L" + std::to_string(loop + 1);
-    if (t.engine != EngineKind::Sampler) { c.notice("Commit: pick a kit track"); return; }
+    if (t.is_audio()) { // D13-A: the pattern's take (shell/audio_jobs.cpp); + NOTE has no note to add there
+        if (note) c.notice("Commit: + NOTE is for a kit");
+        else c.commit_loop_take(loop);
+        return;
+    }
+    if (t.engine != EngineKind::Sampler) { c.notice("Commit: pick a kit or audio track"); return; }
     if (!v.length || (v.state != Looper::State::Playing && v.state != Looper::State::Stopped)) { c.notice(name + ": nothing to commit now"); return; }
     if (!c.library) return;
     // Without a card a pad's sample is kept in memory, 60 s at most; with one, a long loop is written and played from it.
@@ -112,7 +117,29 @@ void SampleLibrary::loop_service() {
     if (!committing.on && commits.pop(committing.job)) { committing.on = true; committing.passes = 0; }
     if (committing.on) {
         unsigned loop = committing.job.loop % loop_tracks;
-        if (looper.hold(loop)) {
+        const bool copy = committing.job.slot == copy_slot; // D13-A: for an audio track's take, not a pad
+        if (copy && looper.hold(loop)) {
+            auto v = looper.view(loop);
+            uint32_t frames = std::min<uint32_t>(v.length, looper.held_frames(loop));
+            LoopCopy out;
+            out.loop = uint8_t(loop); out.rate = v.rate;
+            out.left.assign(looper.held_left(loop), looper.held_left(loop) + frames);
+            out.right.assign(looper.held_right(loop), looper.held_right(loop) + frames);
+            looper.release(loop);
+            committing.on = false;
+            if (!frames) out.error = "nothing there";
+            std::lock_guard<std::mutex> guard(loop_lock);
+            loop_copies.push_back(std::move(out));
+        } else if (copy) {
+            if (++committing.passes > hold_passes) {
+                looper.release(loop);
+                committing.on = false;
+                LoopCopy out;
+                out.loop = uint8_t(loop); out.error = "the loop is busy";
+                std::lock_guard<std::mutex> guard(loop_lock);
+                loop_copies.push_back(std::move(out));
+            }
+        } else if (looper.hold(loop)) {
             auto v = looper.view(loop);
             uint32_t frames = std::min<uint32_t>(v.length, looper.held_frames(loop));
             auto data = std::make_unique<SampleData>();

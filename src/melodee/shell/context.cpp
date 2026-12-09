@@ -221,6 +221,7 @@ void Context::switch_to(const Project& next, const PatternBank& bank, const std:
     chain_lead = -1;                          // and its chain of sequences
     take_edit.reset(); take_track = -1;
     free_take = {}; // a Free pattern growing in the project before
+    audio_free_edit.reset(); loop_take = {}; // and an audio take or a loop's commit on its way to it (D13)
     for (auto& h : held_notes) h.key = -1;
     ui.lead_pattern = project.tracks[0].pattern; // as the audio thread starts it
     free_retired();
@@ -2292,8 +2293,9 @@ void Context::stop_growing(unsigned t, unsigned p) {
 }
 
 // Seq Record on an empty Free pattern. With notes on another track in its sequence, it takes the longest of them
-// and counts with that track; else it grows a bar at a time from the bar playing (free_tick()).
-void Context::start_free(unsigned t, unsigned p, bool song) {
+// and counts with that track; else it grows a bar at a time from the bar playing (free_tick()). An audio track's take
+// (D13-B) begins where its pattern comes round, a bar long until then: it grows from there, counted from its top.
+void Context::start_free(unsigned t, unsigned p, bool song, bool audio) {
     free_take = {};
     t %= track_count; p %= pattern_count;
     auto& pat = patterns.at[t][p];
@@ -2311,6 +2313,7 @@ void Context::start_free(unsigned t, unsigned p, bool song) {
     pat.fit_lanes();
     sync_pattern(t, p);
     free_take.track = int(t); free_take.pattern = int(p);
+    free_take.audio = audio; free_take.rebased = audio;
     free_tick();
     notice(pattern_name(p) + " Free: Seq Record ends it");
 }
@@ -2352,6 +2355,7 @@ void Context::free_tick() {
     if (free_take.track < 0 || free_take.full) return;
     unsigned t = unsigned(free_take.track) % track_count, p = unsigned(free_take.pattern) % pattern_count;
     if (!host.playing() || host.count_in() || host.song_playing() || host.pattern_of(t) % pattern_count != p) return;
+    if (free_take.audio && (host.audio_take_track() != int(t) || host.audio_take_pattern() != int(p))) return; // not begun yet
     int at = host.position_of(t);
     if (at < 0) return;
     auto& pat = patterns.at[t][p];
@@ -2940,13 +2944,20 @@ void Context::set_recording(bool on) {
         ui.rec_armed = false;
         if (on) {
             // With the song playing, a clip of its own from the bar it starts on (Play: where the song starts; playing:
-            // the next bar). Else one pass of the pattern in hand.
+            // the next bar). Else one pass of the pattern in hand, or an empty Free one growing (D13-B).
             const bool song = host.playing() ? host.song_playing() : played_song;
             const unsigned bar = !host.playing() || host.count_in() ? song_started : host.song_bar() + 1;
-            if (!(song ? record_song_audio(ui.track, bar) : record_audio(ui.track))) return;
+            const unsigned t = ui.track % track_count, p = track().pattern % pattern_count;
+            std::unique_ptr<Edit> free_edit;
+            if (!song && patterns.at[t][p].is_free()) free_edit = std::make_unique<Edit>(begin_edit("Record audio", t, int(p), false));
+            if (!(song ? record_song_audio(t, bar) : record_audio(t))) return;
+            if (free_edit) {
+                audio_free_edit = std::move(free_edit);
+                start_free(t, p, false, true);
+            }
         } else {
             end_song_take(); // first: the bar the take is on, before it ends
-            end_audio(true);
+            if (!close_audio_free()) end_audio(true); // a Free take ends where its pattern now comes round
         }
         ui.recording = on;
         if (ui.settings.click == 2) send_click();
