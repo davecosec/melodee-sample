@@ -25,6 +25,7 @@
 #include "melodee/shell/app_profile.h"
 #include "melodee/shell/card_paths.h"
 #include "melodee/shell/context.h"
+#include "melodee/shell/empty_pad.h"
 #include "melodee/shell/new_track.h"
 #include "melodee/shell/sample_library.h"
 #include "melodee/shell/sample_lists.h"
@@ -95,14 +96,7 @@ PadSound Context::empty_pad(unsigned t, unsigned pad) const {
     return PadSound {};
 }
 
-int Context::next_empty_pad(unsigned after) const {
-    const auto& t = project.tracks[ui.track % track_count];
-    for (unsigned k = 1; k <= sampler_pads; ++k) {
-        unsigned n = (after + k) % sampler_pads;
-        if (!t.pads[n].used()) return int(n);
-    }
-    return -1;
-}
+int Context::next_empty_pad(unsigned after) const { return melodee::next_empty_pad(project.tracks[ui.track % track_count], after); }
 
 void Context::trim_sample() {
     auto& t = track();
@@ -355,8 +349,12 @@ void Context::files_landed() {
             edit.pad_after.sound.sample = uint16_t(was.slot);
             edit.what = pad_text("Extract to", unsigned(kit));
         }
+        // Resample (or Recall, a commit) onto a pad that had a sound: its settings go to the defaults, and say so (Undo
+        // brings them back), as the browser's Push says it kept them.
+        const bool replaced = was.land == 1 && !stock_record() && edit.pad_before.sound.used();
         restore_pad(was.track, unsigned(edit.pad), edit.pad_after);
-        if (!(stock_record() && edit.what.rfind("Audio Recall to", 0) == 0)) // the stock app's Recall said so as it began
+        if (replaced) undo_notice(edit.what + ", pad reset", UiState::NoticeUndo::Changed);
+        else if (!(stock_record() && edit.what.rfind("Audio Recall to", 0) == 0)) // the stock app's Recall said so as it began
             notice(was.trim ? pad_text("Trimmed", unsigned(edit.pad)) : edit.what);
         if (was.land == 1) send_pad(was.track, unsigned(edit.pad));
         edits.push(std::move(edit));
@@ -378,10 +376,12 @@ void Context::take_landed(unsigned t, unsigned kit, unsigned slot, const LoadedS
     Edit edit;
     edit.track = uint8_t(t % track_count);
     edit.what = pad_text("Take on", kit);
+    bool replaced = false; // a pad that had a sound, its settings now the defaults: said
     auto place = [&](unsigned pad, uint32_t start, uint32_t end) {
         pad %= sampler_pads;
         edit.pads_before.emplace_back(uint8_t(pad), pad_state(track, pad));
         auto& sound = track.pads[pad];
+        if (sound.used()) replaced = true;
         if (stock_record()) { // the stock app's take keeps the pad's values (an empty pad its instrument's); a cut take's pads in mute group 1
             PadSound kept = sound.used() ? sound : empty_pad(t, pad);
             kept.sample = uint16_t(slot); kept.start = start; kept.end = end; kept.loop_start = start;
@@ -437,7 +437,9 @@ void Context::take_landed(unsigned t, unsigned kit, unsigned slot, const LoadedS
         return;
     }
     if (stock_record()) return; // the stock app shows nothing
-    notice(placed ? pad_text("Take on", kit) + ", " + std::to_string(placed) + (placed == 1 ? " cut" : " cuts") : pad_text("Take on", kit));
+    std::string said = placed ? pad_text("Take on", kit) + ", " + std::to_string(placed) + (placed == 1 ? " cut" : " cuts") : pad_text("Take on", kit);
+    if (replaced) undo_notice(said + ", pad reset", UiState::NoticeUndo::Changed); // Undo brings them back
+    else notice(said);
 }
 
 void Context::preview_cursor() {
