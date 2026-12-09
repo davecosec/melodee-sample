@@ -6,6 +6,7 @@ Changes in Melodee for the Akai MPC Sample. Install and update steps, and the no
 
 ### Changed
 
+- **Settings rows in one place each.** The takeover rows are in Settings > **KNOBS** only; MIDI Config no longer lists them. **File sharing** moved from **AUDIO** and **Reset factory settings** from MIDI Config to **SYSTEM**. Saved settings keep their values.
 - **B1 SAVE with Autosave on.** The Project page's **B1** (**SAVE**) saves the project to its file at once, with Autosave on or off; **SHIFT** + **B1** is **SAVE AS**. A project with no file yet keeps **SAVE AS** on **B1**.
 - **Autosave moved to the Project page.** **SHIFT** + **B2** (**AUTOSAVE**) turns it on or off. Settings > **SEQ** no longer lists it; the value you had is kept.
 - **MENU shows unsaved changes.** On MENU's **GO**, the **PROJECT** tile has an amber edge and dot while the project has changes not on the card.

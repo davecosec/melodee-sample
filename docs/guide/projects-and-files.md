@@ -219,8 +219,8 @@ as a network drive. Melodee keeps working and keeps the card.
 4. Open **SD Card**. Copy your files.
 5. Eject **SD Card** on the computer when you are done.
 
-File sharing is on until you turn it off in **SETTINGS** > **AUDIO** >
-**File sharing**. While the computer has **SD Card** open, SD card access
+File sharing is on until you turn it off in **SETTINGS** > **SYSTEM** >
+**FILE SHARING**. While the computer has **SD Card** open, SD card access
 does not start; eject it on the computer first. File sharing needs MPC
 firmware 1.3.0.12; on firmware 1.4 it does not start.
 

@@ -2741,6 +2741,13 @@ const Preview previews[] {
          m.card = true; m.card_total = 31'900'000'000ull; m.card_free = 640'000'000ull; m.stream_late = 2;
          m.usb_devices = 0;
      }},
+    {"aboutsharing", [](Shell&, Snapshot& s) { // FILE SHARING in hand (step 8: from Settings > AUDIO), Minus / Plus turn it on
+         s.ui.page = PageId::System; s.ui.system_cursor = 6; s.ui.settings.file_sharing = true;
+         s.audio_rate = 48000; s.audio_periods = 3;
+         auto& m = s.machine;
+         m.cores = 4; m.core_load = {{38, 52, 30, 44}}; m.render_load = 0.31f;
+         m.card = true; m.card_total = 31'900'000'000ull; m.card_free = 21'400'000'000ull;
+     }},
     {"aboutcredits", [](Shell&, Snapshot& s) { s.ui.page = PageId::System; s.ui.system_view = 1; }},
     {"usbdevice", [](Shell&, Snapshot& s) { // A2: an FM-1 on the port, Both, its in gain up 6 dB
          s.ui.page = PageId::UsbDevice; s.ui.settings.usb_port = 1; s.ui.settings.use_usb_device("FM-1"); s.ui.settings.usb_dev_gain = 6;
@@ -2864,14 +2871,14 @@ const Preview previews[] {
          s.project.tracks[2].midi_channel = 3;
          s.ui.midi_cursor = SyncInRow; s.ui.midi_in_at = s.now;
      }},
-    {"midiconfigcv", [](Shell&, Snapshot& s) { // further down: CV/Sync Out on, 24 PPQN, the takeover rows
+    {"midiconfigcv", [](Shell&, Snapshot& s) { // further down: CV/Sync Out on, 24 PPQN, MIDI panic last (the takeover rows are KNOBS')
          s.ui.page = PageId::MidiConfig; s.ui.track = 0;
          auto& m = s.ui.settings.midi;
          m.cv_out = true; m.cv_base = 1; m.cv_division = 24; m.sync_out = MidiSync::Clock;
          s.ui.midi_cursor = CvDivisionRow; s.ui.midi_out_at = s.now;
      }},
-    {"midireset", [](Shell&, Snapshot& s) { // Reset Factory Settings asks first: B1 NO, B3 YES
-         s.ui.page = PageId::MidiConfig; s.ui.midi_cursor = ResetRow; s.ui.ask = UiState::Ask::ResetSettings;
+    {"midireset", [](Shell&, Snapshot& s) { // SYSTEM's RESET (step 8: no longer MIDI Config's): asks first, B1 CANCEL, B3 RESET
+         s.ui.page = PageId::System; s.ui.system_cursor = 7; s.ui.ask = UiState::Ask::ResetSettings;
      }},
     // MIDI tracks (docs/MIDI_TRACKS.md, phase M1).
     {"miditrack", [](Shell&, Snapshot& s) { // Edit on a MIDI track: DEVICE, USB-C on channel 10, the channel just turned

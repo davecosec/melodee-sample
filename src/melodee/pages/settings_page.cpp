@@ -40,6 +40,7 @@
 #include "melodee/engine/punch.h"
 #include "melodee/pages/common.h"
 #include "melodee/pages/pages.h"
+#include "melodee/shell/ask.h"
 #include "melodee/shell/update.h"
 #include "melodee/ui/widgets.h"
 #include <algorithm>
@@ -62,8 +63,7 @@ const std::array<Door, 8> doors {{
     {Icon::Knob, "KNOBS", ROWS(Settings::KnobTakeover, Settings::KnobFxTakeover, Settings::FaderTakeover, Settings::FaderLock)},
     {Icon::Screen, "SCREEN", ROWS(Settings::Palette, Settings::Font, Settings::Screen, Settings::ScreensaverRow, Settings::ScreensaverArt, Settings::ShelfOrder, Settings::PlaceBarRow, Settings::PluginSkins, Settings::Mirror,
                                   Settings::MirrorSize, Settings::MirrorRate)},
-    {Icon::Speaker, "AUDIO", ROWS(Settings::SampleRate, Settings::AudioBuffer, Settings::UsbVolume, Settings::UsbOut, Settings::UsbDirect, Settings::DirectLevel,
-                                  Settings::FileSharingRow)},
+    {Icon::Speaker, "AUDIO", ROWS(Settings::SampleRate, Settings::AudioBuffer, Settings::UsbVolume, Settings::UsbOut, Settings::UsbDirect, Settings::DirectLevel)},
     {Icon::Mic, "SAMPLING", ROWS(Settings::RecallLength, Settings::RecallGrabRow, Settings::RecallGap, Settings::RecallTrimEnd, Settings::TakeAutoEnd, Settings::AutoEndAfter,
                                  Settings::SilenceBelow)},
     {Icon::Din, "MIDI", {none}},  // MIDI Config's own page
@@ -71,9 +71,11 @@ const std::array<Door, 8> doors {{
 }};
 #undef ROWS
 constexpr unsigned screen_door = 3, audio_door = 4, midi_door = 6, system_door = 7;
+// File sharing and Reset factory settings live here (step 8): the machine's own rows, not a door's.
 constexpr std::pair<Icon, const char*> system_rows[] {{Icon::Chip, "RENDER"}, {Icon::Speaker, "AUDIO"},
-        {Icon::Card, "CARD"}, {Icon::Plug, "PLUG-INS"}, {Icon::Usb, "USB HOST"}, {Icon::Usb, "DEVICES"}};
-constexpr unsigned usb_host_row = 4, devices_row = 5;
+        {Icon::Card, "CARD"}, {Icon::Plug, "PLUG-INS"}, {Icon::Usb, "USB HOST"}, {Icon::Usb, "DEVICES"},
+        {Icon::Folder, "FILE SHARING"}, {Icon::Undo, "RESET"}};
+constexpr unsigned usb_host_row = 4, devices_row = 5, sharing_row = 6, reset_row = 7;
 void trouble(Paint& p, float right, float cy, unsigned count);
 
 // Screen Mirror, under SCREEN's rows while it is on: how it goes (the runtime's state). Amber when it waits on the card or failed, and
@@ -317,9 +319,9 @@ void trouble(Paint& p, float right, float cy, unsigned count) {
 
 void machine_draw(Paint& p, const Snapshot& s) {
     const auto& m = s.machine;
-    constexpr float lx = zone::pad + 6, vx = 124, right = zone::width - 12, row_h = 22, top = 4; // six rows fit the picture zone: 4 + 6 * 22
+    constexpr float lx = zone::pad + 6, vx = 132, right = zone::width - 12, row_h = 18, top = 2; // eight rows fit the picture zone: 2 + 8 * 18
     auto value = [&](float y, const juce::String& text, juce::Colour c) {
-        p.text(text, right - 90, y, 90, 18, plain(c, type::body, Weight::SemiBold), juce::Justification::centredRight);
+        p.text(text, right - 90, y - 2, 90, 18, plain(c, type::body, Weight::SemiBold), juce::Justification::centredRight);
     };
     auto bar = [&](float x, float y, float w, float fill, juce::Colour c) {
         p.fill(x, y, w, 4, colour::line, 2);
@@ -329,42 +331,42 @@ void machine_draw(Paint& p, const Snapshot& s) {
     for (unsigned r = 0; r < n_rows; ++r) {
         float y = zone::picture_y + top + r * row_h;
         bool cursor = r == s.ui.system_cursor;
-        if (cursor) { p.fill(zone::pad, y - 1, zone::width - 2 * zone::pad, row_h - 2, colour::raised, 4); p.fill(zone::pad, y - 1, 2.5f, row_h - 2, colour::text, 1); }
-        icon(p, system_rows[r].first, lx, y + 3, 16, cursor ? colour::text : colour::sec, 1.4f);
-        p.text(system_rows[r].second, lx + 26, y + 4, 80, 14, caps_text(cursor ? colour::text : colour::mid));
+        if (cursor) { p.fill(zone::pad, y, zone::width - 2 * zone::pad, row_h - 1, colour::raised, 4); p.fill(zone::pad, y, 2.5f, row_h - 1, colour::text, 1); }
+        icon(p, system_rows[r].first, lx, y + 2, 14, cursor ? colour::text : colour::sec, 1.4f);
+        p.text(system_rows[r].second, lx + 26, y + 2, 84, 14, caps_text(cursor ? colour::text : colour::mid));
     }
     // RENDER: each core's load as a meter, and the audio blocks' share of their time.
     float y = zone::picture_y + top;
     for (unsigned c = 0; c < m.cores; ++c) {
         float load = m.core_load[c] / 100.0f, x = vx + c * 12;
-        p.fill(x, y, 8, 18, colour::line, 2);
-        p.fill(x, y + 18 * (1 - std::clamp(load, 0.0f, 1.0f)), 8, 18 * std::clamp(load, 0.0f, 1.0f), load_colour(load), 2);
+        p.fill(x, y + 2, 8, 14, colour::line, 2);
+        p.fill(x, y + 2 + 14 * (1 - std::clamp(load, 0.0f, 1.0f)), 8, 14 * std::clamp(load, 0.0f, 1.0f), load_colour(load), 2);
     }
     value(y + 2, juce::String(int(std::lround(m.render_load * 100))) + " %", load_colour(m.render_load));
     // AUDIO: the rate and the buffer; its dropouts in amber, a check while there are none.
     y += row_h;
     juce::String rate = juce::String(s.audio_rate / 1000.0, s.audio_rate % 1000 ? 1 : 0) + " kHz" + juce::String::fromUTF8(" \xc2\xb7 ")
                       + juce::String(audio_frames * s.audio_periods);
-    p.text(rate, vx, y + 2, 120, 18, plain(colour::sec, type::body));
-    if (s.audio_xruns) trouble(p, right, y + 11, s.audio_xruns);
-    else icon(p, Icon::Check, right - 14, y + 4, 14, colour::play, 1.8f);
+    p.text(rate, vx, y, 120, 18, plain(colour::sec, type::body));
+    if (s.audio_xruns) trouble(p, right, y + 9, s.audio_xruns);
+    else icon(p, Icon::Check, right - 14, y + 2, 14, colour::play, 1.8f);
     // CARD: room on it; the times it could not stream a sample in time, in amber.
     y += row_h;
     if (!m.card || !m.card_total) {
-        p.text("No card", vx, y + 2, 120, 18, plain(colour::mid, type::body));
+        p.text("No card", vx, y, 120, 18, plain(colour::mid, type::body));
     } else {
         float used = 1 - float(double(m.card_free) / double(m.card_total));
-        bar(vx, y + 9, m.stream_late ? 84 : 120, used, colour::sec);
-        if (m.stream_late) trouble(p, vx + 124, y + 11, m.stream_late);
+        bar(vx, y + 7, m.stream_late ? 84 : 120, used, colour::sec);
+        if (m.stream_late) trouble(p, vx + 124, y + 9, m.stream_late);
         value(y + 2, space_text(m.card_free), colour::text);
     }
     // PLUG-INS: how many, and their share of the audio time.
     y += row_h;
     if (!m.plugins) {
-        p.text("None", vx, y + 2, 120, 18, plain(colour::mid, type::body));
+        p.text("None", vx, y, 120, 18, plain(colour::mid, type::body));
     } else {
-        p.text(juce::String(m.plugins), vx, y + 2, 16, 18, plain(colour::sec, type::body));
-        bar(vx + 18, y + 9, 102, m.plugins_load, colour::sec);
+        p.text(juce::String(m.plugins), vx, y, 16, 18, plain(colour::sec, type::body));
+        bar(vx + 18, y + 7, 102, m.plugins_load, colour::sec);
         value(y + 2, juce::String(int(std::lround(m.plugins_load * 100))) + " %", load_colour(m.plugins_load));
     }
     // USB HOST: the USB-C port a host or a device, switched on the service thread (shell/usb_host.h).
@@ -372,8 +374,8 @@ void machine_draw(Paint& p, const Snapshot& s) {
     bool cursor = s.ui.system_cursor == usb_host_row;
     juce::String usb_host = juce::String(s.ui.settings.value_text(Settings::UsbPort));
     auto style = plain(cursor ? colour::text : colour::mid, type::body, Weight::SemiBold);
-    p.text(usb_host, vx, y + 2, 120, 18, style);
-    p.text(cursor ? "<  >" : "", vx + 80, y + 2, 60, 18, plain(colour::dim, type::small));
+    p.text(usb_host, vx, y, 120, 18, style);
+    p.text(cursor ? "<  >" : "", vx + 80, y, 60, 18, plain(colour::dim, type::small));
     // DEVICES: how many devices are on the port, hubs not counted
     y += row_h;
     // the first one's name, and how many more
@@ -381,7 +383,17 @@ void machine_draw(Paint& p, const Snapshot& s) {
     if (m.usb_devices > 1) devices += " +" + juce::String(m.usb_devices - 1);
     auto device_style = plain(m.usb_devices ? colour::text : colour::sec, type::body);
     float device_w = right - vx;
-    p.text(devices, vx, y + 2, device_w, 18, p.fit(devices, device_style, device_w, type::floor));
+    p.text(devices, vx, y, device_w, 18, p.fit(devices, device_style, device_w, type::floor));
+    // FILE SHARING: the card shared on the network (Minus / Plus), as Settings' File sharing row was.
+    y += row_h;
+    cursor = s.ui.system_cursor == sharing_row;
+    style = plain(cursor ? colour::text : colour::mid, type::body, Weight::SemiBold);
+    p.text(juce::String(s.ui.settings.value_text(Settings::FileSharingRow)), vx, y, 120, 18, style);
+    p.text(cursor ? "<  >" : "", vx + 80, y, 60, 18, plain(colour::dim, type::small));
+    // RESET: every setting back to factory (Push asks first); projects stay.
+    y += row_h;
+    cursor = s.ui.system_cursor == reset_row;
+    p.text(cursor ? "PUSH" : "Factory settings", vx, y, right - vx, 18, cursor ? caps_text(colour::rec) : plain(colour::mid, type::body));
 }
 
 void credits_draw(Paint& p) {
@@ -424,13 +436,15 @@ void system_soft(Context& c, int key) {
     if (key == 0) c.back();
     else if (key == 2) c.ui.system_view = uint8_t((c.ui.system_view + 1) % 2);
 }
-void system_push(Context& c) { // Push on DEVICES: the USB DEVICE page
-    if (c.ui.system_view || c.ui.system_cursor != devices_row) return;
-    c.open(PageId::UsbDevice);
+void system_push(Context& c) { // Push on DEVICES: the USB DEVICE page; on RESET: factory settings, asked first
+    if (c.ui.system_view) return;
+    if (c.ui.system_cursor == devices_row) c.open(PageId::UsbDevice);
+    else if (c.ui.system_cursor == reset_row) ask(c, UiState::Ask::ResetSettings, 0);
 }
-void system_nudge(Context& c, int way) { // Minus / Plus on the USB HOST row: asks for the switch
-    if (c.ui.system_view || c.ui.system_cursor != usb_host_row) return;
-    c.change_setting(Settings::UsbPort, way);
+void system_nudge(Context& c, int way) { // Minus / Plus on USB HOST (asks for the switch) and SHARING
+    if (c.ui.system_view) return;
+    if (c.ui.system_cursor == usb_host_row) c.change_setting(Settings::UsbPort, way);
+    else if (c.ui.system_cursor == sharing_row) c.change_setting(Settings::FileSharingRow, way);
 }
 
 // USB DEVICE (SYSTEM, DEVICES, Push): the USB audio device on the port while it is a USB host. Its name and rate, what

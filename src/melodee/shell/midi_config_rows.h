@@ -11,8 +11,8 @@
 // Receive and Send program change (the transport's play and record CCs, issue 7, after the sequence CC; the preset CC and
 // how its knob sends after them; Push on a Remote CC row learns it) and the
 // three takeover rows the
-// MPC keeps here (they are Settings' rows too), then Melodee's MIDI Panic
-// (docs/MIDI_TRACKS.md) and Reset Factory Settings.
+// MPC keeps here (Melodee lists them in Settings > KNOBS only: midi_row_shown), then Melodee's MIDI Panic
+// (docs/MIDI_TRACKS.md) and Reset Factory Settings (Melodee: Settings > SYSTEM).
 namespace melodee {
 
 enum MidiRow : uint8_t {
@@ -20,6 +20,22 @@ enum MidiRow : uint8_t {
     ProgramChangeRow, SendProgramRow, RemoteChannelRow, TrackCcRow, PatternCcRow, SceneCcRow, PlayCcRow, RecordCcRow, PresetCcRow, PresetKnobRow, CvOutRow, CvBaseRow, CvDivisionRow, KnobTakeoverRow, KnobFxTakeoverRow, FaderTakeoverRow, PanicRow, ResetRow,
     MidiRows
 };
+
+// The rows MIDI Config lists (step 8): the takeover rows live in Settings > KNOBS alone, Reset factory settings in
+// Settings > SYSTEM. The enum keeps them, for the settings they set and the stock profile's own MIDI Config.
+inline bool midi_row_shown(unsigned row) { return row < MidiRows && !(row >= KnobTakeoverRow && row <= FaderTakeoverRow) && row != ResetRow; }
+constexpr unsigned midi_rows_shown = MidiRows - 4;
+// The listed row `n` places down, and a row's place in the list (a row not listed: the one listed before it).
+inline unsigned midi_shown_row(unsigned n) {
+    for (unsigned row = 0, k = 0; row < MidiRows; ++row)
+        if (midi_row_shown(row) && k++ == n) return row;
+    return PanicRow;
+}
+inline unsigned midi_shown_index(unsigned row) {
+    unsigned k = 0;
+    for (unsigned r = 0; r < MidiRows && r <= row; ++r) k += midi_row_shown(r);
+    return k ? k - 1 : 0;
+}
 
 inline const char* midi_row_name(unsigned row) {
     static const char* const names[] {"MIDI port", "MIDI in channel", "MIDI out channel", "Track channel", "Track MIDI in",

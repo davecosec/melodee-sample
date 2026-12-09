@@ -4,8 +4,7 @@ Previous: [Mixer and effects](mixer-and-effects.md) · [Contents](../GUIDE.md) �
 
 Press **SHIFT** + **Pad 8**, then open **MIDI**. Turn the encoder to a row.
 **K1** sets it: its card (**VALUE**) shows the row's value. **−** / **+** step
-it one value at a time. **MIDI panic** and **Reset factory settings** are
-done with **Push**. **Push** on a Remote CC row learns it: move a control on
+it one value at a time. **MIDI panic** is done with **Push**. **Push** on a Remote CC row learns it: move a control on
 the controller, and the row takes its CC and **Remote channel** its channel. **B1** goes back. The header lights **IN** and **OUT**
 as MIDI passes.
 
@@ -34,9 +33,10 @@ as MIDI passes.
 | Remote preset CC | Off or a CC: a knob that steps the selected track's presets. See [Example 6](#example-6-step-presets-with-a-knob). |
 | Remote preset knob | How that knob sends: Absolute, Binary offset, 2's complement, Signed bit or Signed bit 2 |
 | CV/sync out | On or off: clock pulses on the sync output. **CV/sync base** (1–8) and **CV/sync division** (1–24) set how many a quarter note. |
-| Parameter, Knob FX and Fader takeover | As in Settings, **KNOBS**: Pickup, Scaled or Instant |
 | MIDI panic | Push: ends every note on every channel and port |
-| Reset factory settings | Push, then **B3** to reset or **B1** to keep. Your starred sounds and Basic or Full are kept. |
+
+The takeover rows are in Settings, **KNOBS**, and **Reset factory
+settings** in Settings, **SYSTEM**.
 
 - **MIDI in**: notes, pressure, CC 1 (mod wheel), the pitch wheel, the
   sustain pedal and other CCs, and All Notes Off, on every page and every
