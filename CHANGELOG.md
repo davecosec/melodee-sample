@@ -25,6 +25,7 @@ Changes in Melodee for the Akai MPC Sample. Install and update steps, and the no
 - **New-track cards cut mid-word**. On an empty track's Stage, the cards either side of the one in hand showed parts of words at the screen's edge ("ut jack", "Keygrou"). Their words now fade out before the edge; the glyph stays.
 - **PAD FX named twice**. The PAD FX header read PAD FX PAD FX. It now names the page once, with the effect bank beside it.
 - **ERASE + pad asked "Erase Events"**. On a kit, **ERASE** and a pad now ask "Erase pad A01?" and say how many notes in this pattern go.
+- **Compressor's B3 lit when it was off**. **B3** read BYPASS and lit while the compressor was bypassed, while the header's LED lit while it worked. **B3** now reads ON and lights while the compressor works, as the header's LED does.
 
 ## 0.13.2 (2026-12-08)
 

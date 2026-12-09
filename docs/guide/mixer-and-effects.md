@@ -409,7 +409,7 @@ master's **B3** in the mixer.
 ![Compressor](../images/screens/compressor.png)
 
 - **K1** attack, **K2** release, **K3** amount. **SHIFT** + **K3** In Boost.
-- **B1** Sidechain, **B2** Color, **B3** Bypass.
+- **B1** Sidechain, **B2** Color, **B3** On (lit while the compressor works).
 - With Sidechain on, the pads select the track that triggers the
   compressor. On a kit, push the encoder to select a single pad (for example
   the kick).
