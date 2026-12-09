@@ -58,7 +58,7 @@ void tempo_draw(Paint& p, const Snapshot& s) {
     }
     char text[16];
     std::snprintf(text, sizeof(text), "%u.%u", s.tempo / 10, s.tempo % 10);
-    p.text(text, cx - 40, cy - 16, 80, 30, plain(colour::text, 24, Weight::Medium), juce::Justification::centred);
+    p.text(text, cx - 40, cy - 16, 80, 30, plain(colour::text, type::hero, Weight::Medium), juce::Justification::centred);
     p.text("BPM", cx - 30, cy + 12, 60, 14, caps_text(colour::mid), juce::Justification::centred);
 }
 void tempo_soft(Context& c, int key) {

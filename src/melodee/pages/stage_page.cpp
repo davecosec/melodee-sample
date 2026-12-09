@@ -133,7 +133,7 @@ void preset_picture(Paint& p, const Snapshot& s) {
     unsigned sound = list[size_t(at)];
     bool starred = s.ui.settings.favourite(unsigned(t.engine), sound);
     auto name = name_of(sound);
-    auto poster = p.fit(name, plain(s.ui.preset_due ? colour::amber : colour::text, 30, Weight::SemiBold), pw - 30, type::title);
+    auto poster = p.fit(name, plain(s.ui.preset_due ? colour::amber : colour::text, type::hero, Weight::SemiBold), pw - 30, type::title);
     float nw = std::min(p.width(name, poster), pw - 30);
     p.text(name, px + 4, top + 14, nw, 36, poster);
     if (starred) icon(p, Icon::Star, px + 4 + nw + 8, top + 22, 16, c, 1.5f);
@@ -363,7 +363,7 @@ void chord_picture(Paint& p, const Snapshot& s) {
     unsigned n = chord_notes(s.project, t, pad, keys);
     auto ink = t.chord ? c : c.withAlpha(0.35f);
     juce::String name(chord_name(s.project, t, pad));
-    float w = p.text(name, px, top + 2, 150, 32, plain(t.chord ? colour::text : colour::mid, 28, Weight::SemiBold));
+    float w = p.text(name, px, top + 2, 150, 32, plain(t.chord ? colour::text : colour::mid, type::hero, Weight::SemiBold));
     juce::String notes;
     for (unsigned k = 0; k < n; ++k) notes += (k ? "  " : "") + juce::String(note_name(keys[k]));
     p.text(notes, px + w + 10, top + 10, pw - w - 10, 20, plain(ink, type::body, Weight::Medium));
@@ -1140,7 +1140,7 @@ void plugin_sound_picture(Paint& p, const Snapshot& s) {
     const auto& panel = s.ui.plugin_panel;
     if (!plugin_ready(s)) { draw_plugin_view(p, s, t.plugin, top); return; }
     auto poster_at = [&](const juce::String& name, juce::Colour colour) {
-        auto poster = p.fit(name, plain(colour, 30, Weight::SemiBold), pw - 12, type::title);
+        auto poster = p.fit(name, plain(colour, type::hero, Weight::SemiBold), pw - 12, type::title);
         p.text(name, px + 4, top + 14, pw - 12, 36, poster);
     };
     juce::String format = juce::String::fromUTF8(panel.format);

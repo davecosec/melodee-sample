@@ -66,7 +66,7 @@ void draw_seq_sheet(Paint& p, const Snapshot& s) {
             else p.fill(x, y, cell, cell, colour::quiet, 5);
             if (playing && !kept) p.ring(x, y, cell, cell, colour::text, 5, 1.5f); // in hand, keeping nothing
             p.text(juce::String(n + 1), x, y, cell, cell, plain(ink, type::body, Weight::SemiBold), juce::Justification::centred);
-            if (s.project.scenes[n].tempo) p.fill(x + cell - 7, y + 5, 3, 3, playing ? colour::bg : colour::amber, 1.5f); // a tempo of its own
+            if (s.project.scenes[n].tempo) p.fill(x + cell - 7, y + 5, 3, 3, playing ? colour::bg : colour::text, 1.5f); // a tempo of its own
             if (track.chained())
                 for (unsigned k = 0; k < track.chain_count; ++k)
                     if (track.chain[k] == n) {
@@ -107,7 +107,7 @@ void draw_seq_sheet(Paint& p, const Snapshot& s) {
         fact(p, x, y + 44, w, "CPU", saved < 0 ? juce::String::fromUTF8("\xe2\x80\x94") : juce::String::fromUTF8("\xe2\x88\x92") + juce::String(int(std::lround(saved * 100))),
               saved < 0 ? juce::String() : juce::String("% of a block"), colour::ice);
         juce::String tempo = juce::String(s.tempo / 10) + "." + juce::String(s.tempo % 10);
-        fact(p, x, y + 88, w, "TEMPO", tempo, "BPM", colour::amber);
+        fact(p, x, y + 88, w, "TEMPO", tempo, "BPM", colour::text);
         knob_strip(p, cards_of(s));
         return;
     }
@@ -117,7 +117,7 @@ void draw_seq_sheet(Paint& p, const Snapshot& s) {
     const unsigned hand = s.project.scene % pattern_count;
     juce::String tempo = juce::String(s.tempo / 10) + "." + juce::String(s.tempo % 10);
     fact(p, x, y, w, s.project.seq_tempo ? juce::String(pattern_name(s.ui.lead_pattern)) + " TEMPO" : juce::String("TEMPO"),
-         tempo, s.ui.bpm_tenths ? "BPM, by 0.1" : "BPM", colour::amber);
+         tempo, s.ui.bpm_tenths ? "BPM, by 0.1" : "BPM", colour::text); // amber is for waiting
     if (!every && track.off) // off in the sequence in hand (Sequences Off: none to name)
         fact(p, x, y + 44, w, "NOW", "OFF", sequences_on(s.ui) ? "SEQ " + juce::String(hand + 1) : juce::String(), c);
     int own = -1;

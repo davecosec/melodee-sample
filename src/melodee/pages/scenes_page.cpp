@@ -89,7 +89,7 @@ void draw(Paint& p, const Snapshot& s) {
         if (n == hand) p.ring(x - 1, y - 1, cw + 2, ch + 2, c, 6, 1.5f);
         p.text(juce::String(n + 1), x + 4, y + 2, cw - 8, 13, plain(text, type::small, Weight::Bold));
         if (silence) p.fill(x + cw - 17, y + 8, 7, 1.5f, playing ? colour::bg : colour::sec); // – : silence
-        if (sc.tempo) p.fill(x + cw - 7, y + 6, 3, 3, playing ? colour::bg : colour::amber, 1.5f); // a tempo of its own
+        if (sc.tempo) p.fill(x + cw - 7, y + 6, 3, 3, playing ? colour::bg : colour::text, 1.5f); // a tempo of its own (amber is for waiting)
         if (sc.name[0]) { // its name when it fits whole, never cut; the one in hand's is beside the grid in full
             auto style = plain(text, type::small, Weight::Medium);
             juce::String name(sc.name);
@@ -107,7 +107,7 @@ void draw(Paint& p, const Snapshot& s) {
         p.text(scene.colour ? juce::String(ui::track_colour_names[size_t(scene.colour - 1) % 16]) : juce::String("No colour"), x + 17, y + 19, w - 17, 16,
                plain(scene.colour ? colour::text : colour::dim, type::body, Weight::Medium));
     } else {
-        icon(p, Icon::Metro, x, y + 21, 13, scene.tempo ? colour::amber : colour::dim, 1.3f);
+        icon(p, Icon::Metro, x, y + 21, 13, scene.tempo ? colour::text : colour::dim, 1.3f);
         p.text(scene.tempo ? tempo_text(scene.tempo) + " BPM" : juce::String::fromUTF8("\xe2\x80\x94"), x + 17, y + 19, w - 17, 16,
                plain(scene.tempo ? colour::text : colour::dim, type::body, Weight::Medium));
     }

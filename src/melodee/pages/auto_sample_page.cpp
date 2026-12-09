@@ -59,11 +59,11 @@ void draw(Paint& p, const Snapshot& s) {
     const char* const check_word = sampling ? "CHECKING"
                                  : sheet.check_wanted ? (job.busy && !job.checking ? "WAITING" : "OPENING")
                                  : check_live && !job.opened ? "OPENING" : "CHECKING";
-    if (checking) h.left.push_back(chip(Icon::Clock, check_word, colour::ice));
+    if (checking) h.left.push_back(chip(Icon::Clock, check_word, c));
     else if (sampling) h.left.push_back(pill(kind_icon, ours ? "SAMPLING " + juce::String(std::min<unsigned>(job.through + 1, job.count)) + "/" + juce::String(job.count)
-                                                            : juce::String("SAMPLING"), colour::ice));
+                                                            : juce::String("SAMPLING"), c));
     else if (sheet.error[0]) h.left.push_back(chip(Icon::Warn, juce::String::fromUTF8(sheet.error).toUpperCase(), colour::amber)); // why the last run failed
-    else h.left.push_back(chip(kind_icon, !a.found.heard ? "AUTO SAMPLE" : a.found.split ? "SPLIT" : a.found.kind == AutoKind::Mono ? "MONO" : drums ? "DRUMS" : "KEYS", colour::ice));
+    else h.left.push_back(chip(kind_icon, !a.found.heard ? "AUTO SAMPLE" : a.found.split ? "SPLIT" : a.found.kind == AutoKind::Mono ? "MONO" : drums ? "DRUMS" : "KEYS", c));
     h.right.push_back(tag_of(s, t));
     SoftKeys keys {{busy ? "CANCEL" : "BACK", busy ? "" : rows[sheet.row % 3], busy ? "" : "SAMPLE"}, -1, c,
                    {KeyIcon::Back, KeyIcon::None, KeyIcon::None}};
@@ -94,7 +94,7 @@ void draw(Paint& p, const Snapshot& s) {
         const float rx = x0 + (r - first + 0.5f) * kw;
         const bool done = ours && ((job.done[r / 64 % job.done.size()] >> (r % 64)) & 1);
         const bool playing = r == now_key;
-        juce::Colour mark = sampling ? (done ? colour::ice : playing ? colour::text : colour::dim) : colour::text;
+        juce::Colour mark = sampling ? (done ? c : playing ? colour::text : colour::dim) : colour::text;
         if (playing && (s.now / 250) % 2) mark = c;
         p.fill(rx - 1.5f, ky - 9, 3, 7, mark, 1.5f);
     }
@@ -182,7 +182,7 @@ void draw(Paint& p, const Snapshot& s) {
         const float fy = by + bh + 6;
         if (!outside) {
             float vw = p.text(ours && job.times_real > 0 ? juce::String::fromUTF8("\xc3\x97") + juce::String(job.times_real, 1) : dash,
-                              x0, fy, 70, 16, plain(colour::ice, type::list, Weight::SemiBold));
+                              x0, fy, 70, 16, plain(c, type::list, Weight::SemiBold));
             p.text("SPEED", x0 + vw + 6, fy, 60, 16, caps_text(colour::mid));
         }
         const juce::String left = ours && job.through ? clock(job.seconds_left) : dash;
@@ -194,7 +194,7 @@ void draw(Paint& p, const Snapshot& s) {
         const float done = ours && job.count ? std::clamp((float(job.through) + job.fraction) / float(job.count), 0.0f, 1.0f) : 0;
         if (done > 0) {
             const float dw = gw * done;
-            p.fill(x0, gy, dw, 6, colour::ice, 3);
+            p.fill(x0, gy, dw, 6, c, 3);
             const float run = dw + 30, at = std::fmod(float(s.now % 100000) * 0.12f, run) - 15; // 120 px a second
             for (int k = -12; k <= 12; ++k) {
                 const float sx = x0 + at + k;

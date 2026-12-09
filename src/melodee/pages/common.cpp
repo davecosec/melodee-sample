@@ -134,6 +134,7 @@ ui::HeaderItem edit_pattern_chip(const Snapshot& s) {
     bool apart = s.playing && heard != edited;
     auto chip = ui::chip(ui::Icon::Pattern, juce::String(pattern_name(edited)), apart ? ui::colour::amber : colour_of(s));
     if (apart && !s.track().off && !stock_sequencer()) { chip.then = juce::String(pattern_name(heard)); chip.then_colour = colour_of(s); }
+    else if (apart && !stock_sequencer()) chip.kind = ui::HeaderItem::Kind::Pill; // no ▶ beside it: apart as an outline, not by colour alone (LCD)
     return chip;
 }
 

@@ -117,6 +117,7 @@ void draw_ask_sheet(Paint& p, const Snapshot& s) {
         else if (s.ui.ask_target == 3) sheet.lines = {name + " stays as last saved.", "Its changes are lost."}; // Autosave Off
         else sheet.lines = {name + " has nothing unsaved.", ""};
         verb = "NEW"; verb_glyph = Icon::Check;
+        if (s.ui.ask_target != 2 && s.ui.ask_target != 3) { accent = colour::text; sheet.accent = colour::text; } // nothing lost: no red
         if (!app_profile().stock_projects) middle = "KIT"; // B3: no tracks, the track types on track 1; B2: the MPC's factory kit on track 1
         break;
     }
@@ -149,6 +150,7 @@ void draw_ask_sheet(Paint& p, const Snapshot& s) {
         sheet.chip = juce::String("INSTALLED ") + melodee_version();
         sheet.chip_colour = colour::sec;
         verb = "INSTALL"; verb_glyph = Icon::Check; cancel = "LATER";
+        accent = colour::text; sheet.accent = colour::text; // nothing lost (saved first): no red
         break;
     case Ask::DeleteFile: { // Erase in a browser (shell/delete_jobs.h): a file, a folder, a program, a plug-in
         const auto what = DeleteWhat(s.ui.ask_target);

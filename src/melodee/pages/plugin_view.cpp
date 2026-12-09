@@ -241,7 +241,7 @@ void value_picture(Paint& p, const Snapshot& s, float x, float y, float w, float
         juce::String name = juce::String::fromUTF8(param.name), value = juce::String::fromUTF8(param.text);
         auto name_style = plain(c == colour::mid ? colour::sec : c, type::small, Weight::SemiBold);
         p.text(name, cx, y + 4, cw, 14, p.fit(name, name_style, cw - 8, type::floor), juce::Justification::centred);
-        auto value_style = plain(colour::text, 30, Weight::Medium);
+        auto value_style = plain(colour::text, type::hero, Weight::Medium);
         p.text(value, cx, y + 20, cw, 36, p.fit(value, value_style, cw - 8, type::value), juce::Justification::centred);
         float gw = std::min(cw - 24, 80.0f), gx = cx + (cw - gw) / 2, gy = y + h - 14;
         p.fill(gx, gy, gw, 2, colour::line, 1);

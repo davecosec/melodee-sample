@@ -53,7 +53,7 @@ ui::SoftKeys keys_of(const Snapshot& s) {
 void draw_pick(Paint& p, const Snapshot& s) {
     const auto& t = s.track();
     juce::String title = juce::String::fromUTF8(t.prog.file[0] ? t.prog.file : "No progression");
-    auto style = plain(colour::text, 26, Weight::SemiBold);
+    auto style = plain(colour::text, type::hero, Weight::SemiBold);
     auto lines = p.wrap(title, style, zone::width - 2 * 10, 2);
     float y = zone::picture_y + 8;
     for (const auto& line : lines) { p.text(line, 10, y, zone::width - 20, style.size * 1.2f, style); y += style.size * 1.2f; }

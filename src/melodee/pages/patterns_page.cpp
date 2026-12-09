@@ -145,7 +145,7 @@ void draw(Paint& p, const Snapshot& s) {
         h.left.push_back(chip("T" + juce::String(s.ui.track + 1) + " " + juce::String(pattern_name(s.track().pattern)), c));
     else if (sequences_on(s.ui)) { // Sequences Off: no sequence in hand, none named
         juce::String id = "SEQ " + juce::String(column + 1), name(scene.name);
-        h.left.push_back(chip(name.isEmpty() || name == id ? id : id + " " + name, colour::amber)); // a name of its own beside its number
+        h.left.push_back(chip(name.isEmpty() || name == id ? id : id + " " + name, colour::text)); // a name of its own beside its number
     }
     h.left.push_back(bank_pill(s));
     // Rec Quantize (Shift + Pad 10) on or off, after the scene: the header leaves it out when there is no room. Q is K2's card.
@@ -161,8 +161,7 @@ void draw(Paint& p, const Snapshot& s) {
     if (s.ui.sheet_open) keys = SoftKeys {{"BACK", "", "DO IT"}, 2, c, {KeyIcon::Back, KeyIcon::None, KeyIcon::Check}};
     else if (s.ui.shift) {
         keys = SoftKeys {{sequences_on(s.ui) ? "SEQUENCE" : "", follow_shown(s.ui) ? "FOLLOW" : "", vary_shown(s.ui) ? "VARY" : ""}, -1, c}; // FOLLOW and VARY are Full's
-        if (s.ui.patterns_cards == 1) keys.tints[0] = colour::amber;
-        if (s.ui.patterns_cards == 2) keys.tints[1] = colour::amber;
+        if (s.ui.patterns_cards == 1 || s.ui.patterns_cards == 2) keys.active = int(s.ui.patterns_cards) - 1; // whose cards K1-K3 hold: its bar
     }
     frame(p, s, keys, h);
 

@@ -396,7 +396,7 @@ void machine_draw(Paint& p, const Snapshot& s) {
 
 void credits_draw(Paint& p) {
     float x = zone::pad + 6, w = zone::width - 2 * zone::pad - 12, y = zone::picture_y + 4;
-    p.text("Melodee", x, y, w, 30, plain(colour::text, 26, Weight::SemiBold));
+    p.text("Melodee", x, y, w, 30, plain(colour::text, type::hero, Weight::SemiBold));
     juce::String version = juce::String("Version ") + melodee_version();
     p.text(version, x, y + 30, w, 14, p.fit(version, plain(colour::sec, type::small), w, type::floor));
     unsigned effects = effect_count(); // as the effect picker counts them: not None, not the plug-in slot
