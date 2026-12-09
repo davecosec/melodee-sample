@@ -170,26 +170,29 @@ own folder.
 | --- | --- |
 | Encoder, **−** / **+** | Move through the list. |
 | **K1** (**JUMP**) | Jump through the list. |
+| **K2** (**END**) | On a sample: open the trim view (see below). |
 | Encoder push | Open a folder, or load the file onto the last pad you hit. The pad keeps its settings. |
 | **B1** | Go back out of a folder. At the top, **CANCEL** closes the browser. |
 | **B2** | Switch between the card (**CARD**) and the MPC's factory samples (**INTERNAL**). The key names the other drive. Each drive keeps its folder and row. The internal drive is read only. |
 | **B3** | **PREVIEW**: play each file when you move to it. Melodee keeps this setting when you restart. |
 | Fader | The preview level. It changes the file playing now too. Melodee keeps the level when you restart. |
 | **SHIFT** + **B3** | **STAR**: star the file under the cursor, or take its star off. The key's light shows whether it is starred. |
-| **SHIFT** + pad | Load the file onto the next empty pad. |
+| **SHIFT** + pad | Load the file onto the next empty pad. While **SHIFT** is held, that pad pulses. |
 | **ERASE** | Delete the file or folder under the cursor from the card. Melodee asks first: **B3 DELETE**, **B1 CANCEL**. In **STARRED** or **RECENT**: take the file off that list. The file stays on the card. |
 
 ### Trim a sample before loading it
 
-**K2** and **K3** set the start and end of the sample under the cursor
-before it goes onto a pad. Turn either knob to open the trim view over the
-list. It shows the whole sample and, below it, a closer view round the point
-you turned last. The file on the card is not changed: the pad gets the start
-and end.
+The trim view sets the start and end of the sample under the cursor before
+it goes onto a pad. Turn **K2** (**END**) on a sample to open it over the
+list. There **K1** is **START** and **K2** **END**, as on Trim, and **K3**
+jumps to another file. It shows the whole sample and, below it, a closer view
+round the point you turned last. The file on the card is not changed: the pad
+gets the start and end.
 
 ![Trimming in the browser](../images/screens/samples-trim.png)
 
-1. Move to a sample and turn **K2** (**START**) or **K3** (**END**).
+1. Move to a sample and turn **K2** (**END**). Then **K1** (**START**) moves
+   the start.
 2. Turn the encoder to move that point in finer steps.
 3. Press the encoder to load the sample onto the last pad you hit, with its
    start and end set. **SHIFT** + pad loads it onto the next empty pad.
@@ -204,15 +207,16 @@ sound, and becomes the pad the encoder push loads onto. Opened from Layers'
 
 | Control | Action |
 | --- | --- |
-| **K2** / **K3** | Start and end. The first turn opens the trim view. |
-| **SHIFT** + **K2** / **K3** | Zoom in on the start or the end, as on Trim. |
+| **K1** / **K2** | Start and end. In the list **K2** opens the trim view. |
+| **SHIFT** + **K1** / **K2** | Zoom in on the start or the end, as on Trim. Either opens the trim view. |
+| **K3** (**JUMP**) | Move to another file. The trim view closes. |
 | Encoder | Move the point you turned last, in finer steps. |
 | Encoder push | Load the trimmed sample onto the last pad you hit. |
 | Pad | Play the part you keep. The pad becomes the one the encoder push loads onto. |
 | **SHIFT** + pad | Load the trimmed sample onto the next empty pad. |
-| **−** / **+**, **K1** | Move to another file. The trim view closes. |
+| **−** / **+** | Move to another file. The trim view closes. |
 | **B1** | Close the trim view without loading. |
-| **ERASE** | Set the start and end back to the whole sample. **ERASE** + **K2** or **K3**: only that one. |
+| **ERASE** | Set the start and end back to the whole sample. **ERASE** + **K1** or **K2**: only that one. |
 
 In a folder, MPC kits come first, then instruments, then folders, then
 samples.
@@ -401,6 +405,9 @@ closes the sheet without saving.
 
 A bank from a file replaces all 16 pads of the bank it goes into.
 
+On a kit with no sounds yet, **LOAD KIT** does not open: the file or MPC kit
+loads at once as **WHOLE KIT** would, and **UNDO** takes it back.
+
 ![Bank files in the browser](../images/screens/banks.png)
 
 ### Loading banks of an MPC kit
@@ -450,9 +457,9 @@ to go back to **TRIM**. Chop does not work on a sampled instrument.
 | **−** / **+** | The slice before / after. |
 | **SHIFT** + **K1** / **K2** | Zoom in at the slice's start / end. |
 | **PAD BANK** | The next 16 slices on the pads (A: 1–16, B: 17–32, up to H). **SHIFT** + **PAD BANK**: the 16 before. On the **TO PADS** sheet: the bank the slices start in. |
-| **B1** (**BACK**) | Leave Chop without changing the pads. The cuts stay with the sample; **ERASE** + **CHOP** takes them out. While **CLEAN** separates, **B1** is **CANCEL**. |
+| **B1** (**CANCEL**) | Leave Chop and put the slices back as they were when you opened it, in the sample's WAV file too. The pads are not changed. **UNDO** brings the cuts back. While **CLEAN** separates, **B1** calls it off. To keep the cuts, leave with **CHOP** or any other page. |
 | **B2** (**PREVIEW**) | Turn on or off hearing a cut after you move it. The LED shows on. Not on Auto, where **B2** is **CLEAN**. |
-| **B3** (**TO PADS**) | Put the slices on pads, as Poly, Mono, Thru or Kit, with a pattern of them. |
+| **B3** (**TO PADS**) | Press: put the slices on pads at once, with your last choice. Hold: open the **TO PADS** sheet to choose Poly, Mono, Thru or Kit, the bank and the pattern. |
 | **SHIFT** + **B1** (**EXTRACT**) | Save the slice as a new file in `Melodee/Samples/Edits` and put it on the next empty pad. **SHIFT** + **ERASE** does the same. |
 | **SHIFT** + **B2** (**SPLIT**) | Split the slice in two. |
 | **SHIFT** + **B3** (**MERGE**) | Join the slice to the one before. |
@@ -575,7 +582,13 @@ land just next to a hand cut, the hand cut wins and no sliver is left.
 
 ### Slices on pads
 
-1. Press **B3** (**TO PADS**). The sheet shows the number of slices and the
+Press **B3** (**TO PADS**) to put the slices on pads at once, with the
+choice you made last time, from the first empty pad. Stage opens and a
+message says what went where, such as **12 slices · B01 · POLY · A2**
+(the last part is the pattern written). **UNDO** takes it back. To choose
+first, hold **B3**:
+
+1. Hold **B3** (**TO PADS**). The sheet shows the number of slices and the
    first empty pad they go on, such as **from A05**. It starts on your last
    choice.
 2. To start in another bank, press **PAD BANK** (**SHIFT** + **PAD BANK**
@@ -678,15 +691,25 @@ Takes are saved in `Melodee/Samples/Recorded`. With a card, a take can run up to
 hours; without one, 60 seconds. With the length Free, a take also ends by
 itself after a quiet stretch.
 
-On Record, **B1** (**MONITOR**) sets monitoring, **B2** (**INPUT**) opens
-Input Config, and **B3** (**PRINT**) opens the PRINT sheet to
+On Record, **B1** (**MONITOR**) sets monitoring, **B2** (**INPUT FX**)
+runs Knob FX on the input, and **B3** (**PRINT**) opens the PRINT sheet to
 [freeze the track](tracks.md#freeze-a-track).
 
-**Input Config** (**SHIFT** + **SAMPLE**, or **B2** on Record) sets the
-input. **K1** source: Mic, Rear (L, R or both), USB (L, R or both),
-Resample, or any track with a sound. **K2** length, **K3** threshold,
-**SHIFT** + **K3** gain. With a track as the source, **SHIFT** + **K1**
-records it **Post FX** (with its effect chain) or **Pre FX**.
+Record is also the input page. **SHIFT** + **SAMPLE** (Input Config, as
+printed) and the mixer's input channel open it; **SHIFT** + **SAMPLE** again
+goes back. Before a take, and for a moment while you turn **K1**, the page
+shows the inputs as sockets: the source in use glows, with its sides (MONO,
+L + R, L, R) and a line into the meter. After a take it shows the take.
+**K1** source: Mic, Rear (L, R or both), USB (L, R or both), Resample, or
+any track with a sound. **K2** length, **K3** threshold, **SHIFT** + **K3**
+gain. With a track as the source, **SHIFT** + **K1** records it **Post FX**
+(with its effect chain) or **Pre FX**. On a track that is not a kit the pads
+play the track.
+
+While Record waits, the pad the encoder push records onto pulses. With
+**SHIFT** held, the pad Audio Recall goes onto pulses. A take onto a pad
+that had a sound gives it the default settings; the message says
+**pad reset**, and **UNDO** brings them back.
 
 - **B1** (**MONITOR**): Off, Auto or On. You hear the input as loud as the
   take will play back. Choosing Mic while the speaker plays sets Monitor
@@ -694,14 +717,14 @@ records it **Post FX** (with its effect chain) or **Pre FX**.
   headphones or line out plugged in, Monitor stays as it is. While the
   mic is monitored the speaker goes quiet.
 - **B2** (**INPUT FX**): run Knob FX on the input. You hear them while the
-  input is monitored, and they are recorded.
+  input is monitored, and they are recorded. The LED shows on.
 
 The mic and the rear inputs cannot be used at the same time. While a MIDI
 track or a Looper loop uses the rear inputs, the source Mic shows **IN USE**,
 is silent and does not record. While one uses the mic and none uses the rear
 inputs, Rear shows **IN USE** the same way.
 
-![Input Config](../images/screens/inputconfig.png)
+![Record before a take: the inputs](../images/screens/inputconfig.png)
 
 To sample a Melodee track, choose **Track** as the source. During the take
 the pads play that track.
@@ -710,7 +733,8 @@ the pads play that track.
 
 - **Audio Recall** (**SHIFT** + **SAMPLE RECORD**): the input is always
   recorded into a buffer. Audio Recall puts the last phrase onto the next
-  empty pad. The buffer is 25 seconds long; set **Recall length** in
+  empty pad after the last pad you hit (on Record, it pulses while **SHIFT**
+  is held). The buffer is 25 seconds long; set **Recall length** in
   Settings (**SAMPLING**) to 1, 2 or 4 minutes for more. A longer buffer
   takes more memory (4 minutes at 48 kHz: about 92 MB), and a new length
   starts the buffer empty.
@@ -721,14 +745,17 @@ the pads play that track.
   only with **USB-C in** set to **Tracks** (Settings, **AUDIO**): **Direct**
   plays it straight to the jacks.
 - **Resample** (**SHIFT** + **Pad 11**, then a pad): records the selected
-  pattern with every track playing onto the pad you press. On the Song page,
+  pattern with every track playing onto the pad you press. A pad that had a
+  sound gets the default settings (**pad reset**; **UNDO** brings them back).
+  On the Song page,
   it records the song. On a plug-in or MIDI track, **SHIFT** + **Pad 11**
   opens **AUTO SAMPLE** instead (see
   [Auto sample a plug-in](instrument-and-midi-tracks.md#auto-sample-a-plug-in)).
 - **Trim Sample** (**SHIFT** + **Pad 13**): save the pad's region as a new
   file in `Melodee/Samples/Edits` and set the pad to all of it.
-- **Save Sample** (**SHIFT** + **SAMPLE SELECT**): name the pad's region and
-  save it as a WAV file in `Melodee/Samples`.
+- **Save Sample** (**SHIFT** + **SAMPLE SELECT**): save the pad's region as
+  a WAV file in `Melodee/Samples` at once, named after its sample (with a
+  number when that name is taken), as Trim Sample does.
 
 ## Stems
 

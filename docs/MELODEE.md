@@ -124,7 +124,7 @@ cards.
 | Control | Press | With Shift |
 | --- | --- | --- |
 | Main volume | Master level, at once | |
-| Sample | The SOUND hub (docs/HUBS_PLAN.md): Stage from any page; on Stage, B1's first page; it opens no other page. Held: after 0.3 s the track's pads (Pads on a kit, Keys otherwise) over the page, K1-K3 theirs, B1-B3 Stage's sections; on Step Edit and Roll the editor stays and the header names the held sound. Held + pad: that kit pad becomes the last pad, unheard. A hold released after 0.3 s with nothing used opens nothing | Input Config |
+| Sample | The SOUND hub (docs/HUBS_PLAN.md): Stage from any page; on Stage, B1's first page; it opens no other page. Held: after 0.3 s the track's pads (Pads on a kit, Keys otherwise) over the page, K1-K3 theirs, B1-B3 Stage's sections; on Step Edit and Roll the editor stays and the header names the held sound. Held + pad: that kit pad becomes the last pad, unheard. A hold released after 0.3 s with nothing used opens nothing | Input Config: Record, its inputs (R8-A; the stock profile its own page) |
 | Seq | The SEQUENCE hub (docs/HUBS_PLAN.md). Tap: the hub page last open on the track (Patterns, Roll or Motion; Patterns until another is opened) from anywhere; on a hub page home, Patterns; on Step Edit back to the page under it. B1-B3 PATTERNS, ROLL, MOTION on all three. Held, on any page: the Sequence layer (Sequencing, below); after 0.3 s the Sequence sheet | Step Edit, over the page in view; again back to it |
 | Pad FX | Pad FX (the punches). Acts on its release: with Knob FX, in either order, the mixer (shell/mix_hub.h), and neither's own job | Flex Beat (at once) |
 | Knob FX | Knob FX mode on (lit, its page) or off, on its release; with Pad FX, the mixer | FX Select: the effect chains, Track → Bus → Master (on the mixer, the channel in hand's; at once) |
@@ -468,7 +468,9 @@ beat; the meters show the mix.
 - **Sounds** (Sample Select on a MIDI track): the factory sounds and one's
   own for the engine, names in Title Case, the loaded one with a check at
   its right edge; K1 jumps (as on every list), the wheel walks, Push loads;
-  FAVOURITES lists the starred (Shift + Sample Select). A synth's sounds are
+  as the sample browser's list, it leads with STARRED (Shift + Sample Select
+  stars) and RECENT, which Push opens and B1 BACK leaves (no soft-key
+  filters; simplify (b) step 8). A synth's sounds are
   its plug-in's own presets (Stage's PRESETS, below, "Plug-ins").
 - **Edit** (a MIDI track's Stage B3 EDIT; a PLUGIN track's parameters are Stage's B1 EDIT): the engine's pages: a MIDI track's DEVICE and
   PROGRAM. No title
@@ -1658,7 +1660,8 @@ the file holds, to the bit.
   (`SampleFill`, `AudioReader`), and the voice reads only what has landed
   (`SampleGrowth`), holding silent at that edge should the reading fall
   behind; Shift + pad loads onto the
-  next empty pad. Shift + B3 STAR (its LED lit on a starred file) stars or
+  next empty pad, which pulses while Shift is held on an audio file's row
+  (simplify (b) step 2). Shift + B3 STAR (its LED lit on a starred file) stars or
   unstars the file under the cursor; a starred row shows a star. The card's
   `Melodee/Samples` and the card's top lead with two rows, STARRED (by name)
   and RECENT (the last 16 files loaded from the browser, newest first), each
@@ -1829,6 +1832,8 @@ the file holds, to the bit.
   into the bank it was saved from; LOAD puts the banks picked in as Load Bank
   does, WHOLE KIT each into its own bank with the kit's other banks emptied
   (shell/project_kits.h `import_banks`), one undo; the pads play the bank loaded last.
+  On a kit with no pad filled neither sheet opens: the program or file loads as WHOLE KIT
+  (D10-B, `project_jobs.cpp` `kit_empty`).
 - **The eleven sample pages**, in Stage's kit groups: **B1** Trim → Layers →
   Tune → Amp Env, **B2** Play → Follow → Cloud, **B3** Mix → Filter → Filt
   Env → Kit filter. A B key goes round its group, or opens its first page from
@@ -1994,7 +1999,12 @@ the file holds, to the bit.
   other control, undo, leaving the page or playing out). Shift + B1 Extract (`Melodee/Samples/Edits/<NAME>-Slice n.wav`
   onto the next empty pad), Shift + B2 Split, Shift + B3 Merge; Erase + pad
   takes a slice out (into the one before; slice 1 into the one after, the
-  pads after it moving down one; `Context::chop_erase`), Erase + Chop every cut. B3 TO PADS asks how they play, as Simpler's Playback
+  pads after it moving down one; `Context::chop_erase`), Erase + Chop every cut. B1 CANCEL leaves with the slices as on entry
+  (`Context::chop_visit`, one undo step), the WAV written back when a save
+  meanwhile changed it; a chop made on entry goes into no file
+  (`chop_dropped`; D14-A). B3 TO PADS tapped lays them with the last pick
+  from the first empty pad, opens Stage and says `12 slices · B01 · POLY ·
+  A2` (the pattern last; undo); held 0.4 s (`ToPadsHold`) it asks how they play, as Simpler's Playback
   (cards POLY, MONO: one mute group, THRU: that and each on to the region's
   end; the last pick kept with the settings; PATTERN on, as Live's Slice to
   New MIDI Track, a note for each slice where it falls, at the pad's speed
@@ -2061,26 +2071,34 @@ the file holds, to the bit.
   from C.
 - **Trim Sample** (Shift + Pad 13): the region as
   `Melodee/Samples/Edits/<NAME>-Trimmed.wav` in a new slot, the pad onto all of it;
-  one undo; then Stage's TRIM. **Save Sample** (Shift + Sample Select on a kit): the Name
-  sheet, then `Melodee/Samples/<name>.wav`; the pad unchanged.
-- **Input Config** (Shift + Sample; B2 on Record): K1 source (Mic, Rear,
+  one undo; then Stage's TRIM. **Save Sample** (Shift + Sample Select on a kit): at once,
+  `Melodee/Samples/<NAME>.wav` named after the pad's sample (a number added when taken),
+  as Trim Sample (D10-A; the stock profile keeps its Name sheet); the pad unchanged.
+- **Input Config** (Shift + Sample and the mixer's Input channel; R8-A: on
+  Record, below; the stock profile keeps the page, B2 on its Record): K1 source (Mic, Rear,
   Rear L, Rear R, Resample, USB, USB L, USB R, then **Track n** for each
   track with a sound of its own: a synth, another kit; not the kit
   in view, empty or MIDI tracks), K2 rec length (Free, Seq, 1–16 bars, 24, 32, 48, 64, 96, 128 bars), K3
   threshold (−96..0 dB), Shift + K3 gain; with a track, Shift + K1 its tap:
   **Post FX** (after its chain, level and pan, before mute: a muted track
-  still records) or **Pre FX** (the engine alone). B1 back (as on every
-  sheet), B2 monitor Off / Auto / On (its LED amber on Auto, green on On;
+  still records) or **Pre FX** (the engine alone). B1 monitor Off / Auto / On (its LED amber on Auto, green on On;
   the speaker goes quiet while the mic is monitored; a monitored track
-  leaves the mix and is heard through the input instead, so once), B3 Rec
-  Input FX (its LED; Knob FX on the input during a take). The picture is the
+  leaves the mix and is heard through the input instead, so once), B2 Rec
+  Input FX (INPUT FX, its LED; Knob FX on the input during a take). The picture is the
   back panel: the sources as the sockets they are (mic, rear jacks, USB-C,
   then Melodee's own: Resample and a track), the one chosen glowing, which
   sides it takes over its lead running into the stereo meter, the threshold
   a marker on it. Kept with the settings. The Looper's Input source
   hears the same.
-- **Record** (Sample Record on a kit): the same cards; B1 the monitor (its
-  LED), B2 Input Config. The take fills a frame of as many bars as its
+- **Record** (Sample Record on a kit; Shift + Sample): the same cards and
+  keys, B3 PRINT on a kit. Two pictures (R8-A, `pages/record_page.cpp`):
+  Input Config's sockets (`input_sockets()`) before a take of the track, on
+  a track that is not a kit (its pads play it, as Input Config's did) and
+  for 1.5 s after K1 turns on Record; the take otherwise. Waiting, Push's
+  pad (the first empty from A01) pulses as Resample's empties do
+  (`land_look()`); Shift held, Audio Recall's (the next empty after the
+  last pad). A take or Resample onto a pad that had a sound gives it the
+  defaults and says `pad reset` (undo brings it back). The take fills a frame of as many bars as its
   length, numbered (the one being taken lit), so what is left shows; a Free
   take grows across it. At the corner the state as a glyph (ready, waiting,
   the next loop, recording, saving) and the time so far; the cuts carry

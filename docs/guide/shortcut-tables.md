@@ -6,7 +6,7 @@ Previous: [Exit and troubleshooting](exit-and-troubleshooting.md) · [Contents](
 
 | Button | Press | With **SHIFT** |
 | --- | --- | --- |
-| **SAMPLE** | Stage, the track's sound pages; on Stage, its first page. Held: Pads or Keys, and **B1**–**B3** open Stage's sections; + pad: select a kit pad without playing it. + **MUTE**: light show on or off; + **−** / **+**: its style. | Input Config |
+| **SAMPLE** | Stage, the track's sound pages; on Stage, its first page. Held: Pads or Keys, and **B1**–**B3** open Stage's sections; + pad: select a kit pad without playing it. + **MUTE**: light show on or off; + **−** / **+**: its style. | Input Config: Record, showing the inputs. Again: back. |
 | **SEQ** | Sequences, Patterns, Roll or Motion, the last open on the track; on one of them, Sequences (with Settings > SEQ > **Sequences** off, the default: Patterns). Held: the pads launch the selected track's patterns (**SHIFT** + pad: a sequence on every track; Settings > SEQ > **Seq + pad** swaps the two), the encoder sets the tempo, **B1**–**B3** open Sequences, Roll and Motion. | Step Edit; again, back |
 | **PAD FX** | Pad FX. With **KNOB FX**: the mixer. | Flex Beat |
 | **KNOB FX** | Knob FX mode on or off. With **PAD FX**: the mixer. | Effect chains, from the track's (on the mixer, the selected channel's); again, the next along |
