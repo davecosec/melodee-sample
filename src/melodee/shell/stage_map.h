@@ -153,6 +153,12 @@ constexpr PageId stage_kit_page(StageKind kind) {
     }
 }
 
+// The chain Stage's FX shows and edits: on a kit the last pad's own (the PadFx page's, F4-B), on any other track the
+// track's.
+inline unsigned stage_fx_chain(const Track& t, unsigned track) {
+    return t.engine == EngineKind::Sampler ? pad_chain(track % track_count, t.last_pad % sampler_pads) : track % track_count;
+}
+
 // PRESET: a turned sound loads once the turning has stopped this long (as mpc-sample-plugins' Synth presets).
 constexpr uint32_t stage_preset_ms = 250;
 

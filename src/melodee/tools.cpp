@@ -1276,10 +1276,28 @@ const Preview previews[] {
          uint32_t end = pad.end ? pad.end : s.sample.frames;
          cloud_heard(s, pad.start + (end - pad.start) * 0.52);
      }},
-    {"stagekitfilt", [](Shell&, Snapshot& s) { on_stage(s, 3, StageKind::KitFilter); s.sample = break_sample(); s.playing = true; s.project.tracks[3].params[sampler::Filter] = 55; }},
-    {"stagekitfilter", [](Shell&, Snapshot& s) {
+    {"stagekitfilter", [](Shell&, Snapshot& s) { // FILTER (F4-B): the pad's curve lit, the kit's dashed behind it
          on_stage(s, 3, StageKind::Filter); s.sample = break_sample(); s.playing = true;
          auto& pad = s.project.tracks[3].pads[8]; pad.filter = PadFilter::Lpf4; pad.cutoff = 45; pad.resonance = 40;
+         s.project.tracks[3].params[sampler::Filter] = 70;
+     }},
+    {"stagekitfiltshift", [](Shell&, Snapshot& s) { // Shift held on FILTER: the kit's filter on K1-K3, its curve lit
+         on_stage(s, 3, StageKind::Filter); s.sample = break_sample(); s.playing = true; s.ui.shift = true;
+         auto& pad = s.project.tracks[3].pads[8]; pad.filter = PadFilter::Lpf4; pad.cutoff = 45; pad.resonance = 40;
+         s.project.tracks[3].params[sampler::Filter] = 70;
+     }},
+    {"stagekitfx", [](Shell&, Snapshot& s) { // B3 FX on a kit (F4-B): the last pad's own chain, the PadFx page's
+         on_stage(s, 3, StageKind::Fx); s.sample = break_sample(); s.playing = true;
+         auto& t = s.project.tracks[3];
+         t.last_pad = 8;
+         auto& chain = t.pad_fx.at[8];
+         const EffectKind kinds[] {EffectKind::Transient, EffectKind::Drive};
+         for (unsigned k = 0; k < 2; ++k) {
+             chain.slots[k].kind = uint8_t(kinds[k]);
+             const auto& info = effect_info(kinds[k]);
+             for (unsigned q = 0; q < effect_params; ++q) chain.slots[k].params[q] = info.params[q].label ? info.params[q].initial : 0;
+         }
+         chain.slots[0].params[1] = -20;
      }},
     {"stagekitfiltenv", [](Shell&, Snapshot& s) {
          on_stage(s, 3, StageKind::FiltEnv); s.sample = break_sample(); s.playing = true;

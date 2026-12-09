@@ -718,14 +718,16 @@ std::array<Binding, 3> pad_page_bindings(const Project& project, const Track& tr
 }
 
 // Their Shift + K cards, as on the MPC: zoom on Trim, the kit's volume on Mix, Decay From on the envelopes,
-// # Beats on Tune, Pad Link on Play; on Stage's CLOUD, Cloud's row 2 (scan, spread, on or off).
-std::array<Binding, 3> pad_page_shift(const Project& project, const Track& track, const UiState& ui, PageId page) {
+// # Beats on Tune, Pad Link on Play (on its row 1: `row2` is the sampler page's second row in view; Stage has none);
+// on Stage's CLOUD, Cloud's row 2 (scan, spread, on or off). A keygroup's sound has the envelopes' only.
+std::array<Binding, 3> pad_page_shift(const Project& project, const Track& track, const UiState& ui, PageId page, bool row2) {
     const auto& pad = track.pads[track.last_pad % sampler_pads];
     if (page == PageId::Trim) {
         if (pad.used() && project.samples[pad.sample % sample_slots].instrument()) return {}; // ZONES: nothing to zoom
         return {trim_zoom(ui, 0), trim_zoom(ui, 1), trim_zoom(ui, 2)};
     }
-    if (track.engine != EngineKind::Sampler) return {};
+    const bool envelope = page == PageId::EnvelopePage || page == PageId::FilterEnvPage;
+    if (track.engine != EngineKind::Sampler && !(track.engine == EngineKind::Keygroup && envelope)) return {};
     switch (page) {
     case PageId::PadMix: return {Binding {}, param(track, sampler::Level), Binding {}};
     case PageId::EnvelopePage: case PageId::FilterEnvPage:
@@ -736,7 +738,7 @@ std::array<Binding, 3> pad_page_shift(const Project& project, const Track& track
         return {Binding {}, Binding {}, Binding {Kind::PadBeats, 0, 0, int(max_pad_beats), pad.beats}};
     case PageId::PlayPage: // Shift + K2 Pad Link (row 1), Shift + K3 the loop's seam crossfade (roadmap P3)
         if (!pad.used()) return {};
-        return {Binding {}, ui.sampler_row ? Binding {} : Binding {Kind::PadLink, 0, 0, 16, pad.link},
+        return {Binding {}, row2 ? Binding {} : Binding {Kind::PadLink, 0, 0, 16, pad.link},
                 Binding {Kind::PadLoopXfade, 0, 0, int(max_loop_xfade), pad.loop_xfade}};
     case PageId::LayersPage: { // Shift + K1 how a hit picks (past RANDOM HOLD: CC 1-127, issue 66); Shift + K2 / K3 the layer's tune and level (layer 1's are the pad's)
         if (!pad.used()) return {};
@@ -766,7 +768,7 @@ std::array<Binding, 3> stock_kit_cards(const Project& project, const Track& trac
     }
     auto cards = pad_page_bindings(project, track, ui, page, false);
     if (!shift_row) return cards;
-    auto shift = pad_page_shift(project, track, ui, page);
+    auto shift = pad_page_shift(project, track, ui, page, false);
     if (page == PageId::PlayPage) shift[2] = Binding {};
     if ((page == PageId::EnvelopePage || page == PageId::FilterEnvPage) && pad.play == PadPlay::Gate) shift[1] = Binding {};
     for (unsigned n = 0; n < 3; ++n)
@@ -804,7 +806,11 @@ std::array<Binding, 3> stage_bindings(const Project& project, const UiState& ui,
         }
         if (shift_row) {
             if (page.kind == SK::PadMix) return {};
-            auto shift = pad_page_shift(project, track, ui, kit);
+            if (page.kind == SK::Filter) { // F4-B: the kit's filter, after every pad (no Shift row where it is not shown)
+                if (!stage_kit_filter(ui, track)) return {};
+                return {param(track, sampler::Filter), param(track, sampler::Resonance), param(track, sampler::FilterType)};
+            }
+            auto shift = pad_page_shift(project, track, ui, kit, false);
             // AMP ENV and FILT ENV: Shift + K1 sustain, Shift + K3 the other of decay and release (their pages' row 2),
             // beside Shift + K2 Decay From.
             if ((kit == PageId::EnvelopePage || kit == PageId::FilterEnvPage) && shift[1].bound()) {
@@ -879,10 +885,11 @@ std::array<Binding, 3> stage_bindings(const Project& project, const UiState& ui,
         if (shift_row) return {Binding {Kind::ChordOn, 0, 0, 1, track.chord}, Binding {}, Binding {Kind::ArpHold, 0, 0, 1, track.arp_latch}};
         return {Binding {Kind::ChordType, 0, 0, 5, track.chord_type}, Binding {Kind::ChordVoicing, 0, 0, 3, track.chord_voicing},
                 Binding {Kind::ChordInvert, 0, 0, 3, track.chord_invert}};
-    case SK::Fx: {
-        unsigned slot = ui.fx_cursor[UiState::cursor_of(t)];
-        if (slot >= track.fx.count()) return {};
-        return effect_row(t * 64 + slot * 8, track.fx.slots[slot], shift_row ? 1 : 0);
+    case SK::Fx: { // the track's chain; on a kit the last pad's own (F4-B, the PadFx page's)
+        const unsigned chain = stage_fx_chain(track, t), slot = ui.fx_cursor[UiState::cursor_of(chain)];
+        const auto& fx = project.chain(chain);
+        if (slot >= fx.count()) return {};
+        return effect_row(chain * 64 + slot * 8, fx.slots[slot], shift_row ? 1 : 0);
     }
     case SK::PluginSound: // the three performance knobs, the same on every plug-in (engine/macros.h)
         if (shift_row) return {};
@@ -1066,7 +1073,7 @@ std::array<Binding, 3> shift_bindings(const Project& project, const UiState& ui,
     }
     case PageId::Trim: case PageId::PadMix: case PageId::EnvelopePage: case PageId::FilterEnvPage: case PageId::PadPage: case PageId::PlayPage:
     case PageId::LayersPage:
-        return pad_page_shift(project, track, ui, ui.page);
+        return pad_page_shift(project, track, ui, ui.page, ui.sampler_row != 0);
     case PageId::ModPage: { // roadmap P4: a modulator's kind, then an LFO's shape and clock or a follower's source and fall; a macro target's low
         if (ui.mod_view == 1) {
             const auto& g = project.macros[ui.macro_index % macro_count].targets[ui.macro_target % macro_targets];

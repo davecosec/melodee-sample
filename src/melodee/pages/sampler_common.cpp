@@ -151,7 +151,7 @@ void sampler_pills(Paint& p, float y, std::initializer_list<juce::String> texts,
 }
 
 void draw_filter_curve(Paint& p, float x, float y, float w, float h, unsigned shape, unsigned poles, float cutoff, float q,
-                       juce::Colour c, juce::Colour marker, bool labels) {
+                       juce::Colour c, juce::Colour marker, bool labels, bool dashed) {
     juce::Path line, area;
     float cx = x;
     for (int n = 0; n <= 120; ++n) {
@@ -166,6 +166,13 @@ void draw_filter_curve(Paint& p, float x, float y, float w, float h, unsigned sh
         if (hz <= cutoff) cx = px;
     }
     area.lineTo(x + w, y + h); area.closeSubPath();
+    if (dashed) { // the other filter of the page: its line alone
+        juce::Path dashes;
+        const float pattern[] {4.0f, 3.0f};
+        juce::PathStrokeType(1.2f).createDashedStroke(dashes, line, pattern, 2);
+        p.g.setColour(c); p.g.fillPath(dashes);
+        return;
+    }
     p.g.setColour(c.withAlpha(0.14f)); p.g.fillPath(area);
     p.g.setColour(c); p.g.strokePath(line, juce::PathStrokeType(1.5f));
     p.fill(cx, y, 1, h, marker);

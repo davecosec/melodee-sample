@@ -1896,11 +1896,11 @@ void button_remap() {
         // A new track: every type, MIDI and Audio too.
         CHECK(new_pick_count(f) == 5 && NewType(4) == NewType::Audio);
         { UiState pick = f; pick.new_pick = 3; new_pick_turn(pick, 1, 1000); CHECK(pick.new_pick == 4); } // on to Audio, the end
-        // Stage: a kit pad has the stock app's seven pages; SENDS goes on any track.
+        // Stage: a kit pad has the stock app's seven pages and its FX; SENDS goes on any track.
         Track kit; kit.engine = EngineKind::Sampler;
         const auto& g = stage_groups(EngineKind::Sampler);
         StageSkip skip = stage_skip(*project, f, kit);
-        CHECK(stage_shown(g, 0, skip) == 3 && stage_shown(g, 1, skip) == 1 && stage_shown(g, 2, skip) == 3);
+        CHECK(stage_shown(g, 0, skip) == 3 && stage_shown(g, 1, skip) == 1 && stage_shown(g, 2, skip) == 4);
         UiState full_ui = f; full_ui.settings.full_features = true;
         StageSkip none = stage_skip(*project, full_ui, kit);
         CHECK(stage_shown(g, 0, none) == 4 && stage_shown(g, 1, none) == 4 && stage_shown(g, 2, none) == 5);
@@ -1909,9 +1909,20 @@ void button_remap() {
         stage_press(st, kit, 0, skip); CHECK(stage_page_now(st, kit, skip).kind == StageKind::AmpEnv);
         stage_press(st, kit, 0, skip); CHECK(stage_page_now(st, kit, skip).kind == StageKind::Trim);
         stage_press(st, kit, 2, skip); CHECK(stage_page_now(st, kit, skip).kind == StageKind::PadMix);
-        stage_press(st, kit, 2, skip); CHECK(stage_page_now(st, kit, skip).kind == StageKind::Filter); // MIX, then FILTER: SENDS is passed over
+        stage_press(st, kit, 2, skip); CHECK(stage_page_now(st, kit, skip).kind == StageKind::Fx); // MIX, then FX: SENDS is passed over
+        stage_press(st, kit, 2, skip); CHECK(stage_page_now(st, kit, skip).kind == StageKind::Filter);
         stage_press(st, kit, 2, skip); CHECK(stage_page_now(st, kit, skip).kind == StageKind::FiltEnv);
-        stage_press(st, kit, 2, skip); CHECK(stage_page_now(st, kit, skip).kind == StageKind::PadMix); // KIT FILT too
+        stage_press(st, kit, 2, skip); CHECK(stage_page_now(st, kit, skip).kind == StageKind::PadMix);
+        { // FILTER in Basic: the pad's filter, no Shift row (the kit's filter is Full's)
+            auto fpp = std::make_unique<Project>(); auto& fp = *fpp;
+            Pattern none; UiState fu = f; fu.track = 1;
+            load_sound(fp.tracks[1], EngineKind::Sampler, 0);
+            stage_go(fu, 2, 3);
+            CHECK(stage_page_now(fu, fp.tracks[1], stage_skip(fp, fu, fp.tracks[1])).kind == StageKind::Filter);
+            for (const auto& b : shift_bindings(fp, fu, none)) CHECK(!b.bound());
+            fu.settings.full_features = true;
+            CHECK(shift_bindings(fp, fu, none)[0].kind == Binding::Kind::Param && shift_bindings(fp, fu, none)[0].id == sampler::Filter);
+        }
         stage_go(st, 1, 3); CHECK(stage_page_now(st, kit, none).kind == StageKind::Cloud && stage_page_now(st, kit, skip).kind == StageKind::Play); // left on CLOUD in Full: PLAY in Basic
         // The cards: Settings' K1 FEATURES and K2 USAGE LOG on the doors; Sequences has the pattern's length, Q and swing.
         Pattern pat;
@@ -6836,8 +6847,8 @@ void stage() {
     CHECK(cards(false)[0].kind == K::FxParam && cards(false)[0].id == 0 * 64 + 0 * 8 + 0);
     CHECK(!cards(true)[0].bound() || cards(true)[0].id == 3);
 
-    // A kit, on the last pad hit: B1 TRIM LAYERS TUNE AMP ENV, B2 PLAY FOLLOW CLOUD, B3 MIX SENDS FILTER FILT ENV
-    // KIT FILT. TRIM start, end, loop, zoom on Shift; MIX K2 the kit's volume;
+    // A kit, on the last pad hit: B1 TRIM LAYERS TUNE AMP ENV, B2 PLAY FOLLOW CLOUD, B3 MIX SENDS FX FILTER FILT ENV
+    // (F4-B). TRIM start, end, loop, zoom on Shift; MIX K2 the kit's volume;
     // AMP ENV Shift + K2 Decay From; TUNE Shift + K3 # Beats; PLAY Shift + K2 Pad Link.
     ui.track = 1;
     auto& kit = project->tracks[1];
@@ -6866,15 +6877,15 @@ void stage() {
     CHECK(key() == "PLAY" && cards(false)[0].kind == K::PadMono && cards(true)[1].kind == K::PadLink);
     stage_go(ui, 2, 1);
     CHECK(key() == "SENDS" && cards(false)[1].kind == K::SendBus);
-    stage_go(ui, 2, 2);
-    CHECK(key() == "FILTER" && cards(false)[2].kind == K::PadFilterType);
     stage_go(ui, 2, 3);
+    CHECK(key() == "FILTER" && cards(false)[2].kind == K::PadFilterType);
+    stage_go(ui, 2, 4);
     CHECK(key() == "FILT ENV" && cards(false)[2].kind == K::PadFAmount);
     CHECK(cards(false)[1].kind == K::PadFRelease && cards(true)[0].kind == K::PadFSustain && cards(true)[1].kind == K::PadDecayFrom
           && cards(true)[2].kind == K::PadFDecay); // Note On: Shift + K3 the decay
     kit.pads[5].play = PadPlay::OneShot; kit.pads[5].sustain = PadSound {}.sustain; // as it was
     CHECK(cards(false)[1].kind == K::PadFDecay && cards(true)[2].kind == K::PadFRelease);
-    // B2 PLAY -> COLOUR -> FOLLOW -> CLOUD -> PLAY; B3 ends on KIT FILT.
+    // B2 PLAY -> COLOUR -> FOLLOW -> CLOUD -> PLAY.
     stage_go(ui, 1, 0);
     stage_press(ui, kit, 1, false); CHECK(key() == "COLOUR" && cards(false)[0].kind == K::PadColour && !cards(false)[1].bound() && cards(true)[0].kind == K::PadColour);
     stage_press(ui, kit, 1, false); CHECK(key() == "FOLLOW" && cards(false)[0].id == sampler::Follow && cards(false)[1].id == sampler::FollowHow);
@@ -6901,12 +6912,48 @@ void stage() {
     const auto& kit_groups = stage_groups(EngineKind::Sampler);
     CHECK(stage_shown(kit_groups, 0, true) == 3 && stage_shown(kit_groups, 0, false) == 4 && stage_shown_at(kit_groups, 0, 2, true) == 1);
     kit.pads[7] = PadSound {}; project->samples.edit(1) = SampleRef {};
-    stage_go(ui, 2, 4);
-    CHECK(key() == "KIT FILT" && cards(false)[0].id == sampler::Filter && cards(false)[2].id == sampler::FilterType);
-    kit.last_pad = 6; // a pad without a sample: nothing to turn, but the kit's own values still are
-    CHECK(cards(false)[0].bound() && cards(false)[0].id == sampler::Filter);
+    // FILTER (F4-B): the pad's filter on K1-K3, the kit's one filter after every pad on Shift + K1-K3 (its types named as
+    // a pad's); no KIT FILT page. A pad without a sample: nothing to turn, but the kit's own values still are.
+    for (unsigned g = 0; g < 3; ++g)
+        for (unsigned n = 0; n < kit_groups.groups[g].count; ++n) CHECK(kit_groups.groups[g].pages[n].kind != StageKind::KitFilter);
     stage_go(ui, 2, 3);
+    CHECK(key() == "FILTER" && cards(true)[0].kind == K::Param && cards(true)[0].id == sampler::Filter
+          && cards(true)[1].id == sampler::Resonance && cards(true)[2].id == sampler::FilterType);
+    CHECK(show(track_param_info(EngineKind::Sampler, kit.params, sampler::FilterType), 0).value == "LPF2");
+    kit.last_pad = 6;
+    CHECK(!cards(false)[0].bound() && cards(true)[0].bound() && cards(true)[0].id == sampler::Filter);
+    stage_go(ui, 2, 4);
     CHECK(!cards(false)[0].bound());
+    kit.last_pad = 5;
+    // FX: the last pad's own chain (the PadFx page's), not the track's; its first row and (Shift) its second.
+    stage_go(ui, 2, 2);
+    CHECK(key() == "FX" && !cards(false)[0].bound());
+    const unsigned kit_chain = pad_chain(1, 5);
+    project->chain(kit_chain).slots[0].kind = uint8_t(EffectKind::Echo);
+    CHECK(cards(false)[0].kind == K::FxParam && cards(false)[0].id == int(kit_chain * 64));
+    kit.last_pad = 6;
+    CHECK(!cards(false)[0].bound()); // pad 7's chain is empty
+    project->chain(kit_chain) = Chain {}; kit.last_pad = 5;
+    // The sampler map's row 2 left in view (Play's Note On / Reverse / Loop) leaves Stage PLAY's Shift + K2 Pad Link.
+    ui.sampler_row = 1;
+    stage_go(ui, 1, 0);
+    CHECK(key() == "PLAY" && cards(true)[1].kind == K::PadLink);
+    ui.sampler_row = 0;
+    {   // A keygroup's AMP ENV and FILT ENV have a kit's Shift row: sustain, Decay From, the other of decay and release
+        // (the map's Envelope row 2); its FILTER has none.
+        auto& kg = project->tracks[2];
+        load_sound(kg, EngineKind::Keygroup, 0);
+        kg.pads[0].sample = 0; kg.last_pad = 0; kg.pads[0].play = PadPlay::OneShot;
+        ui.track = 2;
+        CHECK(stage_go(ui, EngineKind::Keygroup, StageKind::AmpEnv));
+        CHECK(cards(true)[0].kind == K::PadSustain && cards(true)[1].kind == K::PadDecayFrom && cards(true)[2].kind == K::PadRelease);
+        CHECK(stage_go(ui, EngineKind::Keygroup, StageKind::FiltEnv));
+        CHECK(cards(true)[0].kind == K::PadFSustain && cards(true)[1].kind == K::PadDecayFrom && cards(true)[2].kind == K::PadFRelease);
+        CHECK(stage_go(ui, EngineKind::Keygroup, StageKind::Filter));
+        CHECK(cards(false)[2].kind == K::PadFilterType);
+        for (const auto& b : shift_bindings(*project, ui, pattern)) CHECK(!b.bound());
+        synth(kg, 2); ui.track = 1;
+    }
     // The old sampler pages keep the same groups (shell/sampler_map.h).
     CHECK(sampler_next(PageId::Trim, 0) == PageId::LayersPage && sampler_next(PageId::LayersPage, 0) == PageId::PadPage);
     CHECK(sampler_next(PageId::Trim, 1) == PageId::PlayPage && sampler_next(PageId::CloudPage, 1) == PageId::PlayPage);

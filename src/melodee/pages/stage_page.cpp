@@ -6,7 +6,7 @@
 // soft keys name each button's page, with a dot a page under a cycle. Every
 // track gives the buttons the same jobs: B1 the source, B2 how it plays, B3
 // where it goes. A kit: B1 Trim / Layers / Tune / Amp Env, B2 Play / Colour /
-// Follow / Cloud, B3 Mix / Sends / Filter / Filt Env / Kit filter, on the last pad hit;
+// Follow / Cloud, B3 Mix / Sends / FX (the pad's own chain) / Filter (the kit's on Shift + K) / Filt Env, on the last pad hit;
 // a PLUGIN track (a synth: Melodee Poly, PD and Chip are plug-ins): B1 its
 // presets (or its face when it has none), its own screen and its parameters,
 // where Shift + B1-B3 are PLUG-INS, PRESETS and TRANSPORT; B2 arp and chord,
@@ -383,15 +383,16 @@ void chord_picture(Paint& p, const Snapshot& s) {
     }
 }
 
-// FX: the track's whole chain as a strip of six slots, then the one in hand: its name, family, and what it does
-// drawn (pages/fx_drawing.cpp, as FX Select draws it). The open slot after the last (an empty chain's first): Push and
-// a plus.
+// FX: the track's whole chain (a kit's: the last pad's own) as a strip of six slots, then the one in hand: its name,
+// family, and what it does drawn (pages/fx_drawing.cpp, as FX Select draws it). The open slot after the last (an empty
+// chain's first): Push and a plus.
 void fx_picture(Paint& p, const Snapshot& s) {
-    const auto& t = s.track();
-    const unsigned count = t.fx.count(), last = count < t.fx.size ? count : count - 1;
-    const unsigned slot = std::min<unsigned>(s.ui.fx_cursor[UiState::cursor_of(s.ui.track)], last);
-    fx_strip(p, t.fx, slot, colour_of(s), top + 6);
-    fx_in_hand(p, s, t.fx, slot, colour_of(s), top + 54, bottom - 4);
+    const unsigned chain = stage_fx_chain(s.track(), s.ui.track);
+    const auto& fx = s.project.chain(chain);
+    const unsigned count = fx.count(), last = count < fx.size ? count : count - 1;
+    const unsigned slot = std::min<unsigned>(s.ui.fx_cursor[UiState::cursor_of(chain)], last);
+    fx_strip(p, fx, slot, colour_of(s), top + 6);
+    fx_in_hand(p, s, fx, slot, colour_of(s), top + 54, bottom - 4);
 }
 
 juce::String seconds(uint32_t frames) {
@@ -686,19 +687,24 @@ void wave_picture(Paint& p, const Snapshot& s, const StagePage& page) {
     if (band) { // the filter's own band: what it does to each frequency, low to high
         float by = wy + wh + 4, bh = full_h - wh - 4;
         p.fill(wx, by, ww, bh, colour::panel, 2);
-        float hz, q;
-        unsigned shape;
-        bool on = true;
-        if (page.kind == StageKind::Filter) {
-            hz = 20.0f * std::exp2(pad.cutoff / 100.0f * 9.97f); q = 0.7f + pad.resonance * 0.06f;
-            shape = pad.filter == PadFilter::Hpf2 || pad.filter == PadFilter::Hpf4 ? 2 : pad.filter == PadFilter::Bpf2 || pad.filter == PadFilter::Bpf4 ? 1 : 0;
-            on = pad.filter != PadFilter::Off;
-        } else { // the one filter after every pad
-            hz = 20.0f * std::exp2(t.params[sampler::Filter] / 100.0f * 9.97f); q = 0.7f + t.params[sampler::Resonance] * 0.06f;
-            shape = unsigned(t.params[sampler::FilterType]) % 3;
-        }
-        if (on) draw_filter_curve(p, wx, by, ww, bh, shape, 2, hz, q, knob_shade(s.ui.track, 1), knob_shade(s.ui.track, 0), false);
-        else p.fill(wx, by + bh / 2, ww, 1, colour::dim);
+        struct Curve { float hz, q; unsigned shape, poles; bool on; };
+        const Curve own {20.0f * std::exp2(pad.cutoff / 100.0f * 9.97f), 0.7f + pad.resonance * 0.06f,
+                         pad.filter == PadFilter::Hpf2 || pad.filter == PadFilter::Hpf4 ? 2u : pad.filter == PadFilter::Bpf2 || pad.filter == PadFilter::Bpf4 ? 1u : 0u,
+                         pad.filter == PadFilter::Lpf4 || pad.filter == PadFilter::Hpf4 || pad.filter == PadFilter::Bpf4 ? 4u : 2u, pad.filter != PadFilter::Off};
+        // The one filter after every pad (2-pole), K1-K3 on the sampler pages' Kit filter, Shift + K1-K3 on Stage's FILTER.
+        const Curve kit {20.0f * std::exp2(t.params[sampler::Filter] / 100.0f * 9.97f), 0.7f + t.params[sampler::Resonance] * 0.06f,
+                         unsigned(t.params[sampler::FilterType]) % 3, 2, true};
+        auto curve = [&](const Curve& f, bool dashed) {
+            if (f.on) draw_filter_curve(p, wx, by, ww, bh, f.shape, f.poles, f.hz, f.q, dashed ? colour::sec : knob_shade(s.ui.track, 1),
+                                        knob_shade(s.ui.track, 0), false, dashed);
+            else if (!dashed) p.fill(wx, by + bh / 2, ww, 1, colour::dim);
+        };
+        // F4-B: Stage's FILTER on a kit draws both, the one the pots set bright (the pad's; Shift held, the kit's), the
+        // other dashed.
+        const bool both = page.kind == StageKind::Filter && s.ui.page == PageId::Stage && stage_kit_filter(s.ui, t);
+        const bool kit_hand = page.kind == StageKind::KitFilter || (both && s.ui.shift);
+        if (both) curve(kit_hand ? own : kit, true);
+        curve(kit_hand ? kit : own, false);
     }
     if (page.kind == StageKind::Tune && !tuner) { // a pitch ruler under the wave: two octaves each way, the pad's pitch marked (K1)
         float ry = wy + wh - 8, cx = wx + ww / 2, per = ww / 50;
@@ -1157,8 +1163,11 @@ void draw(Paint& p, const Snapshot& s) {
     auto c = colour_of(s);
     Header h = header_of(s);
     bool kit_sends = page.kind == StageKind::Sends && t.engine == EngineKind::Sampler; // the last pad's own sends
-    if (stage_kit_page(page.kind) != PageId::Count || page.kind == StageKind::Colour || kit_sends) {
-        if (kit_pill_shown(s)) h.left.push_back(kit_pill(s));
+    bool kit_fx = page.kind == StageKind::Fx && t.engine == EngineKind::Sampler;       // and its own chain (F4-B)
+    if (stage_kit_page(page.kind) != PageId::Count || page.kind == StageKind::Colour || kit_sends || kit_fx) {
+        // FILTER with Shift held: the pots set the kit's filter, after every pad, so the pill names the kit (F4-B).
+        if (page.kind == StageKind::Filter && s.ui.shift && stage_kit_filter(s.ui, t)) h.left.push_back(pill(Icon::Pads, "KIT", c));
+        else if (kit_pill_shown(s)) h.left.push_back(kit_pill(s));
         if (page.kind == StageKind::Cloud) h.left.push_back(cloud_pill(s));
         if (page.kind == StageKind::Follow) h.left.push_back(follow_pill(s));
         if (page.kind == StageKind::Layers) h.left.push_back(layers_pill(s));
@@ -1344,12 +1353,14 @@ void push(Context& c) {
     if (page.kind == StageKind::PluginScreen && c.plugin_screen_input(ScreenKey::Push, 1)) return; // its own screen's
     if (page.kind == StageKind::Preset) { c.stage_tick(UINT32_MAX); c.open(PageId::Sounds); return; }
     if (page.kind == StageKind::Fx) { // the chain's effects, then its open slot (the plus), where Push adds one
-        auto& slot = c.ui.fx_cursor[UiState::cursor_of(c.ui.track)];
-        const unsigned count = t.fx.count(), open = count < t.fx.size ? 1u : 0u;
-        if (open && slot >= count) { // the plus, or an empty chain: the picker on the track's chain, to add after the last
+        const unsigned chain = stage_fx_chain(t, c.ui.track);
+        const auto& fx = c.project.chain(chain);
+        auto& slot = c.ui.fx_cursor[UiState::cursor_of(chain)];
+        const unsigned count = fx.count(), open = count < fx.size ? 1u : 0u;
+        if (open && slot >= count) { // the plus, or an empty chain: the picker on that chain (a kit pad's: PadFx), to add after the last
             c.ui.fx_loop = -1;
-            c.open(PageId::Rack);
-            c.ui.fx_cursor[UiState::cursor_of(c.ui.track)] = uint8_t(count);
+            c.open(t.engine == EngineKind::Sampler ? PageId::PadFx : PageId::Rack);
+            c.ui.fx_cursor[UiState::cursor_of(chain)] = uint8_t(count);
             c.ui.picker_open = true; c.ui.picker_items = false; c.ui.picker_replaces = false;
             return;
         }
