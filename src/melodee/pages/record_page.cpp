@@ -156,7 +156,7 @@ void draw(Paint& p, const Snapshot& s) {
 void pad(Context& c, unsigned pad, uint8_t velocity, bool down) {
     if (c.track().engine != EngineKind::Sampler) { if (!stock_record()) play_pad(c, pad, velocity, down); return; } // as Input Config's
     if (!down) return;
-    if (c.ui.erase) { c.notice("Erase a pad on Pads or Trim"); return; } // here the pads record; nothing is erased by accident
+    if (c.ui.erase) { c.notice(ui::Icon::Ban, "Not on Record"); return; } // here the pads record, nothing is erased by accident: Pads or Trim erase a pad
     if (c.frozen_edit(c.ui.track)) return; // freeze plan F2c: a take onto a frozen kit asks first
     c.record_pad(c.track().bank % sampler_banks * 16 + pad);
 }

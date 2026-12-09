@@ -47,6 +47,12 @@ uint8_t length_code(const InputConfig& in) {
     return in.length == rec_free ? 0 : in.length == rec_seq ? 255 : uint8_t(rec_bars(in.length));
 }
 
+// Monitor as set, as a notice: "Monitor Auto".
+void monitor_notice(Context& c, Monitor monitor) {
+    const ui::Icon glyph = monitor == Monitor::Off ? ui::Icon::SpeakerOff : ui::Icon::Speaker;
+    c.notice(glyph, std::string("Monitor ") + monitor_name(monitor));
+}
+
 // RecordSource for the input as set: with a track, which one and its tap.
 Command source_command(const InputConfig& in) {
     return {Type::RecordSource, uint8_t(in.source), 0, uint16_t(in.track % track_count), int16_t(in.post)};
@@ -54,23 +60,18 @@ Command source_command(const InputConfig& in) {
 
 bool arm_take(Context& c, unsigned kit) {
     auto& t = c.track();
-    if (t.engine != EngineKind::Sampler) { c.notice("Sample Record: kit tracks"); return false; }
-    if (c.autosample_track >= 0 && c.autosample_outside) { c.notice("Auto sample under way"); return false; } // it has the input
+    if (t.engine != EngineKind::Sampler) { c.notice(ui::Icon::Ban, "Kit tracks only"); return false; }
+    if (c.autosample_track >= 0 && c.autosample_outside) { c.notice(ui::Icon::Ban, "Auto sample busy"); return false; } // it has the input
     const auto& in = c.ui.settings.input;
     unsigned source = in.track % track_count;
     if (in.source == InputSource::Track) { // a track records onto a kit pad: another track, with a sound
-        char text[40];
-        if (source == c.ui.track) { c.notice("Source: pick another track"); return false; }
-        if (!sounding_track(c.project.tracks[source])) {
-            std::snprintf(text, sizeof(text), "Source: track %u has no sound", source + 1);
-            c.notice(text);
-            return false;
-        }
+        if (source == c.ui.track) { c.notice(ui::Icon::Ban, "Same track"); return false; } // the source: another track
+        if (!sounding_track(c.project.tracks[source])) { c.notice(ui::Icon::Ban, "T" + std::to_string(source + 1) + " no sound"); return false; }
     }
     if (!c.input_free(in.source)) return false;
     kit %= sampler_pads;
     int slot = c.hold_file("TAKE", c.ui.track, int(kit), 2);
-    if (slot < 0) { c.notice("Record: samples full"); return false; }
+    if (slot < 0) { c.notice(ui::Icon::Wav, "Samples full"); return false; }
     c.ui.rec_slot = int16_t(slot); c.ui.rec_pad = int16_t(kit); c.ui.rec_track = c.ui.track; c.ui.rec_chops = 0;
     c.rec_armed_at = c.now;
     t.last_pad = uint8_t(kit);
@@ -87,13 +88,15 @@ bool arm_take(Context& c, unsigned kit) {
     bool cued = in.length == rec_seq && c.host.playing();
     c.ui.rec_cued = cued;
     if (stock_record()) return true; // the page shows it waiting
-    c.notice(pad_text(cued ? "Next loop, to" : in.at_once() ? "Recording to" : "Waiting, to", kit));
+    char label[4];
+    pad_label(kit, label);
+    c.notice(ui::Icon::Rec, cued ? "Next loop \xc2\xb7 " + std::string(label) : in.at_once() ? "To " + std::string(label) : "Waiting \xc2\xb7 " + std::string(label));
     return true;
 }
 } // namespace
 
 void Context::set_input_source(InputSource source, unsigned track) {
-    if (host_recording()) { notice("Source stays while recording"); return; }
+    if (host_recording()) { notice(ui::Icon::Ban, "Recording"); return; } // the source stays while it records
     if (stock_record()) { // the stock app keeps Monitor as it is for the mic (the speaker goes quiet while it is heard)
         ui.settings.input.source = source;
         input_changed();
@@ -103,11 +106,11 @@ void Context::set_input_source(InputSource source, unsigned track) {
     ui.settings.input.set_source(source, !(input && input->jack_out())); // the speaker in use: Monitor off for the mic
     ui.settings.input.track = uint8_t(track % track_count);
     input_changed();
-    if (ui.settings.input.monitor != monitor_was) notice(std::string("Monitor ") + monitor_name(ui.settings.input.monitor));
+    if (ui.settings.input.monitor != monitor_was) monitor_notice(*this, ui.settings.input.monitor);
 }
 
 void Context::set_input_tap(bool post) {
-    if (host_recording()) { notice("Tap stays while recording"); return; }
+    if (host_recording()) { notice(ui::Icon::Ban, "Recording"); return; } // the tap stays while it records
     ui.settings.input.post = post;
     input_changed();
 }
@@ -141,21 +144,21 @@ void Context::record_key(unsigned pad, uint8_t velocity, bool down) {
 void Context::record_octave(int way) {
     auto& t = project.tracks[ui.settings.input.track % track_count];
     t.octave = int8_t(std::clamp(t.octave + way, 0, 7));
-    notice(std::string("Pads ") + note_name(pad_note(project, t, 0).key) + "\xe2\x80\x93" + note_name(pad_note(project, t, 15).key));
+    notice(ui::Icon::Keyboard, std::string("Pads ") + note_name(pad_note(project, t, 0).key) + "\xe2\x80\x93" + note_name(pad_note(project, t, 15).key));
 }
 
 void Context::cycle_monitor() {
     auto& in = ui.settings.input;
     in.monitor = Monitor((unsigned(in.monitor) + 1) % unsigned(Monitor::Count));
     input_changed();
-    notice(std::string("Monitor ") + monitor_name(in.monitor));
+    monitor_notice(*this, in.monitor);
 }
 
 void Context::toggle_rec_fx() {
     auto& in = ui.settings.input;
     in.fx = !in.fx;
     input_changed();
-    notice(in.fx ? "Rec Input FX on" : "Rec Input FX off");
+    notice(ui::Icon::Knob, in.fx ? "Input FX on" : "Input FX off"); // Rec Input FX
 }
 
 void Context::input_changed() {
@@ -176,7 +179,11 @@ void Context::record_pad(unsigned kit) {
     if (state == State::Armed || state == State::Cued) { // the pad again: at once (the stock app: it stops waiting)
         if (kit == unsigned(ui.rec_pad) && stock_record()) send({Type::RecordStop});
         else if (kit == unsigned(ui.rec_pad)) send({Type::RecordNow});
-        else notice(pad_text("Recording to", unsigned(ui.rec_pad)));
+        else {
+            char label[4];
+            pad_label(unsigned(ui.rec_pad), label);
+            notice(ui::Icon::Rec, "To " + std::string(label));
+        }
         return;
     }
     if (state != State::Recording) return; // saving
@@ -190,13 +197,13 @@ void Context::record_pad(unsigned kit) {
         return;
     }
     if (kit == unsigned(ui.rec_pad)) { send({Type::RecordStop}); return; } // the pad again: done, still here
-    if (ui.track != ui.rec_track) { notice("Cut: the take's track"); return; }
+    if (ui.track != ui.rec_track) { notice(ui::Icon::Ban, "Take's track only"); return; }
     for (unsigned n = 0; n < ui.rec_chops; ++n) if (ui.rec_chop_pad[n] == kit) return; // cut there already
-    if (ui.rec_chops >= UiState::rec_chop_capacity) { notice("Cut: 16 pads"); return; }
+    if (ui.rec_chops >= UiState::rec_chop_capacity) { notice(ui::Icon::Scissors, "16 max"); return; }
     ui.rec_chop_pad[ui.rec_chops] = uint8_t(kit);
     ui.rec_chop_at[ui.rec_chops] = host.recorder().frames();
     ++ui.rec_chops;
-    notice(pad_text("Cut to", kit));
+    notice(ui::Icon::Scissors, pad_text("Cut to", kit));
 }
 
 // Push on Record (Melodee's): onto the first empty pad; then at once; then done.
@@ -206,7 +213,7 @@ void Context::record_press() {
     if (state == State::Recording) { send({Type::RecordStop}); return; }
     if (state != State::Idle || ui.rec_slot >= 0) return;
     int kit = next_empty_pad(sampler_pads - 1);
-    if (kit < 0) { notice("No empty pad"); return; }
+    if (kit < 0) { notice(ui::Icon::Pads, "No empty pad"); return; }
     arm_take(*this, unsigned(kit));
 }
 
@@ -223,13 +230,13 @@ void Context::record_button() {
 
 void Context::audio_recall() {
     auto& t = track();
-    if (t.engine != EngineKind::Sampler) { notice("Audio Recall: kit tracks"); return; }
+    if (t.engine != EngineKind::Sampler) { notice(ui::Icon::Ban, "Kit tracks only"); return; }
     if (!library) return;
-    if (host.recall().filled() < host.recall().rate() / 100) { notice("Audio Recall: nothing yet"); return; }
+    if (host.recall().filled() < host.recall().rate() / 100) { notice(ui::Icon::Ban, "Nothing to recall"); return; }
     int kit = next_empty_pad(stock_record() ? sampler_pads - 1 : t.last_pad); // the stock app: the first empty pad from A01
-    if (kit < 0) { notice("No empty pad"); return; }
+    if (kit < 0) { notice(ui::Icon::Pads, "No empty pad"); return; }
     int slot = hold_file("RECALL", ui.track, kit, 1);
-    if (slot < 0) { notice("Audio Recall: samples full"); return; }
+    if (slot < 0) { notice(ui::Icon::Wav, "Samples full"); return; }
     const auto& sp = ui.settings.sampling;
     RecallOptions options;
     options.grab = uint8_t(sp.grab);
@@ -237,14 +244,15 @@ void Context::audio_recall() {
     options.trim_end = sp.trim_end;
     options.silence = sp.silence_level();
     if (stock_record()) { options.grab = uint8_t(RecallGrab::Whole); options.trim_end = false; } // the stock app's: 25 s, untouched
-    if (!library->recall(unsigned(slot), options)) { drop_file(slot); notice("Audio Recall: busy"); return; }
-    if (stock_record()) { notice(pad_text("Recalled into", unsigned(kit))); return; } // its pop-up's words
-    notice(pad_text("Audio Recall to", unsigned(kit)));
+    if (!library->recall(unsigned(slot), options)) { drop_file(slot); notice(ui::Icon::Ban, "Busy"); return; }
+    if (stock_record()) notice(ui::Icon::Rec, pad_text("Recalled into", unsigned(kit))); // its pop-up's words
+    // Melodee's: the header's job pill shows it while it runs (Context::job_tick)
 }
 
 bool Context::input_free(InputSource source) {
     if (!InputRoute::adc_taken(source, loop_input_needs(project.looper) | midi_input_needs(project))) return true;
-    notice(source == InputSource::Mic ? "Mic: the rear inputs are in use" : "Rear: the mic is in use");
+    if (source == InputSource::Mic) notice(ui::Icon::Jack, "Rear in use");
+    else notice(ui::Icon::Mic, "Mic in use");
     return false;
 }
 

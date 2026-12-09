@@ -542,7 +542,7 @@ void soft(Context& c, int key) {
     if (key == 2 && ui.shift) { // Shift + B3: the file under the cursor starred, or no longer
         auto files = c.library->files();
         if (ui.files_cursor < files.size() && starrable(files[ui.files_cursor])) c.library->star(files[ui.files_cursor].path);
-        else c.notice("Star: a file");
+        else c.notice(ui::Icon::Ban, "Files only");
         return;
     }
     if (key == listen) soft_preview(c);
@@ -553,12 +553,12 @@ void soft(Context& c, int key) {
 bool samples_shift_pad(Context& c) {
     if (c.ui.page != PageId::Samples || !c.library || c.track().engine != EngineKind::Sampler) return false;
     auto files = c.library->files();
-    if (c.ui.files_cursor >= files.size() || files[c.ui.files_cursor].folder) { c.notice("Shift + pad: a file first"); return true; }
+    if (c.ui.files_cursor >= files.size() || files[c.ui.files_cursor].folder) { c.notice(ui::Icon::Ban, "Not a file"); return true; }
     const auto& file = files[c.ui.files_cursor];
-    if (file.bank) { c.notice("Push loads a bank"); return true; }
-    if (file.kit) { c.notice("Push loads a kit"); return true; }
-    if (file.expansion) { c.notice("Push installs it"); return true; }
-    if (file.midi) { c.notice("Push lays it on the pattern"); return true; }
+    if (file.bank) { c.notice(ui::Icon::Push, "Loads bank"); return true; }
+    if (file.kit) { c.notice(ui::Icon::Push, "Loads kit"); return true; }
+    if (file.expansion) { c.notice(ui::Icon::Push, "Installs it"); return true; }
+    if (file.midi) { c.notice(ui::Icon::Push, "Lays on pattern"); return true; }
     if (c.ui.browse.up() && c.browse_path == file.path) { // the trim sheet's START and END onto the next empty pad
         const auto h = browse_handles(c.project, c.ui.browse);
         c.load_file(file.path, file.name, true, h.start, h.end < h.frames ? h.end : 0);

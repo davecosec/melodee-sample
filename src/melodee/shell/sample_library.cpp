@@ -3,6 +3,7 @@
 #include "melodee/shell/sample_library.h"
 #include "melodee/model/card_folders.h"
 #include "melodee/shell/app_profile.h"
+#include "melodee/shell/notice.h"
 #include "melodee/shell/sf2_file.h"
 #include "melodee/shell/chop.h"
 #include "melodee/engine/stream_pager.h"
@@ -304,7 +305,7 @@ void SampleLibrary::remove_service() {
     fs::remove_all(file, error);
     std::error_code still;
     const bool gone = !error && !fs::exists(file, still);
-    finish((gone ? "Deleted " : "Cannot delete ") + file.filename().string());
+    finish(gone ? "Deleted " + file.filename().string() : std::string("Not deleted")); // "Deleted <name>": the stock app's words too
     removal_count.fetch_add(1, std::memory_order_release);
     std::lock_guard<std::mutex> guard(lock);
     if (!wanted.pending) { wanted.pending = true; wanted.up = false; wanted.drive = known.drive; wanted.folder = known.folder; }
@@ -387,19 +388,19 @@ void SampleLibrary::install_service() {
             installs_wanted.erase(installs_wanted.begin());
             root = known.root;
         }
-        if (root.empty()) { finish("Install: no card"); return; }
+        if (root.empty()) { finish("No card"); return; }
         auto next = std::make_unique<ExpansionInstall>();
         auto error = next->open(path, (fs::path(root) / "Expansions").string());
-        if (!error.empty()) { finish("Install: " + error); return; }
-        finish("Installing " + next->title());
+        if (!error.empty()) { finish("Install failed"); return; }
+        finish("Installing " + notice_name(next->title()));
         installing = std::move(next);
         return;
     }
     std::string error;
     if (installing->step(error)) return;
-    if (!error.empty()) finish("Install: " + error);
+    if (!error.empty()) finish("Install failed");
     else {
-        finish("Installed " + installing->title());
+        finish("Installed " + notice_name(installing->title()));
         browse(Drive::Card, installing->folder()); // its programs, in view
     }
     installing.reset();
@@ -431,6 +432,17 @@ std::vector<std::string> SampleLibrary::internal_tops() {
 }
 
 namespace {
+// Why make() or make_streamed() wrote no file, as a done text of one to three words (Context::files_landed's notice).
+const char* fail_words(const std::string& why) {
+    if (why == "no card") return "No card";
+    if (why == "no free name") return "No free name";
+    if (why == "not loaded") return "Still loading";
+    if (why == "too short") return "Too short";
+    if (why == "busy") return "Busy";
+    if (why == "cannot read it") return "Not read";
+    return "Write failed"; // write_wav's "cannot write", "write failed"
+}
+
 std::string upper(std::string text) {
     std::transform(text.begin(), text.end(), text.begin(), [](unsigned char c) { return char(std::toupper(c)); });
     return text;
@@ -770,12 +782,12 @@ void SampleLibrary::bank_files() {
         root = known.root;
     }
     for (auto& [name, bytes] : writes) {
-        if (root.empty()) { finish("Save Bank: no card"); continue; }
+        if (root.empty()) { finish("No card"); continue; }
         std::error_code error;
         auto folder = root + "/Banks";
         fs::create_directories(folder, error);
         auto path = free_name(folder, name, ".mldb");
-        if (path.empty()) { finish("Save Bank: no free name"); continue; }
+        if (path.empty()) { finish("No free name"); continue; }
         auto temporary = path + ".new";
         bool wrote;
         {
@@ -784,7 +796,7 @@ void SampleLibrary::bank_files() {
             wrote = bool(file);
         }
         if (wrote) fs::rename(temporary, path, error);
-        if (!wrote || error) { fs::remove(temporary, error); finish("Save Bank: could not write"); continue; }
+        if (!wrote || error) { fs::remove(temporary, error); finish("Write failed"); continue; }
         finish("Saved " + fs::path(path).stem().string());
         scan_wanted.store(true); // the Banks folder, if the browser is in it
     }
@@ -817,10 +829,9 @@ static void fade_edges(SampleData& data, bool in, bool out) {
 }
 
 void SampleLibrary::make(const SampleJob& job) {
-    const char* what = job.kind == SampleJob::Kind::Save ? "Save Sample" : "Sample";
     const SampleData* source = job.source < sample_slots ? data_of[job.source] : nullptr; // only this thread writes it
     auto fail = [&](const std::string& why) { // the MIDI thread lets go of the slot it held
-        finish(std::string(what) + ": " + why, job.kind == SampleJob::Kind::Derive ? int(job.target % sample_slots) : -1);
+        finish(fail_words(why), job.kind == SampleJob::Kind::Derive ? int(job.target % sample_slots) : -1);
     };
     if (source && source->stream) { make_streamed(job, *source); return; }
     if (!source || !source->frames || source->left.empty()) { fail("not loaded"); return; }
@@ -871,12 +882,12 @@ void SampleLibrary::make(const SampleJob& job) {
     loaded.frames = data->model_frames();
     loaded.stereo = make_overview(*data, loaded.overview, &loaded.sides);
     analyse_sample(*data, loaded);
-    if (!offer(job.target % sample_slots, data.get())) { fail("busy, try again"); return; }
+    if (!offer(job.target % sample_slots, data.get())) { fail("busy"); return; }
     const SampleData* held = data.get();
     owned.push_back(std::move(data));
     loaded.ready = true;
     if (!path.empty()) scan_wanted.store(true);
-    else finish("Not on the card: " + error);
+    else finish("Not on card"); // no card, or not written: in memory for the session
     std::lock_guard<std::mutex> guard(lock);
     show(job.target).sample = loaded;
     data_of[job.target % sample_slots] = held;
@@ -888,9 +899,8 @@ void SampleLibrary::make(const SampleJob& job) {
 // its rate and as many bits (no dither: the same values), Extract's edges faded as in make(). Trim and Extract then
 // load the new file into their slot as any file is loaded: a long one is read from the card as it plays.
 void SampleLibrary::make_streamed(const SampleJob& job, const SampleData& source) {
-    const char* what = job.kind == SampleJob::Kind::Save ? "Save Sample" : "Sample";
     auto fail = [&](const std::string& why) {
-        finish(std::string(what) + ": " + why, job.kind == SampleJob::Kind::Derive ? int(job.target % sample_slots) : -1);
+        finish(fail_words(why), job.kind == SampleJob::Kind::Derive ? int(job.target % sample_slots) : -1);
     };
     const std::string from_path = source.stream->source ? source.stream->source->path : std::string(); // the file it plays from
     std::string root;
@@ -1085,7 +1095,7 @@ void SampleLibrary::take_service() {
         return;
     }
     recorder.release();
-    if (!whole) finish("Take: card too slow, cut short"); // what reached the card is kept
+    if (!whole) finish("Take cut short"); // the card too slow: what reached it is kept
     scan_wanted.store(true); // it shows in the browser
     load_written(slot, take_path);
 }
@@ -1145,7 +1155,7 @@ void SampleLibrary::land(unsigned slot, std::unique_ptr<SampleData> data, unsign
     analyse_sample(*data, loaded);
     const SampleData* held = nullptr;
     if (offer(slot, data.get())) { held = data.get(); owned.push_back(std::move(data)); loaded.ready = true; }
-    else { finish(std::string(what) + ": busy, try again", int(slot)); return; }
+    else { finish(std::string(what) + " busy", int(slot)); return; } // "Take busy", "Resample busy": try again
     if (!loaded.path.empty()) scan_wanted.store(true); // it shows in the browser
     std::lock_guard<std::mutex> guard(lock);
     show(slot).sample = loaded;
@@ -1334,7 +1344,7 @@ bool SampleLibrary::hand_over(Handover& h) {
         h.loaded.ready = true;
     } else {
         ++load_log.failed;
-        if (h.refused && !load_log.refused++) finish("Memory full: sample not loaded"); // once for a project's or a kit's load
+        if (h.refused && !load_log.refused++) finish("Memory full"); // a sample not loaded: once for a project's or a kit's load
     }
     {
         std::lock_guard<std::mutex> guard(lock);

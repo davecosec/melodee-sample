@@ -429,10 +429,10 @@ void soft(Context& c, int key) {
                 ui.slices.move_start(cut, c.zero_cut(ui.slices.start[cut]), frames);
                 ui.chop_hand.pin(ui.slices.start[cut]); // a cut by hand: it stays through a new chop
             }
-            else c.notice("Split: too short");
+            else c.notice(ui::Icon::Ban, "Too short");
         });
         if (key == 2) {
-            if (ui.chop_slice == 0) { c.notice("Merge: the first slice"); return; }
+            if (ui.chop_slice == 0) { c.notice(ui::Icon::Ban, "First slice"); return; } // none before it to merge with
             c.chop_change(ui.chop_slice - 1u, [&c] { // slice hits on the one before and after: asked first (issue 24)
                 auto& ui = c.ui;
                 if (ui.chop_slice == 0 || ui.chop_slice >= ui.slices.count) return;
