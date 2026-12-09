@@ -957,8 +957,8 @@ std::array<Binding, 3> trig_cards(const Event& e, bool step) {
             Binding {step ? Kind::StepCondition : Kind::EventCondition, 0, 0, int(trig_count) - 1, e.condition}};
 }
 // Patterns' cards, and Seq held's on any page (shell/seq_layer.h): the selected track's pattern,
-// K1 length by the bar, K2 Q, K3 swing; Shift: the length in sixteenths (issue 27), the time signature, the metronome's
-// level (as on the MPC).
+// K1 length by the bar, K2 Q, K3 the project's swing; Shift: the length in sixteenths (issue 27), the time signature,
+// the track's speed.
 std::array<Binding, 3> pattern_cards(const Project& project, const UiState& ui, const Pattern& pattern) {
     return {length_card(project, ui, pattern),
             Binding {Kind::Division, 0, 0, int(Division::Count) - 1, int(pattern.division)},

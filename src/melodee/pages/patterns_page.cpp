@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
-// PATTERNS (the SEQUENCE hub's B1 pressed again, after Sequences): the selected track's sixteen patterns of the bank in view, drawn
+// PATTERNS (the SEQ hub's B1; with Sequences on, B1 pressed again after Sequences): the selected track's sixteen patterns of the bank in view, drawn
 // as the pads sit (pad 1 bottom left, 13 top left), so a cell is the pad that launches it. The pads launch them
 // as Seq held does (shell/seq_layer.h): at the next bar (stopped, at once), hold one and tap another to copy,
 // Erase + pad clears (asked first); they light as the cells. Pad Bank steps the bank (A-H), as Seq held + Pad Bank.
@@ -9,9 +9,10 @@
 // Right: the eight tracks in view, each with the pattern it plays and how far along it is, OFF for a track off in
 // its sequence; a track off what the sequence in hand keeps for it carries a not-equal mark (shell/sequences.h).
 // The wheel selects the track (the list on the right follows it, eight at a time). The header shows the sequence in
-// hand, and Push launches it again (every track back on what it keeps); Shift + wheel moves the playhead by Q (stopped: where Shift + Play carries on from). Minus / Plus move the track. K1-K3: the pattern's length, Q, swing (Shift: any bars, time signature,
-// the metronome's level). B1-B3 PATTERNS / ROLL / MOTION (B1 again: SCENES); Shift + B1 SCENE (K1 the scene's tempo, Push
-// names it), Shift + B2 FOLLOW (the pattern's follow action, Shift + K1 OR, Push puts it on its column), Shift + B3
+// hand, and Push launches it again (every track back on what it keeps); Shift + wheel moves the playhead by Q (stopped: where Shift + Play carries on from). Minus / Plus move the track. K1-K3: the pattern's length, Q, the project's swing (Shift: the length in
+// sixteenths, time signature, the track's speed). B1-B3 PATTERNS / ROLL / MOTION (B1 again: Sequences, with Sequences
+// on); Shift + B1 SEQUENCE, with Sequences on (K1 the sequence's tempo, K2 its colour, Push names it), Shift + B2
+// FOLLOW (the pattern's follow action, Shift + K1 OR, Push puts it on its column), Shift + B3
 // VARY (a variation of the pattern into the next empty one; the wheel picks, Push or B3 makes it).
 #include "melodee/pages/common.h"
 #include "melodee/pages/pages.h"
@@ -213,7 +214,7 @@ void soft(Context& c, int key) {
         if (key == 2) do_vary(c);
         return;
     }
-    if (ui.shift) { // SCENE, FOLLOW: their cards (again: the pattern's); VARY: its sheet
+    if (ui.shift) { // SEQUENCE, FOLLOW: their cards (again: the pattern's); VARY: its sheet
         ui.shift_used = true;
         if (key == 0 && sequences_on(ui)) ui.patterns_cards = ui.patterns_cards == 1 ? 0 : 1;
         if (key == 1 && follow_shown(ui)) ui.patterns_cards = ui.patterns_cards == 2 ? 0 : 2;

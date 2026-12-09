@@ -68,8 +68,9 @@ where it starts (see [Song](song.md)).
 Press **SEQ** to open the sequence pages. **B1**–**B3** are **SEQUENCES**
 (**PATTERNS** with Settings > SEQ > **Sequences** Off), **ROLL** and
 **MOTION**. **SEQ** opens the page last open on the selected
-track (Sequences until you open another). On one of these pages, **SEQ**
-goes to Sequences. **SHIFT** + **SEQ** opens Step Edit (see
+track (Sequences, or Patterns with **Sequences** off, until you open
+another). On one of these pages, **SEQ** goes to Sequences (Patterns with
+**Sequences** off). **SHIFT** + **SEQ** opens Step Edit (see
 [The pattern editors](#the-pattern-editors)).
 
 **Sequences** shows the bank's 16 sequences, laid out as the pads: pad 1
@@ -126,14 +127,14 @@ Push the encoder to put every track back. The pads light as the cells.
 | **−** / **+** | Select the previous / next track. |
 | **K1** | Pattern length: Free, 1 to 16 bars one bar at a time, then 24, 32, 48, 64, 96 and 128 bars. **Free** is there for an empty pattern: the first take sets the length (see [Free length](#free-length)). **SHIFT**: the length in 16th notes, 1 to 64 (up to four bars of 4/4). The card shows a length that is not whole bars as 16ths: **7/16**. Notes past a shorter length are kept and play again when the pattern is longer. |
 | **K2** | Grid (Q): 1/4 to 1/64, with triplets. **SHIFT**: time signature: the project's, or with a tempo for each pattern the selected pattern's own (see [Tempo](#tempo)). |
-| **K3** | Swing (50–75 %). **SHIFT**: the track's speed, ×1/64 to ×4 (see [Track speed](tracks.md#track-speed)). The metronome level is on [Tempo](#tempo). |
+| **K3** | Swing of the project (50–75 %), for every track. **SHIFT**: the track's speed, ×1/64 to ×4 (see [Track speed](tracks.md#track-speed)). The metronome level is on [Tempo](#tempo). |
 | **SHIFT** + **LOOP** | The track's direction: **FWD**, **REV** or **RND** in turn (see [Track direction](tracks.md#track-direction)). |
-| **SHIFT** + **B1** | **SEQUENCE**: the tempo and name of the sequence in hand. |
+| **SHIFT** + **B1** | **SEQUENCE**: the tempo and name of the sequence in hand. Not with **Sequences** off. |
 | **SHIFT** + **B2** | **FOLLOW**: the selected pattern's follow action. |
 | **SHIFT** + **B3** | **VARY**: the variation sheet. |
 
 **SHIFT** + **B1** or **B2** again goes back to the pattern cards. **B1**
-goes to Sequences.
+goes to Sequences (with **Sequences** off, **B1** stays on Patterns).
 
 **SHIFT** + **PLAY** continues from where playback stopped: the selected
 track's place in its pattern, also on a track at another speed.
@@ -179,10 +180,11 @@ on Patterns:
 - **STOP** turns the selected track off where a launch would start (with
   **Sequences** on, in the sequence in hand). Press it again to turn the
   track back on.
-- **K1**–**K3** set the length, grid and swing of the selected track's
-  pattern. The encoder sets the tempo. Push it to switch between whole BPM
-  and tenths.
-- **B1**–**B3** open Sequences, Roll and Motion.
+- **K1** and **K2** set the length and grid of the selected track's
+  pattern, **K3** the swing of the project. The encoder sets the tempo.
+  Push it to switch between whole BPM and tenths.
+- **B1**–**B3** open Sequences (Patterns with **Sequences** off), Roll and
+  Motion.
 - **PAD BANK** steps the bank A–H (**SHIFT**: back).
 - **SEQ RECORD** starts a new take in the track's next empty pattern. While
   playing, recording starts at once and the take starts at the next bar.
@@ -714,7 +716,7 @@ pattern: what the pattern does after it has played for a while.
 
 ### Sequences page
 
-**SEQ** opens **Sequences**. On Patterns, press **B1**.
+With **Sequences** on, **SEQ** opens **Sequences**. On Patterns, press **B1**.
 
 - The pads are the bank's 16 sequences, laid out as the pads. Press a pad
   to launch its sequence (see [When a launch starts](#when-a-launch-starts)). **PAD BANK** steps the bank.
@@ -741,8 +743,9 @@ pattern: what the pattern does after it has played for a while.
 - **K1**–**K3** set the selected pattern's follow action, as on **FOLLOW**.
   **SHIFT** + **K1** sets the second action. **SHIFT** + **B3** (**ALL**)
   puts the follow action on the pattern each other track is on. In Basic
-  there are no follow actions: **K1**–**K3** set the length, grid and swing
-  of the selected track's pattern, as on Patterns.
+  there are no follow actions: **K1** and **K2** set the length and grid of
+  the selected track's pattern and **K3** the swing of the project, as on
+  Patterns.
 - **−** / **+** select the track. The marks on the right are the tracks:
   bright on the pattern the sequence in hand keeps, dim on another pattern,
   red when muted, a square when off, a red ring when stopped by a follow

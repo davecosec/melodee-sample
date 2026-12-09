@@ -18,8 +18,9 @@
 //   Erase + pad      clears that pattern of the selected track, asked first
 //   Minus / Plus     the previous / next pattern
 //   wheel            the tempo (Push: whole BPM or tenths)
-//   K1-K3            length, Q, swing of the selected track's pattern (shell/bindings.cpp; Shift as on Patterns)
-//   B1-B3            Sequences, Roll, Motion
+//   K1-K3            length, Q of the selected track's pattern, the project's swing (shell/bindings.cpp; Shift as on
+//                    Patterns)
+//   B1-B3            Sequences (Patterns with Sequences Off), Roll, Motion
 //   Seq Record       a new take: the next empty pattern, armed (recording at once while playing; it starts on the
 //                    next bar whatever Launch says)
 //   Stop             the selected track off where a launch would start (Sequences on: in the sequence in hand); again,
