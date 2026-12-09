@@ -87,6 +87,12 @@ Each loop is in one state: **Empty**, **Armed** (waits for its boundary),
   the loop, and stops the loop. A loop recording or overdubbing cannot be
   committed; without a card, one longer than 60 s is refused (a sample is then
   kept in memory); with one, a long loop is written and played from the card.
+- **Commit to a take** (audio tracks, D13-A): the loop is copied on the
+  service thread, written as the track's next `Take NNN.wav` (24-bit, with
+  its peaks) in `<project> Audio`, and put into the pattern in hand as its
+  take, one undo: the pattern's length is the loop's whole bars (at least
+  one, at most 128), WARP off, BPM the loop's tempo. The loop plays on; + note
+  is for kits. The project must have been saved.
 
 Memory: each loop holds 64 s of stereo audio and as much again for the undo,
 at the device's rate (`looper::frames_at`): 45 MB a loop at 44.1 kHz,
@@ -127,7 +133,7 @@ them, for the selected loop:
 | Key | Press | With Shift held |
 | --- | --- | --- |
 | B1 | **BACK**: the page again (the panel under it is the loop itself, its ring, state and length) | **CLEAR** the loop (asks) |
-| B2 | **COMMIT**: the loop onto the kit's next empty pad (the panel names it: TO B01; PICK A KIT, KIT FULL) | **+ NOTE**: commit, a note at bar 1 as long as the loop, the loop stopped |
+| B2 | **COMMIT**: the loop onto the kit's next empty pad, or on an audio track into the pattern in hand as its take (the panel names it: TO B01, TO 13 · A1; KIT OR AUDIO, KIT FULL, SAVE FIRST) | **+ NOTE** (kits): commit, a note at bar 1 as long as the loop, the loop stopped |
 | B3 | **PLAY** or **STOP** on the next boundary (NEXT BAR, NEXT BEAT, AT ONCE as Quantize says); a change waiting: **CANCEL** | **STOP** at once (a take closes on its whole bars), or **PLAY** at once a stopped loop |
 
 A key that would do nothing is dim. **K1 SOURCE** turns through what the

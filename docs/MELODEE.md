@@ -564,7 +564,8 @@ a mix strip (level, pan, mute, solo, send and bus) and a chain of six.
   K3 send, Shift + K3 the bus. **B3 MORE**: the loop's sheet, one screen,
   no list: three panels as the keys sit, under B1 the loop itself (its ring,
   state and length), under B2 and B3 their jobs. **B1** BACK, **B2** COMMIT
-  (the loop onto the kit's next empty pad, which the panel names), **B3**
+  (the loop onto the kit's next empty pad, or on an audio track into the
+  pattern in hand as its take; the panel names it), **B3**
   PLAY or STOP on the next boundary (a change waiting: CANCEL); with Shift
   held **B1** CLEAR (asks), **B2** + NOTE (commit and a note at bar 1, the
   loop stopped), **B3** STOP at once (a take closes on its whole bars) or
@@ -601,7 +602,10 @@ a mix strip (level, pan, mute, solo, send and bus) and a chain of six.
   it); a loop saved stopped comes back stopped. **Commit to pad** (a kit
   track selected): `Melodee/Samples/Looper/L<n> Loop m.wav` onto the kit's next empty
   pad, one undo; + note writes a note at bar 1 as long as the loop (the
-  pattern made long enough) and stops the loop.
+  pattern made long enough) and stops the loop. **Commit to a take** (an
+  audio track selected, the project saved): the loop as the track's next
+  `Take NNN.wav` into the pattern in hand, one undo; the pattern takes the
+  loop's whole bars, WARP off, BPM the loop's tempo; the loop plays on.
 
 ### Sequencing
 
@@ -623,7 +627,12 @@ playing; in the first eighth of a bar after the first, at that bar line,
 with what was played since moved to the top. With notes on another track in
 its sequence, the take gets the longest of those lengths and counts with
 that track. Nothing taken: Free again. Not while the song plays; 128 bars
-at most. Files leave out an empty Free pattern of a 4/4 bar, as before, and
+at most. An audio track's take on an empty Free pattern (D13-B) grows it the
+same way, counted from the pattern's top where the take begins; Seq Record
+off or Stop closes it by the same rule, and the engine ends the take where
+the pattern goes back to its top (a take closed in a bar's first eighth
+plays to that bar line; the rest stays in its file). A pattern with a
+length set or a take records one pass. Files leave out an empty Free pattern of a 4/4 bar, as before, and
 mark any other with FREE after its EVNT; an EVNT without FREE loads fixed.
 
 A **ratchet** plays a note as 1–8 hits spread evenly over its length, each
