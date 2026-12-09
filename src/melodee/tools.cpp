@@ -3320,6 +3320,24 @@ void draw(juce::Graphics& g, const Snapshot& s) {
     draw_overlays(p, s);
 }
 
+// The text audit's findings that pass: each a frame in motion or a brief list over the page, the steady page clean.
+// Remove a line when its page is fixed; the finding then fails the run again if it comes back.
+struct KnownText {
+    const char *preview, *text, *why;
+};
+constexpr KnownText known_text[] = {
+    {"keylist", "SAMPLER", "partly covered"},      // B3's list of pages over the header's track chip, for a moment
+    {"mixerslide", "4", "partly covered"},         // strips to card 100 ms in: the card sliding over its neighbour
+    {"mixerslide", "M", "partly covered"},
+    {"samplestrimrise", "A05", "cut by the clip"}, // the trim sheet 60 ms on its way up: the list's top row under it
+    {"samplestrimrise", "Break", "cut by the clip"},
+};
+bool known_issue(const char* preview, const ui::TextIssue& i) {
+    return std::any_of(std::begin(known_text), std::end(known_text), [&](const KnownText& k) {
+        return std::strcmp(k.preview, preview) == 0 && i.text == k.text && i.why == k.why;
+    });
+}
+
 int preview(const std::string& folder, const std::vector<std::string>& names) {
     EngineHost host;
     Shell shell(host);
@@ -3386,8 +3404,19 @@ int preview(const std::string& folder, const std::vector<std::string>& names) {
                        + '\t' + row.keys[1] + '\t' + row.keys[2] + '\t' + row.knobs[0] + '\t' + row.knobs[1] + '\t' + row.knobs[2] + '\t' + said + '\n';
             }
             for (const auto& i : issues) {
-                std::printf("MELODEE_TEXT %s \"%s\" size %.1f width %.0f in %.0f\n", preview.name,
-                            i.text.toRawUTF8(), double(i.size), double(i.needed), double(i.box));
+                if (known_issue(preview.name, i)) {
+                    std::printf("MELODEE_TEXT_KNOWN %s \"%s\" %s\n", preview.name, i.text.toRawUTF8(), i.why.toRawUTF8());
+                    continue;
+                }
+                if (i.why.isEmpty())
+                    std::printf("MELODEE_TEXT %s \"%s\" size %.1f width %.0f in %.0f\n", preview.name,
+                                i.text.toRawUTF8(), double(i.size), double(i.needed), double(i.box));
+                else if (i.why == "box shorter")
+                    std::printf("MELODEE_TEXT %s \"%s\" size %.1f in a box %.0f high\n", preview.name, i.text.toRawUTF8(), double(i.size), double(i.box));
+                else
+                    std::printf("MELODEE_TEXT %s \"%s\" %s%s%s\n", preview.name, i.text.toRawUTF8(), i.why.toRawUTF8(),
+                                i.with.isEmpty() ? "" : i.why == "shortened" ? " from \"" : " \"",
+                                i.with.isEmpty() ? "" : (i.with + "\"").toRawUTF8());
                 ++text_issues;
             }
             save_png(image, folder + "/" + preview.name + (scale == 1 ? std::string() : "@" + std::to_string(scale) + "x") + ".png");

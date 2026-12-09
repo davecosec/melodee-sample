@@ -62,11 +62,23 @@ public:
 };
 
 // Host checks (the preview tool): while a sink is set, Paint::text reports
-// each string asked for under type::floor (it is drawn at the floor) and each
-// one wider than its box, which would be cut. nullptr stops reporting.
+// each string asked for under type::floor (it is drawn at the floor), each
+// one wider than its box, which would be cut, and an ellipsis. With `why`
+// set, the other checks, on the ink of each string as drawn (the FM-1 render
+// lint's): "overlaps" another string drawn before it that no opaque fill has
+// covered since (`with`), "partly covered" by a later opaque fill, "cut by the
+// clip", "off the screen", "shortened" (a word cut to fit: a longer string
+// that starts with it, `with`, was measured in the same style and did not fit
+// the box), "box shorter" than its size (`box` the box's height). A frame
+// starts when the sink is set; nullptr stops reporting. The ink checks are
+// reported as the frame ends (the next audit_text call), for the strings no
+// later fill covered whole (a page's text under a sheet is not its fault).
 struct TextIssue {
     juce::String text;
-    float size, needed, box; // asked size; drawn width against the box's
+    float size = 0, needed = 0, box = 0; // asked size; drawn width against the box's
+    juce::String why, with;
+    TextIssue(juce::String t, float s, float n, float b, juce::String w = {}, juce::String o = {})
+        : text(std::move(t)), size(s), needed(n), box(b), why(std::move(w)), with(std::move(o)) {}
 };
 void audit_text(std::vector<TextIssue>* sink);
 // For layouts that find their own text does not fit (pieces that overlap).

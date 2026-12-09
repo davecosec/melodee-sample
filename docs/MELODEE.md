@@ -3129,8 +3129,14 @@ among them).
 beat on three drums made for the check; its synths are plug-ins, not loaded
 there) and
 checks the level. `./build.sh` runs both. The preview also checks text:
-anything asked for under 11 px, wider than its box, or a header whose two
-sides meet prints a `MELODEE_TEXT` line, and any such line fails the run.
+anything asked for under 11 px, wider than its box, in a box shorter than its
+size, or a header whose two sides meet prints a `MELODEE_TEXT` line, and any
+such line fails the run. So does text whose ink overlaps another string's, is
+partly covered by a later fill, is cut by the clip or the screen's edge, or is
+a word cut short of a longer one measured just before it (the FM-1 render
+lint's checks; text a sheet covers whole is not counted). A few moments in
+motion are known and print `MELODEE_TEXT_KNOWN` instead (`known_text` in
+`src/melodee/tools.cpp`).
 It checks the controls too (`shell/controls_rules.h`): the B1-B3 row and
 K1-K3 cards each preview drew go into `DIR/controls.tsv` (with all pages), and
 a break prints a `MELODEE_CONTROLS` line and fails the run: BACK (or the Back
