@@ -7,6 +7,7 @@
 #include "melodee/model/generators.h"
 #include "melodee/model/scales.h"
 #include "melodee/shell/context.h"
+#include "melodee/shell/empty_pad.h"
 #include "melodee/shell/step_lane.h"
 #include "melodee/shell/pattern_name.h"
 #include <algorithm>
@@ -38,9 +39,8 @@ void Context::vary(Variation v) {
     bool kit = t.engine == EngineKind::Sampler || drum_pads(t); // Drums pads: a key is a drum, as a kit's
     if (kit && !variation_on_kit(v)) { notice(ui::Icon::Ban, "Not on kits"); return; }
     if (pattern().empty()) { notice(ui::Icon::Ban, "Nothing to vary"); return; }
-    int into = -1; // the next empty pattern after the one playing, round to the first (as Capture)
-    for (unsigned k = 1; k <= pattern_count && into < 0; ++k)
-        if (patterns.at[ui.track][(t.pattern + k) % pattern_count].empty()) into = int((t.pattern + k) % pattern_count);
+    // The next empty pattern after the one playing, round to the first (as Capture).
+    const int into = next_empty_pattern(t.pattern, [&](unsigned n) { return patterns.at[ui.track][n].empty(); });
     if (into < 0) { notice(ui::Icon::Ban, "No empty pattern"); return; }
     VaryPlace place;
     place.kit = kit; place.bar = project.bar_ticks(unsigned(into)); place.beat = project.beat_ticks(unsigned(into)); place.root = project.root;

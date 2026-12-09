@@ -18,4 +18,14 @@ inline int next_empty_pad(const Track& t, unsigned after) {
     return -1;
 }
 
+// The track's next empty pattern after `from`, going round, -1 none: where VARY puts its variation (Context::vary)
+// and what the VARY sheet's title names. `empty(n)`: pattern n holds nothing.
+template <class Empty> int next_empty_pattern(unsigned from, Empty empty) {
+    for (unsigned k = 1; k <= pattern_count; ++k) {
+        const unsigned n = (from + k) % pattern_count;
+        if (empty(n)) return int(n);
+    }
+    return -1;
+}
+
 } // namespace melodee

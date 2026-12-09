@@ -15,6 +15,7 @@
 // takeover modes are Settings > KNOBS' and Reset factory settings Settings > SYSTEM's (step 8). B1 goes back. The pads
 // play, so what they send can be tried; IN and OUT in the header light as MIDI passes.
 #include "melodee/pages/common.h"
+#include "melodee/ui/widgets.h"
 #include "melodee/pages/pages.h"
 #include "melodee/shell/midi_config_rows.h"
 #include <algorithm>
@@ -23,7 +24,7 @@ namespace melodee {
 namespace {
 using namespace ui;
 
-constexpr unsigned shown_rows = 8;
+constexpr unsigned shown_rows = list_rows; // Settings' rows: the same height and type
 
 void draw(Paint& p, const Snapshot& s) {
     auto c = colour_of(s);
@@ -35,27 +36,25 @@ void draw(Paint& p, const Snapshot& s) {
     h.right.push_back(tag_of(s, s.ui.track));
     frame(p, s, {{"BACK", "", ""}, -1, c, {KeyIcon::Back, KeyIcon::None, KeyIcon::None}}, h);
 
-    constexpr float rh = 18; // eight rows in the picture's 148 px
+    constexpr float rh = list_row_h + list_row_gap;
     const unsigned cursor = midi_shown_index(s.ui.midi_cursor % MidiRows); // places in the list, not rows
     unsigned first = cursor < shown_rows / 2 ? 0 : std::min(cursor - shown_rows / 2 + 1, midi_rows_shown - shown_rows);
-    float x = zone::pad, w = zone::width - 2 * zone::pad - 6, y = zone::picture_y + 0.5f;
+    float x = zone::pad, w = zone::width - 2 * zone::pad - 6, y = zone::picture_y + 1;
     const auto& track = s.track();
     for (unsigned n = first; n < first + shown_rows && n < midi_rows_shown; ++n, y += rh) {
         const unsigned row = midi_shown_row(n);
-        bool here = n == cursor;
-        if (here) { p.fill(x, y, w, rh - 1, colour::raised, 4); p.fill(x, y, 3, rh - 1, c); }
-        auto ink = here ? colour::text : colour::sec;
-        p.text(midi_row_name(row), x + 9, y, w * 0.62f, rh - 1, plain(ink, type::body, Weight::Medium));
+        ListRow r;
+        r.current = n == cursor; r.accent = c;
+        r.name = midi_row_name(row);
         juce::String value = midi_row_value(s.ui.settings, track, row);
         if (row == TrackChannelRow || row == TrackInRow) value = "T" + juce::String(s.ui.track + 1) + "  " + value;
         if (row == CvDivisionRow && s.ui.settings.midi.cv_out) value += "  (" + juce::String(s.ui.settings.midi.cv_ppqn()) + " PPQN)";
-        if (row == PanicRow) value = here ? "PUSH" : "";
+        if (row == PanicRow) value = r.current ? "PUSH" : "";
         if (midi_row_learns(row) && s.ui.midi_learn_until && s.now < s.ui.midi_learn_until && s.ui.midi_learn_row == row) value = "Learning";
-        auto style = plain(here ? colour::text : colour::mid, type::small, Weight::Medium);
-        float vw = p.width(value, style), vx = x + w - 7 - vw;
-        p.text(value, vx, y, vw, rh - 1, style);
+        r.value = value;
+        list_row(p, x, y, w, r);
     }
-    // Where the eight rows sit in the list.
+    // Where the rows in view sit in the list.
     float bar_x = zone::width - zone::pad - 3, top = zone::picture_y + 1, height = shown_rows * rh - 2;
     p.fill(bar_x, top, 2, height, colour::quiet, 1);
     p.fill(bar_x, top + height * first / midi_rows_shown, 2, height * shown_rows / midi_rows_shown, colour::mid, 1);

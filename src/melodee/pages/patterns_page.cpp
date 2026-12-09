@@ -17,6 +17,7 @@
 #include "melodee/pages/common.h"
 #include "melodee/pages/pages.h"
 #include "melodee/model/generators.h"
+#include "melodee/shell/empty_pad.h"
 #include "melodee/shell/features.h"
 #include "melodee/shell/sequences.h"
 #include "melodee/shell/step_lane.h"
@@ -24,6 +25,7 @@
 #include "melodee/ui/widgets.h"
 #include "melodee/shell/pattern_name.h"
 #include <algorithm>
+#include <iterator>
 
 namespace melodee {
 namespace {
@@ -165,17 +167,21 @@ void draw(Paint& p, const Snapshot& s) {
     draw_tracks(p, s, first);
 
     if (s.ui.sheet_open) { // Shift + B3: VARY, a variation of the pattern into the next empty one (roadmap P1)
-        p.dim_zone(zone::picture_y, zone::picture_h, 0.7f);
-        MenuSheet m;
-        m.title = "INTO THE NEXT EMPTY PATTERN"; m.accent = c;
+        static const Icon icons[] {Icon::Minus, Icon::Plus, Icon::Dice, Icon::PlayBack, Icon::ArrowUp, Icon::ArrowDown};
+        static_assert(std::size(icons) == unsigned(Variation::Count));
+        CardSheet m;
+        m.chip = "VARY"; m.chip_colour = c; m.accent = c;
+        m.knobs = true; // K1 the amount stays in view, its one place
+        const unsigned t = s.ui.track % track_count;
+        const int into = next_empty_pattern(s.track().pattern, [&](unsigned n) { return !s.sketches[t][n].notes; });
+        m.title = into >= 0 ? "Into " + juce::String(pattern_name(unsigned(into))) : juce::String("No empty pattern");
         bool kit = s.track().engine == EngineKind::Sampler || drum_pads(s.track());
         for (unsigned v = 0; v < unsigned(Variation::Count); ++v) {
             bool here = variation_on_kit(Variation(v)) || !kit;
-            m.rows[v] = {variation_name(Variation(v)), v < 3 ? juce::String(s.ui.vary_amount) + " %" : juce::String(), false, false, !here};
+            m.items[v] = card_item(icons[v], variation_name(Variation(v)), {}, false, false, !here);
         }
         m.count = unsigned(Variation::Count); m.current = s.ui.sheet_row % m.count;
-        m.detail = {};
-        wide_sheet(p, m, "VARY", c); // two columns: the cards (K1 the amount) stay in view
+        card_sheet(p, m);
     }
 }
 

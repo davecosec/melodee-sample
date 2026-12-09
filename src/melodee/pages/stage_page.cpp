@@ -420,24 +420,17 @@ void layers_picture(Paint& p, const Snapshot& s) {
         const PadLayer l = pad.layer(n);
         const float y = top + 3 + n * (rh + gap);
         const bool in_hand = n == hand, sounding = l.used() && pad_voices(s.heads, int(kit), l.sample).sounding > 0;
-        p.fill(px, y, pw, rh, sounding ? c.withAlpha(0.2f) : in_hand ? colour::raised : colour::surf, 5);
-        if (in_hand) p.ring(px, y, pw, rh, c, 5, 1.2f);
-        // the layer's number, filled in the track colour while in hand
-        if (in_hand) p.fill(px + 5, y + rh / 2 - 9, 18, 18, c, 4);
-        else p.ring(px + 5, y + rh / 2 - 9, 18, 18, l.used() ? colour::mid : colour::dim, 4, 1);
-        p.text(juce::String(n + 1), px + 5, y + rh / 2 - 9, 18, 18, plain(in_hand ? colour::bg : l.used() ? colour::sec : colour::dim, type::small, Weight::SemiBold),
-               juce::Justification::centred);
-        const float nx = px + 30, nw = lane_x - nx - 6;
-        if (!l.used()) { p.text(juce::String::fromUTF8("\xe2\x80\x94"), nx, y, nw, rh, plain(colour::dim, type::body)); continue; }
-        juce::String name = name_case(juce::String(s.project.samples[l.sample % sample_slots].name));
-        const bool offsets = n && (l.pitch || l.fine || l.gain);
-        p.text(name, nx, offsets ? y + 2 : y, nw, offsets ? 16 : rh, p.fit(name, plain(sounding || in_hand ? colour::text : colour::sec, type::body, Weight::Medium), nw, type::floor));
-        if (offsets) {
+        ListRow r; // a list row (ui::list_row): the one in hand raised with the accent bar, a sounding one tinted
+        r.number = juce::String(n + 1); r.current = in_hand; r.accent = c; r.h = rh; r.lane = px + pw - lane_x - 1; // the names end 6 px before the lane
+        if (sounding) r.played = 1;
+        if (!l.used()) { r.name = juce::String::fromUTF8("\xe2\x80\x94"); r.dim = true; list_row(p, px, y, pw, r); continue; }
+        r.name = name_case(juce::String(s.project.samples[l.sample % sample_slots].name));
+        if (n && (l.pitch || l.fine || l.gain)) { // its tune and level over the pad's
             juce::String tune = l.pitch || l.fine ? (l.pitch >= 0 ? "+" : "") + juce::String(l.pitch) + " st" : juce::String();
             juce::String level = l.gain ? (l.gain > 0 ? "+" : "") + juce::String(l.gain / 100.0, 1) + " dB" : juce::String();
-            juce::String both = tune + (tune.isNotEmpty() && level.isNotEmpty() ? dot : juce::String()) + level;
-            p.text(both, nx, y + rh - 15, nw, 13, plain(colour::mid, type::small));
+            r.sub = tune + (tune.isNotEmpty() && level.isNotEmpty() ? dot : juce::String()) + level;
         }
+        list_row(p, px, y, pw, r);
         const float ly = y + rh / 2;
         if (pad.layer_play == LayerPlay::Velocity || pad.layer_play == LayerPlay::Cc) { // 1..127 across the lane (CC, issue 66: the controller's values), the range filled, its ends in K2's and K3's shades
             auto x_of = [&](int v) { return lane_x + lane_w * float(v - 1) / 126.0f; };

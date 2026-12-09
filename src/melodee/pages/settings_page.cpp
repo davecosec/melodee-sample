@@ -168,18 +168,16 @@ void rows_draw(Paint& p, const Snapshot& s) {
     for (unsigned k = 0; k < shown; ++k) {
         unsigned row = unsigned(d.rows[first + k]);
         float y = zone::picture_y + 1 + k * (list_row_h + list_row_gap);
-        bool cursor = row == s.ui.settings_cursor;
-        if (cursor) { p.fill(x, y, w, list_row_h, colour::raised, 3); p.fill(x, y, 2.5f, list_row_h, colour::text, 1); }
-        p.text(Settings::row_name(row), x + 10, y, w / 2, list_row_h, plain(cursor ? colour::text : colour::sec, type::list, cursor ? Weight::Medium : Weight::Regular));
-        bool waits = s.ui.settings_wait_row == int(row); // K1 turned a row that waits for it to rest: that value, amber
+        ListRow r;
+        r.name = Settings::row_name(row);
+        r.current = row == s.ui.settings_cursor;
+        r.waits = s.ui.settings_wait_row == int(row); // K1 turned a row that waits for it to rest: that value, amber
         Settings shown = set;
-        if (waits) shown.set_choice(row, s.ui.settings_wait_value);
-        juce::String value = shown.value_text(row);
-        auto style = plain(waits ? colour::amber : cursor ? colour::text : colour::mid, type::body, Weight::Medium);
-        float vw = p.width(value, style), vx = x + w - 9 - vw;
-        p.text(value, vx, y, vw + 1, list_row_h, style);
+        if (r.waits) shown.set_choice(row, s.ui.settings_wait_value);
+        r.value = shown.value_text(row);
+        const float facts = list_row(p, x, y, w, r);
         if (row == Settings::Palette) // the palette's first track colours
-            for (unsigned t = 0; t < 4; ++t) p.fill(vx - 10 - (4 - t) * 9.5f, y + 8, 7, 7, slot_colour(t), 2);
+            for (unsigned t = 0; t < 4; ++t) p.fill(facts - 4 - (4 - t) * 9.5f, y + 8, 7, 7, slot_colour(t), 2);
     }
     if (count > shown) { // more rows than the screen: a bar in the right margin, an arrow where more waits
         float top = zone::picture_y + 1, height = shown * (list_row_h + list_row_gap) - list_row_gap;
