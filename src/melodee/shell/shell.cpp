@@ -856,7 +856,7 @@ void Shell::hit(unsigned pad, uint8_t velocity, bool down) {
         return;
     }
     if (ui_.menu && !ui_.exit_open && ui_.ask == UiState::Ask::None) { menu_pad(context_, pad); return; } // the MENU: GO's pads open their places
-    if (ui_.shift && new_track_locked(context_)) return; // Shift + pad's pages wait while an empty track is in hand
+    if (ui_.shift && new_track_locked(context_) && !shift_pad_passes_lock(pad)) return; // Shift + pad's jobs wait while an empty track is in hand, but Project's and Settings'
     // A press: what the pads are now, the same choice their lights make (shell/pad_context.h, shell/pad_lights.cpp).
     unsigned kit = context_.track().bank % sampler_banks * 16 + pad % 16;
     switch (pad_context(ui_, context_.track(), pad_facts(), pad)) {

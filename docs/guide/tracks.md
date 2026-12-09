@@ -109,9 +109,8 @@ Drum and MIDI show their sources next. Push makes the card in the middle.
 
 Until the track is made, the other buttons wait. **PLAY**, **STOP** and
 **TAP TEMPO** still work, and **PAD BANK** + pad selects another track.
-To reach Project or Settings, hold the encoder for the
-[Menu](basics.md#the-menu), press **B3** (**GO**), then pad 14 (Project)
-or pad 15 (Settings).
+**SHIFT** + **Pad 16** opens Project and **SHIFT** + **Pad 8** opens
+Settings, as printed. The [Menu](basics.md#the-menu) reaches them too.
 
 On the types, **B1** (**CANCEL**) selects the nearest track that is not
 empty. When every track is empty, **B1** has no job.

@@ -15,6 +15,7 @@ Changes in Melodee for the Akai MPC Sample. Install and update steps, and the no
 
 ### Fixed
 
+- **SHIFT + Pad 16 and SHIFT + Pad 8 did nothing in a new project**. While an empty track's types were on screen, the printed Shift jobs waited, so Project and Settings were reached only through the MENU. **SHIFT** + **Pad 16** now opens Project and **SHIFT** + **Pad 8** Settings there too.
 - **Undo brought plug-ins back at their defaults**. Undo after removing a plug-in effect, or after clearing a track or a pad that used a plug-in, opened the plug-in again with its default settings. It now opens with the settings it had.
 - **LOAD did not save the open project first**. With Autosave on, loading another project from the Project list lost the changes of the last 3 seconds, or the changes made while playing. **LOAD** now saves the open project first, as **NEW** does, and its card says **SAVES FIRST**. A project not saved yet says **CHANGES LOST**, and **LOAD** asks once more.
 - **Plug-in presets had no undo**. Loading a preset (Stage's **PRESETS**, the preset list, the preset knob, a plug-in's own screen) replaced the plug-in's sound and the edits made to it. Each preset load is now one undo step: **Undo** brings the sound back as it was, after the plug-in opens again. A program change received by MIDI is not an undo step.

@@ -1366,6 +1366,8 @@ void shift_pads() {
     CHECK(shift_pad_job(4).kind == K::Open);                                   // Compressor (phase 7)
     CHECK(shift_pad_job(8).kind == K::Open);                                   // Fader (phase 8)
     CHECK(shift_pad_job(7).kind == K::Open);                                   // MIDI Config (phase 9): all sixteen built
+    // A new project's empty track in hand: Shift + Pad 16 (Project) and Shift + Pad 8 (Settings) still open (step 3).
+    for (unsigned n = 0; n < 16; ++n) CHECK(shift_pad_passes_lock(n) == (n == 15 || n == 7));
 
     UiState ui;
     CHECK(!ui.settings.full_level() && !ui.settings.count_in && ui.settings.rec_quantize);
