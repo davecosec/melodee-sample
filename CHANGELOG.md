@@ -20,6 +20,7 @@ Changes in Melodee for the Akai MPC Sample. Install and update steps, and the no
 - **No knob for a strip's trim or width on the mixer**. Tracks, submixes and buses had trim and width in their strip, but no knob set them. On **EQ**, **SHIFT** + **K1** now sets the trim and **SHIFT** + **K2** the width. On the input and the master, **SHIFT** + **K2** sets the width; their trim stays on **INPUT**'s **K1** and on the master fader.
 - **No sustain on Stage's AMP ENV and FILT ENV**. On a kit pad, Stage had no knob for the envelopes' sustain or for the second of decay and release, so a Note On pad's sustain could not be set. **SHIFT** + **K1** now sets the sustain and **SHIFT** + **K3** the release (the decay in Note On mode), on both pages.
 - **History drew over the knob cards**. The undo list's last two rows ran under the **K1**-**K3** cards, which do nothing while it is open. The cards are gone and the list has the room.
+- **Sequence names cut short**. A cell on Sequences showed the first letters of a long name ("BREA" for BREAK). A cell now shows its name only when it fits whole; the sequence in hand is named in full beside the grid.
 
 ## 0.13.2 (2026-12-08)
 

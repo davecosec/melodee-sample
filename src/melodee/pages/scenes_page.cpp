@@ -94,11 +94,10 @@ void draw(Paint& p, const Snapshot& s) {
         p.text(juce::String(n + 1), x + 4, y + 2, cw - 8, 13, plain(text, type::small, Weight::Bold));
         if (silence) p.fill(x + cw - 17, y + 8, 7, 1.5f, playing ? colour::bg : colour::sec); // – : silence
         if (sc.tempo) p.fill(x + cw - 7, y + 6, 3, 3, playing ? colour::bg : colour::amber, 1.5f); // a tempo of its own
-        if (sc.name[0]) { // as much of its name as fits, as the MPC shortens names
+        if (sc.name[0]) { // its name when it fits whole, never cut; the one in hand's is beside the grid in full
             auto style = plain(text, type::small, Weight::Medium);
             juce::String name(sc.name);
-            while (name.length() > 1 && p.width(name, style) > cw - 6) name = name.dropLastCharacters(1);
-            p.text(name, x + 3, y + ch - 15, cw - 6, 13, style);
+            if (p.width(name, style) <= cw - 6) p.text(name, x + 3, y + ch - 15, cw - 6, 13, style);
         }
     }
 
