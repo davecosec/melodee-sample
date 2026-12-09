@@ -79,7 +79,7 @@ void pad(Context& c, unsigned pad, uint8_t, bool down) { if (down) c.knob_fx_pad
 void wheel(Context& c, int delta) { c.ui.knob_cursor = uint8_t(std::clamp<int>(c.ui.knob_cursor + delta, 0, int(knob_fx_count()) - 1)); }
 void push(Context& c) {
     c.knob_fx_load(c.ui.knob_cursor);
-    c.notice("Knob FX: " + knob_fx_name(c.ui.knob_cursor));
+    c.notice(ui::Icon::Knob, notice_name(knob_fx_name(c.ui.knob_cursor)), "Knob FX: " + knob_fx_name(c.ui.knob_cursor));
 }
 void soft(Context& c, int key) {
     if (stock_controls()) { // the stock app: B1 names the effect, B2 All Pads, B3 Bypass
