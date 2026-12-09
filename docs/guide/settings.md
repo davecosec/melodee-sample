@@ -5,8 +5,8 @@ Previous: [Projects and files](projects-and-files.md) · [Contents](../GUIDE.md)
 Press **SHIFT** + **Pad 8**. Turn the encoder to a page and push it (or
 press **B3**, **OPEN**) to open it. **B1** goes back.
 
-On a page, turn the encoder to a row. **K1** sets it: its card shows the
-row's name and value. **−** / **+** step it one value at a time. **Sample
+On a page, turn the encoder to a row. **K1** sets it: its card (**VALUE**)
+shows the row's value. **−** / **+** step it one value at a time. **Sample
 rate**, **Audio buffer** and the three Screen Mirror rows change once **K1**
 stops turning; until then the new value shows in amber. A page with more
 rows than the screen holds scrolls: a

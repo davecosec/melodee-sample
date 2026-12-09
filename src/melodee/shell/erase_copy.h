@@ -10,9 +10,9 @@
 // Erase and Copy (Shift + Erase) on whatever the page in view holds.
 //
 // Erase tapped on its own (nothing else pressed or turned while it was
-// down) erases the thing in focus: Roll's note, Steps' step under the
-// cursor, Step Edit's event, the pattern on Patterns, the track on Tracks,
-// the scene on Scenes, the loop on the Looper, the effect in a chain, the
+// down) erases the thing in focus: Roll's note, Step Edit's event (in
+// STEPS mode the caret's step), the pattern on Patterns, the track on Tracks,
+// the sequence in hand on Sequences, the loop on the Looper, the effect in a chain, the
 // point under Motion's cursor, the slice on Chop, the layer on LAYERS, the
 // target on MOD, the project on Project (Delete: tap again), the file or
 // folder under the cursor on Samples and on the plug-in picker, deleted from
@@ -22,7 +22,7 @@
 // Shift + Erase copies what the page holds. Pad Bank held: tracks; Seq
 // held: patterns. Then by page: Tracks the tracks, Patterns the patterns,
 // Sequences a sequence (its patterns copied: model/scene_links.h
-// copy_scene_links), Steps a step, Roll and Step Edit a key's notes, Song the
+// copy_scene_links), Step Edit in STEPS mode a step, Roll and Step Edit a key's notes, Song the
 // clip (after itself), Project the project, a chain the effect (after itself),
 // Chop the slice (onto the next empty pad). Else a kit's pads, or a synth's
 // keys.

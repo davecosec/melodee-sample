@@ -5,7 +5,7 @@
 // stop along the signal, Stage's FX strip: up to six effects in a row (a
 // pad's chain is the last pad hit's, four slots), each its family's glyph
 // and name, and under it the one in hand drawn as what it does to sound.
-// B1-B3 are the MIX hub's TRACKS, SENDS, FX (the lit FX steps along the chains,
+// B1-B3 are the MIX hub's MIXER, none, FX (FX again steps along the chains,
 // shell/mix_hub.h); the header names the chain. The wheel picks a device,
 // the three pots hold three of its parameters and Minus / Plus the other row
 // (two dots by its name). Push on a device opens its sheet: change, presets,

@@ -3,7 +3,7 @@
 Previous: [Mixer and effects](mixer-and-effects.md) · [Contents](../GUIDE.md) · Next: [Projects and files](projects-and-files.md)
 
 Press **SHIFT** + **Pad 8**, then open **MIDI**. Turn the encoder to a row.
-**K1** sets it: its card shows the row's name and value. **−** / **+** step
+**K1** sets it: its card (**VALUE**) shows the row's value. **−** / **+** step
 it one value at a time. **MIDI panic** and **Reset factory settings** are
 done with **Push**. **Push** on a Remote CC row learns it: move a control on
 the controller, and the row takes its CC and **Remote channel** its channel. **B1** goes back. The header lights **IN** and **OUT**

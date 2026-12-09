@@ -62,7 +62,7 @@ its pan and one block: the one **B1**–**B3** light. On the strips,
 | --- | --- | --- |
 | **B1** | **SENDS**: the four sends, with each bus's first effect. | Send A, B, C. **SHIFT**: pan, output, send D. |
 | **B1** again | **FX**: the channel's effect chain. | The lit effect's values. **SHIFT**: its second row. |
-| **B2** | **EQ**: the nine bands as a curve. **B2** again: the next three bands. | The three bands in hand. |
+| **B2** | **EQ**: the nine bands as a curve. **B2** again: the next three bands. | The three bands in hand. **SHIFT**: trim, width. |
 | **B3** | **COMP**: the compressor's curve and its gain reduction. | Amount, ratio, speed. **SHIFT**: key, mix, gain. |
 
 Each key's dots show which page of it is in view. The block you pick stays

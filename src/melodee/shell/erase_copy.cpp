@@ -29,7 +29,7 @@ bool key_has_events(const Pattern& p, int key) {
     return std::any_of(p.events.begin(), p.events.end(), [&](const Event& e) { return e.key == key; });
 }
 
-// Steps: the step under the cursor (on a kit, the last pad's lane).
+// Step Edit in STEPS mode: the caret's step (on a kit, the last pad's lane).
 bool erase_step(Context& c) {
     auto& ui = c.ui;
     if (ui.sheet_open) return false;
