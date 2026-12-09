@@ -256,7 +256,7 @@ void describe_card(const Snapshot& s, const Binding& b, ui::KnobCard& c) {
         if (track.engine == EngineKind::Midi && midi_track::slot_of_address(b.id) >= 0) c.label = "SLOT " + juce::String(midi_track::slot_of_address(b.id) + 1);
         if (track.engine == EngineKind::Midi && b.id == midi_track::AudioIn && ((s.ui.midi_in_use >> (s.ui.track % track_count)) & 1))
             c.unit = "IN USE"; // the ADC is routed to the other input: silent until it is free (roadmap P4, M5)
-        if (track.engine == EngineKind::Sampler && b.id == sampler::Level) c.label = "KIT VOLUME";
+        if (track.engine == EngineKind::Sampler && b.id == sampler::Level) c.label = stock_volume_word() ? "KIT VOLUME" : "KIT LEVEL";
         break;
     }
     case Kind::Level: c.label = "LEVEL"; c.value = juce::String(b.value); break;
@@ -702,7 +702,7 @@ void describe_card(const Snapshot& s, const Binding& b, ui::KnobCard& c) {
     }
     case Kind::BusReturn: c.label = "RETURN"; c.value = juce::String(b.value); c.unit = "%"; break;
     case Kind::PadPitch: c.label = "PITCH"; c.value = juce::String(b.value); c.unit = "st"; c.bipolar = true; break;
-    case Kind::PadLevel: c.label = "VOLUME"; c.value = decibels(b.value); c.unit = b.value > 0 ? "dB" : ""; break;
+    case Kind::PadLevel: c.label = stock_volume_word() ? "VOLUME" : "LEVEL"; c.value = decibels(b.value); c.unit = b.value > 0 ? "dB" : ""; break;
     case Kind::PadPan:
         c.label = "PAN"; c.bipolar = true;
         c.value = b.value == 0 ? juce::String("C") : (b.value < 0 ? "L" : "R") + juce::String(std::abs(b.value));
@@ -1083,7 +1083,8 @@ FaderShown fader_shown(const Snapshot& s) {
     out.card.fill = job.binding.fraction();
     out.card.track = out.card.shade = colour_of(s);
     describe_card(s, job.binding, out.card);
-    if (job.binding.kind == Binding::Kind::Param && job.binding.id == sampler::Level && t.engine == EngineKind::Sampler) out.card.label = "KIT VOLUME";
+    if (job.binding.kind == Binding::Kind::Param && job.binding.id == sampler::Level && t.engine == EngineKind::Sampler)
+        out.card.label = stock_volume_word() ? "KIT VOLUME" : "KIT LEVEL";
     out.what = kit_pad ? juce::String(pad) + " " + out.card.label : out.card.label;
     if (job.learned && job.binding.kind == Binding::Kind::FxParam) { // an effect's value (fader C): which effect
         const auto& slot = t.fx.slots[size_t(unsigned(job.binding.id) % 64 / 8 % track_slots)];

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 // TIME CORRECT (Shift + Pad 14, as printed; round 2, time-correct C "strength, heard live"): no commit until APPLY.
-// The selected track's pattern plays as close to its Q as STRENGTH says (K2), the second of each pair late by its
+// The selected track's pattern plays as close to its Q as STRENGTH says (K1), the second of each pair late by its
 // SWING (K3, the pattern's swing, Patterns K3 too: D2-A; heard at any strength), as they turn: the right amount is
-// found by ear and taken back by turning down (the pattern's feel, model/pattern.h: the notes stay as written). K1 Q
-// (the pattern's, as on Patterns). Shift + K1 HUMANIZE (each note
+// found by ear and taken back by turning down (the pattern's feel, model/pattern.h: the notes stay as written). K2 Q
+// (the pattern's, on K2 as on Patterns: (b) step 7, shell/controls_rules.h). Shift + K1 HUMANIZE (each note
 // early or late), Shift + K2 its velocity, Shift + K3 the groove's amount.
 // Keys: B1 APPLY (issue 55), while a feel is heard, writes it into the notes (model/pattern.h apply_feel: they move
 // to where they play, the feel back to plain, one undo step), so Roll shows them on the grid. B2 GROOVE held: the

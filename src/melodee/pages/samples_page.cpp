@@ -13,9 +13,10 @@
 // SAVE BANK sheet picks which of its filled banks (SAVE), or all of them
 // (WHOLE KIT), then the Name sheet names it. A bank file of several banks
 // opens the LOAD KIT sheet, each of its banks into its own bank at first. B1
-// goes back out, B2 picks the drive (the card, or the internal one: the
-// factory categories and the stock app's samples, read only), B3 hears each
-// file as the cursor lands on it. Shift + pad loads the file onto the
+// goes back out, B2 PREVIEW hears each file as the cursor lands on it (B2 as on
+// Chop: (b) step 7, shell/controls_rules.h), B3 picks the drive (the card, or the
+// internal one: the factory categories and the stock app's samples, read only);
+// the stock browser keeps the drive on B2 and PREVIEW on B3. Shift + pad loads the file onto the
 // kit's next empty pad (here instead of the printed Shift + pad jobs). K1
 // jumps. On an audio file a turn of K2 END raises the trim sheet over the
 // list (shell/browse_trim.h), the whole file and a closer view round the end
@@ -38,6 +39,7 @@
 #include "melodee/shell/project_kits.h"
 #include "melodee/shell/browse_trim.h"
 #include "melodee/shell/packs.h"
+#include "melodee/shell/app_profile.h"
 #include "melodee/pages/sampler_common.h"
 #include "melodee/ui/covers.h"
 #include "melodee/ui/waveform.h"
@@ -48,6 +50,8 @@
 
 namespace melodee {
 namespace {
+// The key PREVIEW is on: B2, as on Chop ((b) step 7); the stock browser's B3. The drive is on the other one.
+int preview_key() { return stock_browser() ? 2 : 1; }
 using namespace ui;
 constexpr unsigned visible = list_rows;
 
@@ -194,19 +198,21 @@ void draw_list(Paint& p, const Snapshot& s) {
     }
     h.right.push_back(tag_of(s, s.ui.track));
     juce::String other = drive == Drive::Card ? "INTERNAL" : "CARD";
-    // The file under the cursor as it previews (mock 7): its row fills as it plays; B3 lit while there is sound.
+    // The file under the cursor as it previews (mock 7): its row fills as it plays; PREVIEW lit while there is sound.
     PreviewPlace heard = s.ui.settings.preview ? preview_place(s.heads, int(sampler_pads), uint16_t(preview_slot), dsp::model_rate) : PreviewPlace {};
-    SoftKeys keys {{s.files_top ? "CANCEL" : "BACK", other, "PREVIEW"}, -1, c, {KeyIcon::Back, KeyIcon::None, KeyIcon::None}};
-    keys.toggles = 4; // PREVIEW names a thing that is on or off: its LED, never ON / OFF (the row fills while it sounds)
-    keys.lit = s.ui.settings.preview ? 4 : 0;
-    if (s.ui.browse.up()) keys.labels[0] = "BACK", keys.tints[1] = colour::dim; // the trim sheet: B1 lowers it, B2 waits
+    const int listen = preview_key(), drives = 3 - listen;
+    SoftKeys keys {{s.files_top ? "CANCEL" : "BACK", "", ""}, -1, c, {KeyIcon::Back, KeyIcon::None, KeyIcon::None}};
+    keys.labels[size_t(listen)] = "PREVIEW"; keys.labels[size_t(drives)] = other;
+    keys.toggles = uint8_t(1 << listen); // PREVIEW names a thing that is on or off: its LED, never ON / OFF (the row fills while it sounds)
+    keys.lit = s.ui.settings.preview ? keys.toggles : 0;
+    if (s.ui.browse.up()) keys.labels[0] = "BACK", keys.tints[size_t(drives)] = colour::dim; // the trim sheet: B1 lowers it, the drive key waits
     if (s.ui.sheet_open) keys = {{"BACK", "", ""}, -1, c, {KeyIcon::Back, KeyIcon::None, KeyIcon::None}}; // LOAD KIT's cards
     else if (s.ui.shift) { // Shift + B3 stars the file under the cursor: its LED says whether it is starred
         const SampleFile* at = s.files.empty() ? nullptr : &s.files[std::min<size_t>(s.ui.files_cursor, s.files.size() - 1)];
         keys.labels[2] = at && starrable(*at) ? "STAR" : "";
         keys.glyphs[2] = keys.labels[2].isEmpty() ? Icon::None : Icon::Star;
-        keys.toggles = 4;
-        keys.lit = at && at->starred ? 4 : 0;
+        keys.toggles |= 4;
+        keys.lit = uint8_t((keys.lit & ~4) | (at && at->starred ? 4 : 0));
     }
     frame(p, s, keys, h);
     if (s.files.empty()) { // a glyph and two words: no card, or nothing here
@@ -504,7 +510,7 @@ void push(Context& c) {
     if (!file.folder && !file.expansion && !file.midi) c.library->used(file.path); // first on RECENT
 }
 
-// B3 PREVIEW: its LED says which; kept with the settings, as it was left.
+// PREVIEW (B2; the stock browser's B3): its LED says which; kept with the settings, as it was left.
 void soft_preview(Context& c) {
     c.ui.settings.preview = !c.ui.settings.preview;
     if (c.store) c.store->save_settings(c.ui.settings.text());
@@ -516,13 +522,14 @@ void soft(Context& c, int key) {
     auto& ui = c.ui;
     if (ui.sheet_open) { if (key == 0) { c.kit_held.reset(); c.banks_held.reset(); c.back(); } return; } // LOAD KIT's or SAVE BANK's cards: B1 BACK
     if (!c.library) return;
-    if (ui.browse.up() && !(ui.shift && key == 2)) { // the trim sheet: B1 lowers it, B2 waits, B3 PREVIEW (Shift + B3: STAR)
+    const int listen = preview_key();
+    if (ui.browse.up() && !(ui.shift && key == 2)) { // the trim sheet: B1 lowers it, PREVIEW, the drive key waits (Shift + B3: STAR)
         if (!ui.shift && key == 0) c.browse_close();
-        if (!ui.shift && key == 2) soft_preview(c);
+        if (!ui.shift && key == listen) soft_preview(c);
         return;
     }
     if (key == 0) { if (c.library->top()) samples_cancel(c); else c.library->browse_up(); } // at the top: CANCEL
-    if (key == 1) { // the other drive, where it was left
+    if (key == 3 - listen && !(ui.shift && key == 2)) { // the other drive, where it was left
         unsigned from = ui.files_drive % unsigned(Drive::Count), to = (from + 1) % unsigned(Drive::Count);
         const unsigned kind = c.files_kind >= 0 ? unsigned(c.files_kind) : c.browse_kind();
         c.files_places[kind][from] = {c.library->folder(), ui.files_cursor, true};
@@ -538,7 +545,7 @@ void soft(Context& c, int key) {
         else c.notice("Star: a file");
         return;
     }
-    if (key == 2) soft_preview(c);
+    if (key == listen) soft_preview(c);
 }
 } // namespace
 

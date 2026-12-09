@@ -272,6 +272,9 @@ inline void fx_door_step(UiState& ui, const Chain& chain, unsigned n, int way) {
 // The effect in hand's three on K1-K3 on any door, its FX page's row (fx_row); `shift_row` its other one. A plug-in's
 // own three (none on Shift); none on the plus.
 std::array<Binding, 3> door_effect_cards(const Project& project, const UiState& ui, unsigned chain, bool shift_row);
+// The parameter a knob position of an effect holds (row * 3 + knob): as stored, but the Compressor's knobs keep the
+// mixer strip COMP's order ((b) step 7): THRESH, RATIO, ATTACK; Shift RELEASE, MIX, MAKEUP (KEY its own row after).
+unsigned fx_knob_param(uint8_t kind, unsigned position);
 // Patterns' K1: lengths in bars, as on the MPC: every bar to 16 (issue 52: 3, 5, 7 ..), then longer steps to 128 so
 // the pot's travel still finds each; Shift + K1 in sixteenths, 1 to pattern_step_max (issue 27: 5/16 against a
 // 16-step pattern on another track).

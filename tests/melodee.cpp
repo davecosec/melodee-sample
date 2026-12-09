@@ -3102,15 +3102,15 @@ void timing() {
         CHECK(page_bindings(project, ui, five, true)[2].kind == Binding::Kind::TrackSpeed);
         project.tracks[0].engine = EngineKind::None;
         ui.page = PageId::TimeCorrect; five.feel.strength = 70; five.feel.swing = 60; five.feel.humanize = 20;
-        auto tc = page_bindings(project, ui, five, false); // time-correct C: Q, then the strength and swing heard live
-        CHECK(tc[0].kind == Binding::Kind::Division && tc[1].kind == Binding::Kind::FeelStrength && tc[1].value == 70
+        auto tc = page_bindings(project, ui, five, false); // time-correct C: the strength, Q on K2 as on Patterns, the swing
+        CHECK(tc[1].kind == Binding::Kind::Division && tc[0].kind == Binding::Kind::FeelStrength && tc[0].value == 70
               && tc[2].kind == Binding::Kind::FeelSwing && tc[2].value == 60);
         auto tc_shift = page_bindings(project, ui, five, true); // Shift: humanize, its velocity, the groove's amount
         CHECK(tc_shift[0].kind == Binding::Kind::FeelHumanize && tc_shift[0].value == 20 && tc_shift[1].kind == Binding::Kind::FeelVelocity
               && tc_shift[2].kind == Binding::Kind::GrooveAmount);
         int start = -1; // Erase + pot on a feel card: back to a new pattern's
-        CHECK(feel_reset_value(tc[2], start) && start == 50 && feel_reset_value(tc[1], start) && start == 0);
-        CHECK(feel_reset_value(tc_shift[2], start) && start == 100 && erase_resets(tc_shift[0]) && !feel_reset_value(tc[0], start));
+        CHECK(feel_reset_value(tc[2], start) && start == 50 && feel_reset_value(tc[0], start) && start == 0);
+        CHECK(feel_reset_value(tc_shift[2], start) && start == 100 && erase_resets(tc_shift[0]) && !feel_reset_value(tc[1], start));
         CHECK(shift_pad_job(1).kind == ShiftPadJob::Kind::Action && shift_pad_job(13).kind == ShiftPadJob::Kind::Open);
     }
 }

@@ -234,7 +234,7 @@ void draw(Paint& p, const Snapshot& s) {
             p.fill(x0, sy, sw, sh, colour::panel, 5);
             const int input = s.project.tracks[t].params[midi_track::AudioIn];
             icon(p, Icon::Jack, x0 + 6, sy + 4, 12, input ? c : colour::amber);
-            if (!input) p.text("NO INPUT", x0 + 22, sy, 120, sh, caps_text(colour::amber));
+            if (!input) p.text("NO SOURCE", x0 + 22, sy, 120, sh, caps_text(colour::amber));
             else {
                 const float lx = x0 + 22 + p.text("IN", x0 + 22, sy, 20, sh, caps_text(colour::mid)) + 6, lw = x0 + sw - 6 - lx;
                 for (int side = 0; side < 2; ++side) {

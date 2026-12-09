@@ -596,6 +596,14 @@ unsigned effect_rows(const EffectSlot& s, unsigned chain) {
     return own + (fx_keyable(s.kind) && chain < mix_chain_count ? 1 : 0);
 }
 
+unsigned fx_knob_param(uint8_t kind, unsigned position) {
+    // The Compressor's stored THRESH, RATIO, MAKEUP, ATTACK, RELEASE, MIX (core engine/effect_info.cpp; saved projects
+    // keep them so) on the strip COMP's AMOUNT, RATIO, SPEED / -, MIX, GAIN knobs.
+    static constexpr uint8_t compressor[effect_params] {0, 1, 3, 4, 5, 2};
+    position %= effect_params;
+    return EffectKind(kind) == EffectKind::Compressor ? compressor[position] : position;
+}
+
 namespace {
 // One row of an effect's parameters on K1-K3 (row 1 its first three); `id` the binding's chain and slot.
 std::array<Binding, 3> effect_row(unsigned id, const EffectSlot& s, unsigned row) {
@@ -609,7 +617,7 @@ std::array<Binding, 3> effect_row(unsigned id, const EffectSlot& s, unsigned row
         return out;
     }
     for (unsigned k = 0; k < 3; ++k) {
-        unsigned q = row * 3 + k;
+        unsigned q = fx_knob_param(s.kind, row * 3 + k);
         const auto& pi = info.params[q];
         if (pi.label) out[k] = {Kind::FxParam, int32_t(id + q), pi.min, pi.max, s.params[q]};
     }
@@ -875,9 +883,9 @@ std::array<Binding, 3> stage_bindings(const Project& project, const UiState& ui,
         if (shift_row) return {};
         auto ms = [](uint32_t frames) { return int((uint64_t(frames) * 10 + 220) / 441); };
         const int take_ms = ms(r.take_frames), start = ms(r.offset), end = ms(r.offset + r.frames), length = end - start;
-        if (page.kind == SK::Clip)
-            return {Binding {Kind::RegionGain, 0, region_gain_min, region_gain_max, r.gain}, Binding {Kind::RegionStart, 0, 0, std::max(end - 1, 1), start},
-                    Binding {Kind::RegionEnd, 0, std::min(start + 1, take_ms - 1), std::max(take_ms, 1), end}};
+        if (page.kind == SK::Clip) // START K1, END K2 as on Trim, Chop and the browser's trim ((b) step 7), its LEVEL K3
+            return {Binding {Kind::RegionStart, 0, 0, std::max(end - 1, 1), start}, Binding {Kind::RegionEnd, 0, std::min(start + 1, take_ms - 1), std::max(take_ms, 1), end},
+                    Binding {Kind::RegionGain, 0, region_gain_min, region_gain_max, r.gain}};
         return {Binding {Kind::RegionFadeIn, 0, 0, std::max(length, 1), ms(r.fade_in)}, Binding {Kind::RegionFadeOut, 0, 0, std::max(length, 1), ms(r.fade_out)},
                 Binding {Kind::RegionReverse, 0, 0, 1, int(r.reverse)}};
     }
@@ -1354,9 +1362,9 @@ std::array<Binding, 3> base_bindings(const Project& project, const UiState& ui, 
         return {Binding {Kind::EntryLength, 0, 1, 16, ui.entry_length}, Binding {Kind::EntryVelocity, 0, 0, 127, ui.entry_velocity},
                 Binding {Kind::EntryChance, 0, 0, 100, ui.entry_chance}};
     }
-    case PageId::TimeCorrect: { // time-correct C: Q (the pattern's), and the strength and swing heard live (its feel)
+    case PageId::TimeCorrect: { // time-correct C: the strength heard live, Q (the pattern's, on K2 as on Patterns: (b) step 7), its swing
         auto feel = feel_cards(pattern, 0);
-        return {Binding {Kind::Division, 0, 0, int(Division::Count) - 1, int(pattern.division)}, feel[0], feel[1]};
+        return {feel[0], Binding {Kind::Division, 0, 0, int(Division::Count) - 1, int(pattern.division)}, feel[1]};
     }
     case PageId::AutoSample: { // the AUTO SAMPLE sheet: its row of three; nothing while it runs
         const auto& sheet = ui.auto_sheet;

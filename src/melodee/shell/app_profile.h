@@ -176,6 +176,9 @@ inline bool stock_pad_fx() { return app_profile().stock_pad_fx; }
 inline bool stock_knob_fx() { return app_profile().stock_knob_fx; }
 inline bool stock_fader() { return app_profile().stock_fader; }
 inline bool stock_midi_config() { return app_profile().stock_midi_config; }
+// A pad's and the kit's level worded as the stock app prints them, VOLUME; Melodee's cards say LEVEL as the mixer,
+// zones, layers and clips do ((b) step 7, shell/controls_rules.h).
+inline bool stock_volume_word() { return stock_sample_mode() || stock_controls(); }
 
 // An .xpj open as itself under stock_projects: SAVE writes into it, nothing else does.
 inline bool stock_project_path(const std::string& path) {
