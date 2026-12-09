@@ -18,6 +18,7 @@ Changes in Melodee for the Akai MPC Sample. Install and update steps, and the no
 - **CHOP said nothing on an empty pad**. **CHOP** on a pad with no sample, or on a track that is not a kit, did nothing. It now says "Chop: no sample", as **LOOP** and **SHIFT** + **CHOP** do.
 - **Chop's B1 read CANCEL**. **B1** leaves Chop and keeps the cuts, so it now reads **BACK**. While **CLEAN** separates a sample, it still reads **CANCEL** and stops it.
 - **No knob for a strip's trim or width on the mixer**. Tracks, submixes and buses had trim and width in their strip, but no knob set them. On **EQ**, **SHIFT** + **K1** now sets the trim and **SHIFT** + **K2** the width. On the input and the master, **SHIFT** + **K2** sets the width; their trim stays on **INPUT**'s **K1** and on the master fader.
+- **No sustain on Stage's AMP ENV and FILT ENV**. On a kit pad, Stage had no knob for the envelopes' sustain or for the second of decay and release, so a Note On pad's sustain could not be set. **SHIFT** + **K1** now sets the sustain and **SHIFT** + **K3** the release (the decay in Note On mode), on both pages.
 
 ## 0.13.2 (2026-12-08)
 

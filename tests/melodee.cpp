@@ -6777,6 +6777,15 @@ void stage() {
     CHECK(key() == "MIX" && cards(false)[0].kind == K::PadLevel && cards(false)[1].kind == K::Param && cards(false)[1].id == sampler::Level && cards(false)[2].kind == K::PadPan);
     stage_go(ui, 0, 3);
     CHECK(key() == "AMP ENV" && cards(false)[0].kind == K::PadAttack && cards(true)[1].kind == K::PadDecayFrom);
+    // Shift + K1 sustain, Shift + K3 the other of decay and release (One shot: release; Note On: decay), as Amp Env's
+    // row 2; a pad with no sample has none.
+    kit.pads[5].play = PadPlay::OneShot;
+    CHECK(cards(false)[1].kind == K::PadDecay && cards(true)[0].kind == K::PadSustain && cards(true)[2].kind == K::PadRelease);
+    kit.pads[5].play = PadPlay::Gate; kit.pads[5].sustain = 40;
+    CHECK(cards(false)[1].kind == K::PadRelease && cards(true)[2].kind == K::PadDecay && cards(true)[0].value == 40);
+    kit.last_pad = 6;
+    CHECK(!cards(true)[0].bound() && !cards(true)[2].bound());
+    kit.last_pad = 5;
     stage_go(ui, 0, 2);
     CHECK(key() == "TUNE" && cards(false)[0].kind == K::PadPitch && cards(true)[2].kind == K::PadBeats);
     stage_go(ui, 1, 0);
@@ -6787,6 +6796,10 @@ void stage() {
     CHECK(key() == "FILTER" && cards(false)[2].kind == K::PadFilterType);
     stage_go(ui, 2, 3);
     CHECK(key() == "FILT ENV" && cards(false)[2].kind == K::PadFAmount);
+    CHECK(cards(false)[1].kind == K::PadFRelease && cards(true)[0].kind == K::PadFSustain && cards(true)[1].kind == K::PadDecayFrom
+          && cards(true)[2].kind == K::PadFDecay); // Note On: Shift + K3 the decay
+    kit.pads[5].play = PadPlay::OneShot; kit.pads[5].sustain = PadSound {}.sustain; // as it was
+    CHECK(cards(false)[1].kind == K::PadFDecay && cards(true)[2].kind == K::PadFRelease);
     // B2 PLAY -> COLOUR -> FOLLOW -> CLOUD -> PLAY; B3 ends on KIT FILT.
     stage_go(ui, 1, 0);
     stage_press(ui, kit, 1, false); CHECK(key() == "COLOUR" && cards(false)[0].kind == K::PadColour && !cards(false)[1].bound() && cards(true)[0].kind == K::PadColour);

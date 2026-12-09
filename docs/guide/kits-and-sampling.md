@@ -78,7 +78,9 @@ has no **LAYERS** page (see [Sampled instruments](#sampled-instruments)).
 velocity sensitivity. At 100 %, a hit at velocity 64 plays 6 dB below a
 full hit, and softer hits quieter still. **SHIFT** + **K2** sets whether
 decay starts from the start or the end. From the start, a one shot fades
-to silence over its decay; sustain is for Note On mode.
+to silence over its decay; sustain is for Note On mode. **SHIFT** + **K1**
+sets the sustain, **SHIFT** + **K3** the release (the decay in Note On
+mode).
 
 **SENDS**: the last pad's own sends. **K1** sets the pad's send to the bus
 shown, **K2** selects bus A–D, **K3** the bus return. The kit track's own
@@ -135,7 +137,9 @@ Cloud settings. **K1** position,
 **FILTER**: **K1** cutoff, **K2** resonance, **K3** type (Off, Classic,
 LPF2, LPF4, HPF2, HPF4, BPF2, BPF4).
 
-**FILT ENV**: **K1** attack, **K2** decay, **K3** depth.
+**FILT ENV**: **K1** attack, **K2** decay (release in Note On mode), **K3**
+depth. **SHIFT** + **K1** sustain, **SHIFT** + **K2** decay from the start
+or the end, **SHIFT** + **K3** the release (the decay in Note On mode).
 
 **KIT FILT**: one filter after every pad of the kit: cutoff, resonance and
 type.

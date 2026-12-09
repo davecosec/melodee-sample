@@ -66,7 +66,8 @@ void draw(Paint& p, const Snapshot& s) {
 }
 
 void bank(Context& c, int way) { c.track().bank = uint8_t((c.track().bank + sampler_banks + way) % sampler_banks); }
-// Push: the sampler's ten pages as a map (Stage holds them too, but not their second rows).
+// Push: the sampler's eleven pages as a map (shell/sampler_map.h). Stage holds them too: the envelopes' and Cloud's
+// second rows on Shift + K, Play's on the printed keys.
 void push(Context& c) {
     c.open(PageId::PadMix);
     c.ui.map_open = true;

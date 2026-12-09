@@ -802,7 +802,17 @@ std::array<Binding, 3> stage_bindings(const Project& project, const UiState& ui,
             if (stock_steps()) for (auto& c : cards) c = stock_step_card(track, c);
             return cards;
         }
-        if (shift_row) return page.kind == SK::PadMix ? std::array<Binding, 3> {} : pad_page_shift(project, track, ui, kit);
+        if (shift_row) {
+            if (page.kind == SK::PadMix) return {};
+            auto shift = pad_page_shift(project, track, ui, kit);
+            // AMP ENV and FILT ENV: Shift + K1 sustain, Shift + K3 the other of decay and release (their pages' row 2),
+            // beside Shift + K2 Decay From.
+            if ((kit == PageId::EnvelopePage || kit == PageId::FilterEnvPage) && shift[1].bound()) {
+                const auto row2 = pad_page_bindings(project, track, ui, kit, true);
+                shift[0] = row2[0]; shift[2] = row2[1];
+            }
+            return shift;
+        }
         auto cards = pad_page_bindings(project, track, ui, kit, false);
         if (page.kind == SK::PadMix && track.pads[track.last_pad % sampler_pads].used()) cards[1] = param(track, sampler::Level); // K2 the kit's volume
         return cards;
