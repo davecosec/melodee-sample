@@ -213,7 +213,10 @@ struct UiState {
     uint8_t step_event = 0;                   // Step Edit: which of the cursor step's events (shell/step_edit.h)
     // Step Edit (round 2, step-edit2 C, step entry): what a pad writes at the caret (step_cursor): its length in
     // steps of Q, its velocity (0: as played) and chance; the pads held for this step, and whether they wrote.
-    bool chain_building = false;              // Seq held: a pad tapped after the first adds to the chain (seq-sheet2 B)
+    // Seq held (D7-A): the pattern pad held leads a chain (pads tapped while it is held join it); the sequence pad held
+    // first with Shift (Seq + pad on Sequences: without), whose chain the sequences tapped meanwhile join; -1 none.
+    bool chain_building = false;
+    int8_t sequence_held = -1;
     uint8_t entry_length = 1, entry_velocity = 0, entry_chance = 100;
     // The note a step entry wrote last (track, pattern, tick, key): Step Edit's NOTE cards edit it until the caret is
     // moved by hand (shell/step_edit.h written_note); tick -1 none.
@@ -316,7 +319,7 @@ struct UiState {
     uint32_t edit_loop_from = 0, edit_loop_ticks = 0;
     bool map_open = false;    // the page map over Edit
     uint8_t map_cursor = 0;
-    int8_t pattern_held = -1; // Patterns: a pattern held (its number), so the next pad copies it there
+    int8_t pattern_held = -1; // Patterns: a pattern held (its number), so the next pad copies it there (Seq held: chains it)
     // The bank of patterns the pads and the grids show, A-H (Seq held + Pad Bank steps it). It follows the selected
     // track's pattern (the one playing, else the one that will) whenever that changes: bank_seen is the last seen.
     uint8_t pattern_bank = 0;

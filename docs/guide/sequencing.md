@@ -116,7 +116,7 @@ Push the encoder to put every track back. The pads light as the cells.
 | Control | Action |
 | --- | --- |
 | Pad | Launch the selected track's pattern (see [When a launch starts](#when-a-launch-starts); at once when stopped). |
-| Hold a pad + pad | Copy the pattern. |
+| Hold a pad + pad | Copy the pattern. Press **PAD BANK** between the two to copy to another bank. |
 | **ERASE** + pad | Clear the pattern: its notes and Motion (one undo). |
 | **ERASE** alone | Clear the selected track's pattern the same way. |
 | **SHIFT** + **ERASE** | Copy a pattern: press the pattern, then where it goes (on this or another track). |
@@ -161,22 +161,24 @@ on Patterns:
 - Press a pad to launch that pattern on the selected track (see
   [When a launch starts](#when-a-launch-starts); at once when stopped). The other tracks play on. An empty pattern starts
   as long as the one playing. The sequence in hand keeps it.
-- Press more pads in the same hold to make a **chain** of patterns (up to
-  eight). Each plays once, then the next.
+- Each pad you press launches its pattern: the last one pressed plays.
+- To make a **chain** of patterns (up to eight), hold the first pad and
+  press the others in order. Each plays once, then the next. A pad you
+  press later launches its pattern and ends the chain.
 - **SHIFT** + pad launches that **sequence** on every track, as on
   Sequences. While **SHIFT** is held, the pads and the sheet show the
-  sequences. **SHIFT** + more pads in the same hold make a chain of
-  sequences. Each sequence plays as long as the selected track's pattern in
+  sequences. Hold the first sequence's pad and press others for a
+  chain of sequences. Each sequence plays as long as the selected track's pattern in
   it, then the next one starts.
-- Hold a pad and press another to copy the pattern. Hold a pad, step the
-  bank and press a pad to copy across banks.
+- To copy a pattern, use **SHIFT** + **ERASE** (below), or hold a pad and
+  press another on Patterns without holding **SEQ**.
 - **ERASE** + pad clears the pattern's notes and Motion (one undo).
   **SHIFT** + **ERASE** copies a pattern: press the pattern, then where it
   goes.
 - **−** / **+** launch the previous / next pattern.
 - To launch sequences with **SEQ** + pad and patterns with **SEQ** +
   **SHIFT** + pad, set **Seq + pad** to **Sequences** in
-  [Settings](settings.md) > **SEQ**. A pattern copy is then **SEQ** +
+  [Settings](settings.md) > **SEQ**. A chain of patterns is then **SEQ** +
   **SHIFT** + held pad + pad.
 - **STOP** turns the selected track off where a launch would start (with
   **Sequences** on, in the sequence in hand). Press it again to turn the

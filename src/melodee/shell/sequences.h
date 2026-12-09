@@ -14,7 +14,7 @@
 // held makes the pads the selected track's patterns on any page, as the Patterns page's pads are (B1 again): a pad
 // launches that track only, and is kept. The track list on Patterns marks a track off its kept pattern (a follow
 // action, a chain, Song). Shift + pad, Seq held or on Patterns, launches the sequence; Shift + pads tapped in order
-// while Seq is held chain the sequences: the selected track's chain leads (shell/chain_jobs.cpp). Settings > SEQ >
+// while Seq and the first are held chain the sequences: the selected track's chain leads (shell/chain_jobs.cpp). Settings > SEQ >
 // Seq + pad turns Seq held's two round (pad_launches_sequence). Pure, for the
 // shell, the screen and the tests.
 namespace melodee {

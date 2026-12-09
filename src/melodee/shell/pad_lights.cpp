@@ -478,7 +478,7 @@ Look seq_look(const PadScene& s, unsigned pad) {
     if (ui.shift) return scenes_look(s, pad);                           // Shift: the pads are sequences
     if (ui.seq_print) // freeze plan F2c, Seq held + Sample Record: frozen ones white, the rest as they are
         return !notes ? Look {} : ui.seq_frozen_at(n) ? white(on ? full : mid) : track(at, on ? full : dim);
-    if (ui.pattern_held == int(n)) return white(full); // tap another to copy it there
+    if (ui.pattern_held == int(n)) return white(full); // tap another: a copy there (Seq held: a chain)
     if (s.freeze && (*s.freeze)[at].frozen() && (*s.freeze)[at].plays(n) && notes) return white(on ? full : dim); // a frozen pattern
     if (on) return track(at, full);
     if (rolling && t.pattern == n) return blink(s.now, blink_ms) ? track(at, full) : track(at, faint); // waits for the bar

@@ -9,12 +9,14 @@
 // open; inside it home, Sequences; on Step Edit back to the page under it, shell/page_stack.h), hold to steer,
 // Shift + Seq for Step Edit. Held, on any page, the pads are the selected track's patterns, as on the Patterns page:
 //   pad              launches that pattern on the selected track only (next bar; stopped, at once); an empty one
-//                    starts as long as the one playing; pads tapped after the first in one hold chain the patterns
+//                    starts as long as the one playing; each tap launches, the last tap wins (D7-A)
+//   pad held + pads  a chain: the held pattern, then the ones tapped while it is held, in order
 //   Shift + pad      launches that sequence: its pattern on every used track (shell/sequences.h); Shift + pads
-//                    tapped after the first in one hold chain the sequences. With Shift held the pads and the
+//                    tapped while the first is held chain the sequences. With Shift held the pads and the
 //                    sheet show the sequences. Settings > SEQ > Seq + pad: Sequences turns the two round (issue 50):
 //                    pad a sequence, Shift + pad a pattern (shell/sequences.h pad_launches_sequence).
-//   pad held + pad   copies the selected track's first pattern onto the second
+//   Shift + Erase    copies a pattern: the pattern, then where (shell/seq_layer.cpp pattern_copy_pad); on Patterns
+//                    without Seq, pad held + pad copies too
 //   Erase + pad      clears that pattern of the selected track (one undo)
 //   Minus / Plus     the previous / next pattern
 //   wheel            the tempo (Push: whole BPM or tenths)

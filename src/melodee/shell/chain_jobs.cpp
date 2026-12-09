@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
-// A track's pattern chain (round 2, seq-sheet2 B): the patterns tapped in
-// order while Seq is held, each played once through and the next at its end,
-// round again; a song for one track without opening Song. The first tap
-// launches as ever (on its bar while playing, Launch) and starts the chain; each
-// tap after it in the same hold adds a pattern. The chain is queued a
+// A track's pattern chain (round 2, seq-sheet2 B): with Seq held, a pad held
+// and the pads tapped meanwhile, in order, each played once through and the
+// next at its end, round again; a song for one track without opening Song. The
+// held pad launches as a tap would (on its bar while playing, Launch) and
+// starts the chain at the first pad tapped; each one after adds a pattern.
+// Taps alone in one hold each launch (D7-A). The chain is queued a
 // pattern at a time: in the last bar of the one playing the next is launched
 // for the bar line, where it begins as this one ends. A pattern launched by
 // hand, a single tap, ends it; the song playing leaves it be. Shift + pads

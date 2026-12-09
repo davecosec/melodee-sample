@@ -98,7 +98,7 @@ void seq_press(Context& c, bool pressed) {
         if (ui.shift) { step_edit(c); return; }
         ui.seq_held = true; ui.seq_used = false; ui.seq_left = false;
         ui.seq_down = c.now;
-        ui.chain_building = false; // the first pad tapped in this hold starts a chain
+        ui.chain_building = false; ui.sequence_held = -1; // a chain begins with a pad held (D7-A)
         return;
     }
     if (!ui.seq_held) return;
@@ -116,17 +116,17 @@ void seq_press(Context& c, bool pressed) {
 
 bool seq_pad(Context& c, unsigned pad, bool down) {
     auto& ui = c.ui;
-    if (!down) { // a pattern pad let go: a tap launches it, unless it was copied from (the bank may have moved meanwhile)
+    if (!down) { // a pattern pad let go: a tap launches it, unless it was copied from or leads a chain (the bank may
+                 // have moved meanwhile)
+        if (ui.sequence_held >= 0 && unsigned(ui.sequence_held) % pattern_pads == pad % pattern_pads) { // the sequence chain's first
+            ui.sequence_held = -1;
+            return false;
+        }
         if (ui.pattern_held < 0 || unsigned(ui.pattern_held) % pattern_pads != pad % pattern_pads) return false;
         pad = unsigned(ui.pattern_held);
-        bool sequences = c.chain_lead == int(ui.track % track_count); // the chain in this hold is of sequences (Shift + pads)
-        if (!ui.pattern_copied && ui.seq_held && ui.chain_building && !sequences) { // seq-sheet2 B: after the first, a chain
-            c.chain_add(pad);
-        } else if (!ui.pattern_copied) {
-            launch_one(c, pad);
-            if (ui.seq_held) { c.chain_start(pad); ui.chain_building = true; }
-        }
+        if (!ui.pattern_copied && !ui.chain_building) launch_one(c, pad); // D7-A: a tap launches, with Seq held too
         ui.pattern_held = -1;
+        ui.chain_building = false; // the next chain begins with a pad held again
         return true;
     }
     unsigned under = pad;
@@ -141,13 +141,26 @@ bool seq_pad(Context& c, unsigned pad, bool down) {
         return true;
     }
     if (ui.shift) ui.shift_used = true;
-    if (pad_launches_sequence(ui)) { // the sequence: every track; with Seq held, pads after the first chain the sequences
-        if (ui.seq_held && ui.chain_building && c.chain_lead == int(t)) { c.chain_sequence(pad, false); return true; }
+    if (pad_launches_sequence(ui)) { // the sequence: every track; with Seq held and the first still held, the pads
+                                     // tapped chain the sequences after it (D7-A)
+        if (ui.seq_held && ui.sequence_held >= 0 && ui.sequence_held != int(pad) && c.chain_lead == int(t)) {
+            c.chain_sequence(pad, false);
+            return true;
+        }
         launch_column(c, pad);
-        if (ui.seq_held) { c.chain_sequence(pad, true); ui.chain_building = true; }
+        if (ui.seq_held) { c.chain_sequence(pad, true); ui.sequence_held = int8_t(pad); } // a chain of one until a pad joins
         return true;
     }
-    if (ui.pattern_held >= 0 && ui.pattern_held != int(pad)) { // hold one, tap another: copy
+    if (ui.seq_held && ui.pattern_held >= 0 && ui.pattern_held != int(pad)) { // D7-A: hold one, tap others: a chain
+        if (!ui.chain_building) { // the held one launches and leads, as a tap would have
+            launch_one(c, unsigned(ui.pattern_held));
+            c.chain_start(unsigned(ui.pattern_held));
+            ui.chain_building = true;
+        }
+        c.chain_add(pad);
+        return true;
+    }
+    if (ui.pattern_held >= 0 && ui.pattern_held != int(pad)) { // Patterns without Seq: hold one, tap another: copy
         unsigned from = unsigned(ui.pattern_held);
         c.edit_pattern(t, pad, "Copy pattern", [&] { c.copy_pattern(t, from, pad); });
         c.notice(pattern_name(from) + " to " + pattern_name(pad));
