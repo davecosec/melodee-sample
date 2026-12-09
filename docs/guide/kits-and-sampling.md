@@ -21,16 +21,17 @@ select it without playing it.
 | --- | --- |
 | **B1** | **TRIM**, **LAYERS**, **TUNE**, **AMP ENV** |
 | **B2** | **PLAY**, **COLOUR**, **FOLLOW**, **CLOUD** |
-| **B3** | **MIX**, **SENDS**, **FILTER**, **FILT ENV**, **KIT FILT** |
+| **B3** | **MIX**, **SENDS**, **FX**, **FILTER**, **FILT ENV** |
 
 Every track uses the keys the same way: **B1** for the sound's source, **B2**
 for how it plays, **B3** for where it goes. Press the lit key again to go to
 its next page. Each track remembers its last page. Press **SAMPLE** on
 Stage to go back to **TRIM**. Press **−** / **+** to change the bank.
 
-In Basic, a kit pad has the stock app's seven pages: **TRIM**, **TUNE** and
-**AMP ENV** on **B1**, **PLAY** on **B2**, and **MIX**, **FILTER** and
-**FILT ENV** on **B3**. The other pages are in Full (see
+In Basic, a kit pad has the stock app's seven pages and its effects:
+**TRIM**, **TUNE** and **AMP ENV** on **B1**, **PLAY** on **B2**, and
+**MIX**, **FX**, **FILTER** and **FILT ENV** on **B3**. The other pages,
+and the kit filter on **FILTER**, are in Full (see
 [Basic and Full](settings.md#basic-and-full)).
 
 **TRIM**
@@ -93,6 +94,14 @@ See [Pad sends](mixer-and-effects.md#pad-sends) for an example.
 
 ![SENDS on a kit](../images/screens/stagekitsends.png)
 
+**FX**: the last pad's own effects (four slots), played before the track's
+chain. **K1**–**K3** set the effect in view; hold **SHIFT** for its second
+row. Push the encoder to go to the next effect; on the plus, push it to open
+the effect list and add one. The pad's chain page in
+[Effect chains](mixer-and-effects.md#effect-chains) shows the same chain.
+
+![FX on a kit: the pad's own chain](../images/screens/stagekitfx.png)
+
 **TUNE**: **K1** semitones, **K2** fine tune in cents (−90 to +90), **K3**
 Warp (Off, 50–200 %, or Seq to fit the sample to the tempo). **SHIFT** +
 **K3** sets the number of beats in the sample.
@@ -134,22 +143,27 @@ Cloud settings. **K1** position,
 
 ![CLOUD](../images/screens/stagekitcloud.png)
 
-**FILTER**: **K1** cutoff, **K2** resonance, **K3** type (Off, Classic,
-LPF2, LPF4, HPF2, HPF4, BPF2, BPF4).
+**FILTER**: the pad's filter. **K1** cutoff, **K2** resonance, **K3** type
+(Off, Classic, LPF2, LPF4, HPF2, HPF4, BPF2, BPF4). Hold **SHIFT** for the
+kit filter, one filter after every pad of the kit: **SHIFT** + **K1**
+cutoff, **SHIFT** + **K2** resonance, **SHIFT** + **K3** type (LPF2, BPF2,
+HPF2). The header shows **KIT** while you hold **SHIFT**. The band under the
+waveform draws both filters: the one the knobs set as a solid line, the
+other dashed. The kit filter is in Full.
+
+![FILTER: the pad's filter, the kit filter dashed](../images/screens/stagekitfilter.png)
 
 **FILT ENV**: **K1** attack, **K2** decay (release in Note On mode), **K3**
 depth. **SHIFT** + **K1** sustain, **SHIFT** + **K2** decay from the start
 or the end, **SHIFT** + **K3** the release (the decay in Note On mode).
-
-**KIT FILT**: one filter after every pad of the kit: cutoff, resonance and
-type.
 
 ## The Pads page
 
 Hold **SAMPLE** on a kit to see **Pads**: the bank in view, each pad with
 its own waveform. While you hold it, press a pad to select it without
 playing it, and turn **K1** pitch, **K2** volume, **K3** pan of the last pad.
-**B1**–**B3** open Stage's pages. On **Step Edit** and **Roll** the editor stays
+Hold **SHIFT** to see the project's key in the header. **B1**–**B3** open
+Stage's pages. On **Step Edit** and **Roll** the editor stays
 in view and the header names the held pad.
 
 ![Pads](../images/screens/pads.png)

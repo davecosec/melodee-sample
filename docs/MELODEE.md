@@ -336,9 +336,10 @@ beat; the meters show the mix.
     (Push the next one; with none yet, Push opens the effect picker; Shift +
     Knob FX adds effects), all six slots drawn with their family glyphs.
   - **A kit**: Akai's pages on the last pad hit, B1 **TRIM →
-    LAYERS → TUNE → AMP ENV** (LAYERS the pad's four samples; on a pad holding an instrument **ZONES → TUNE → AMP ENV**), B2 **PLAY → COLOUR → FOLLOW → CLOUD**, B3 **MIX → SENDS → FILTER →
-    FILT ENV → KIT FILT** (SENDS the last pad's own four, K1 its send, no Shift row (the kit's own sends are the mixer's); the pads light by
-    their send into the bus shown; the sampler pages keep the same groups, without SENDS): the pad's
+    LAYERS → TUNE → AMP ENV** (LAYERS the pad's four samples; on a pad holding an instrument **ZONES → TUNE → AMP ENV**), B2 **PLAY → COLOUR → FOLLOW → CLOUD**, B3 **MIX → SENDS → FX → FILTER →
+    FILT ENV** (F4-B, 2026-12-09; SENDS the last pad's own four, K1 its send, no Shift row (the kit's own sends are the mixer's); the pads light by
+    their send into the bus shown; FX the last pad's own chain, the PadFx page's (`stage_fx_chain()`), Push on + opening
+    its picker there; the sampler pages keep their groups, without SENDS and FX): the pad's
     waveform with its volume on the left and pan on the right, chips for
     how it plays; TRIM draws its handles (Shift + K1–K3 zoom at each; Shift
     + B1 Loop Lock, Shift + B2 Normalize), the envelopes and the filter lie
@@ -356,8 +357,10 @@ beat; the meters show the mix.
     print. CLOUD
     (the selected pad as a grain cloud, each pad its own): K1 position, K2 grain size, K3
     density, Shift + K1 scan, Shift + K2 spread, Shift + K3 Cloud on or off,
-    the place and grains drawn on the wave. KIT FILT: cutoff, resonance,
-    type of the one filter after every pad. While the pad sounds each of its
+    the place and grains drawn on the wave. FILTER: K1-K3 the pad's cutoff, resonance, type; Shift + K1-K3 (Full,
+    not the stock app's Sample mode: `stage_kit_filter()`) the one filter after every pad, CUTOFF, RESO and TYPE
+    LPF2 / BPF2 / HPF2 (KIT FILT before; values and sound unchanged), the header's pill KIT while Shift is held;
+    the band draws both curves, the one the pots set solid, the other dashed. While the pad sounds each of its
     voices draws a head on the waveform (the four newest; the newest with
     its wake, older ones at half), a voice cut by Mono or a mute group fading
     out over 60 ms, and PLAY counts them ("3 VOICES"). Reversed, the head runs
@@ -463,7 +466,8 @@ beat; the meters show the mix.
   pad drawing its own waveform from start to end, so a kit is known by its
   shapes; a pad that sounds lights and a head runs through it, the pad in
   hand (filled) and the bank are named in the header; K1 pitch, K2 level, K3 pan;
-  Shift + K1 and K2 the project's root and scale; Push opens the map of the
+  Shift held, the header's BANK pill names the project's key instead (D3: no Shift row; the key is set on Keys
+  and 16 Levels SCALE); Push opens the map of the
   sample pages.
 - **Sounds** (Sample Select on a MIDI track): the factory sounds and one's
   own for the engine, names in Title Case, the loaded one with a check at
@@ -529,8 +533,8 @@ beat; the meters show the mix.
   127), as on the MPC; under Seq Record each repeat is written as a note
   where it fell, as long as the arp held it (the press itself is not, as it
   is not heard).
-- **Tempo** (hold Tap Tempo): K1 tempo, K2 swing, K3 click level, Shift + K1
-  and K2 the project's root and scale from any track; B1 halves,
+- **Tempo** (hold Tap Tempo): K1 tempo, K2 swing, K3 click level, the project's key in the header (D3:
+  set on Keys and 16 Levels SCALE, no Shift row here; a long key and project name: the name gives way); B1 halves,
   B3 doubles, B2 CLICK the metronome Off / On / Rec (its LED green on,
   amber on Rec); the wheel by 0.1, −/+ by 1. A tempo change is one undo
   step: K1's or the wheel's turns until a press or two seconds still, each
@@ -1698,7 +1702,7 @@ the file holds, to the bit.
   instrument is not heard and is let go at the next trim or save). A file
   still being read is an outline (a ring counts them), a silent one amber,
   and what it asked for that is not played is named in chips (with the
-  regions left out). AMP ENV, FILT ENV, TUNE, FILTER and KIT FILT keep a
+  regions left out). AMP ENV, FILT ENV, TUNE and FILTER keep a
   strip of the same keys on top, the key a hit plays lit, and draw their own
   picture under it (the envelope, two octaves round that key with C4
   outlined once Semi moved it, the filter); the other kit pages draw the map.
@@ -1836,7 +1840,8 @@ the file holds, to the bit.
   (D10-B, `project_jobs.cpp` `kit_empty`).
 - **The eleven sample pages**, in Stage's kit groups: **B1** Trim → Layers →
   Tune → Amp Env, **B2** Play → Follow → Cloud, **B3** Mix → Filter → Filt
-  Env → Kit filter. A B key goes round its group, or opens its first page from
+  Env → Kit filter (Stage's kit B3 is MIX → SENDS → FX → FILTER → FILT ENV, the kit filter on
+  FILTER's Shift + K1-K3, F4-B). A B key goes round its group, or opens its first page from
   elsewhere; a dot a page under each key, as on Stage. **Push** opens the
   page map (three columns; wheel, Push jumps, a B key or Shift + Push
   closes). Trim itself lives on Stage (a kit's
@@ -1909,15 +1914,15 @@ the file holds, to the bit.
     octaves; Shift + K2 decay from).
   - Melodee's Follow (the kit keeps the project's tempo: Beats, Tones or
     Tape), Cloud (a pad as a grain cloud, each pad its own) and Kit filter (one filter after
-    every pad).
+    every pad; on Stage, FILTER's Shift + K1-K3).
   - Each page draws the one thing its knobs change, in their colours, over
     the shared kit picture: TRIM a flag for start, end and loop (the
     kept length at the bottom right, the file's after it, dim; Shift + K1-K3
     ZOOM START, END, LOOP; Shift + B1 LOOP LOCK with its LED); AMP ENV
     attack and decay as coloured segments with handles and the softer hit's
     envelope dashed (K3, velocity); TUNE a pitch ruler, two octaves each way;
-    FILTER and KIT FILT their response in a band of their own under the
-    wave; CLOUD POSITION as a line, SIZE the band round it, Spread a paler
+    FILTER and the map's Kit filter their response in a band of their own under the
+    wave (Stage's FILTER both, the one the pots set solid, the other dashed); CLOUD POSITION as a line, SIZE the band round it, Spread a paler
     band, Scan an arrow, its place in seconds at the line and its LED in
     the header.
 - **Loop, Shift + Loop, Shift + Chop** act on the last pad from any page

@@ -151,7 +151,9 @@ pad you hit.
 - **B1** cycles **TRIM**, **LAYERS**, **TUNE** and **AMP ENV** (on a sampled
   instrument: **ZONES**, **TUNE** and **AMP ENV**).
 - **B2** cycles **PLAY**, **COLOUR**, **FOLLOW** and **CLOUD**.
-- **B3** cycles **MIX**, **SENDS**, **FILTER**, **FILT ENV** and **KIT FILT**.
+- **B3** cycles **MIX**, **SENDS**, **FX** (the pad's own effects),
+  **FILTER** and **FILT ENV**. On **FILTER**, hold **SHIFT** for the kit
+  filter.
 
 Press the lit key again to go to its next page. The dots under a key show
 which page of its cycle is open.

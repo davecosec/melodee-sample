@@ -86,7 +86,10 @@ fader sets the preview level. Melodee keeps both when you restart.
 
 ![ZONES on a keygroup track](../images/screens/keygroupzones.png)
 
-**TUNE** moves every note.
+**TUNE** moves every note. **AMP ENV** and **FILT ENV** have a kit pad's
+**SHIFT** row: **SHIFT** + **K1** sustain, **SHIFT** + **K2** decay from the
+start or the end, **SHIFT** + **K3** the release (the decay in Note On
+mode).
 
 The fader starts on the sound's volume and can take pitch bend. A MIDI
 keyboard's pitch wheel and sustain pedal play it too.

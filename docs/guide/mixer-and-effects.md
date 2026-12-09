@@ -291,7 +291,10 @@ mixer press **B1** again for the selected channel's chain in the card (see
 On the FX page, **B1** (**MIXER**) goes back to the mixer on that channel.
 **B3** (**FX**) goes to the next chain: the track's, a bus's (the one last
 in view), the master's and, on a kit, the last pad's own chain (four slots). The header
-names the chain in view, and the dots under **FX** show where you are.
+names the chain in view, and the dots under **FX** show where you are. A kit
+pad's chain is also on the kit's Stage: press **SAMPLE**, then **B3** until
+**FX** (see [Kits and sampling](kits-and-sampling.md)). A synth or keygroup
+track's Stage **FX** shows the track's chain.
 
 ![A track's effect chain](../images/screens/rack.png)
 

@@ -775,8 +775,10 @@ and keep it open. Hold **TAP TEMPO** again there to close it.
 ![Tempo](../images/screens/tempo.png)
 
 - **K1** tempo, **K2** swing for every track, **K3** click level. It adds
-  to each pattern's own swing (Patterns **K3**). **SHIFT** + **K1** and
-  **SHIFT** + **K2** set the project's root and scale.
+  to each pattern's own swing (Patterns **K3**).
+- The header shows the project's key (root and scale). Set it on
+  [Keys](instrument-and-midi-tracks.md#keys) (**K1**, **K2**) or with
+  [16 Levels](kits-and-sampling.md#16-levels) of type Scale (**K2**, **K3**).
 - **B1** halves, **B3** doubles the tempo. **B2** (**CLICK**) sets the
   metronome Off, On or Rec.
 - The encoder changes the tempo by 0.1 BPM, **−** / **+** by 1 BPM.
