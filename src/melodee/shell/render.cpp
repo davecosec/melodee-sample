@@ -23,6 +23,7 @@
 #include "melodee/shell/app_profile.h"
 #include "melodee/shell/ask.h"
 #include "melodee/shell/stock_song.h"
+#include "melodee/engine/dsp.h"
 #include "melodee/engine/engine_host.h"
 #include "melodee/shell/context.h"
 #include "melodee/shell/sample_library.h"
@@ -57,13 +58,13 @@ void Context::resample() {
 // The longest Resample, 44.1 kHz frames: with a card it is written straight into its file (6 hours at most), without one
 // it is kept in memory (60 s).
 static uint32_t resample_most(const SampleLibrary* library) {
-    return library && !library->root().empty() ? uint32_t(stream_most_seconds) * 44100u : TakeRecorder::max_frames;
+    return library && !library->root().empty() ? uint32_t(stream_most_seconds) * uint32_t(dsp::model_rate) : TakeRecorder::max_frames;
 }
 
 // Roadmap P3: the song onto `kit`, as the mixdown plays it (from bar 1, once, loop or not, on through its tails), into
 // a slot instead of a file; past resample_most() that much of it, the song then stopped.
 void Context::resample_song(unsigned kit) {
-    double tick_frames = 44100.0 * 60.0 / (tempo_now() / 10.0) / ticks_per_quarter;
+    double tick_frames = double(dsp::model_rate) * 60.0 / (tempo_now() / 10.0) / ticks_per_quarter;
     double song_frames = double(project.song.length()) * project.bar_ticks() * tick_frames;
     const uint32_t most = resample_most(library);
     bool cut = song_frames > most;
@@ -82,7 +83,7 @@ void Context::resample_song(unsigned kit) {
     played_song = true;
     ui.rendering = 3; ui.render_pad = int16_t(kit); ui.render_slot = int16_t(slot); ui.render_track = ui.track;
     // that much of it in 44.1 kHz frames, and a moment for the last of them to be drained
-    ui.render_stop_at = cut ? (now + uint32_t(uint64_t(most) * 1000 / 44100) + 500) | 1 : 0;
+    ui.render_stop_at = cut ? (now + uint32_t(uint64_t(most) * 1000 / uint32_t(dsp::model_rate)) + 500) | 1 : 0;
     render_started = false; render_since = now;
     notice(pad_text(!cut ? "Song to" : most > TakeRecorder::max_frames ? "Song 6 h to" : "Song 60 s to", kit));
 }
@@ -94,7 +95,7 @@ void Context::resample_pad(unsigned kit) {
     kit %= sampler_pads;
     if (ui.resample_song) { ui.resample_song = false; resample_song(kit); return; }
     // The pattern's length, at most resample_most() at the tempo in play.
-    double tick_frames = 44100.0 * 60.0 / (tempo_now() / 10.0) / ticks_per_quarter;
+    double tick_frames = double(dsp::model_rate) * 60.0 / (tempo_now() / 10.0) / ticks_per_quarter;
     uint32_t ticks = std::max<uint32_t>(pattern().length, 1);
     auto most = uint32_t(resample_most(library) / tick_frames);
     bool cut = ticks > most;
@@ -217,7 +218,7 @@ void Context::mixdown(const std::string& name) {
 // 44.1 kHz; StemWriter's big chunks take the MPC's card to about 18 MB/s, a stem 0.35 MB/s), fewer at a higher rate.
 unsigned Context::stems_a_pass() const {
     const unsigned rate = std::max(8000u, host.bounce().rate());
-    return std::max(8u, 48u * 44100u / rate);
+    return std::max(8u, 48u * uint32_t(dsp::model_rate) / rate);
 }
 
 // The kit pads the song plays, each a pad stem: a kit track's pads its clips' patterns hit (a muted clip's none),

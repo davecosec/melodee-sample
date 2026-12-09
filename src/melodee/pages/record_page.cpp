@@ -53,10 +53,10 @@ void draw(Paint& p, const Snapshot& s) {
     Icon glyph = state == State::Armed ? Icon::Ring : state == State::Cued ? Icon::Loop : state == State::Recording ? Icon::Rec
                : state == State::Done || (taking && state == State::Idle) ? Icon::Check : Icon::Pads;
     juce::Colour tone = state == State::Recording ? colour::rec : state == State::Armed || state == State::Cued ? colour::amber : colour::mid;
-    double bar_frames = double(s.project.bar_ticks()) / ticks_per_quarter * 60.0 / (s.tempo / 10.0) * 44100;
+    double bar_frames = double(s.project.bar_ticks()) / ticks_per_quarter * 60.0 / (s.tempo / 10.0) * dsp::model_rate;
     unsigned bars = rec_bars(in.length);
     bool going = state == State::Recording || state == State::Done;
-    juce::String elapsed = going ? juce::String(s.take.frames / 44100.0, 1) + " s" : in.length == rec_seq ? juce::String("SEQ") : juce::String();
+    juce::String elapsed = going ? juce::String(s.take.frames / double(dsp::model_rate), 1) + " s" : in.length == rec_seq ? juce::String("SEQ") : juce::String();
     auto time_style = plain(colour::text, type::body, Weight::SemiBold);
     float tw = p.width(elapsed, time_style);
     p.text(elapsed, x + w - tw, zone::picture_y + 1, tw + 1, 16, time_style);
