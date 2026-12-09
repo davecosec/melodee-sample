@@ -2248,6 +2248,20 @@ void button_remap() {
         CHECK(autosave_due(f));
         f.enabled = false; CHECK(!autosave_due(f)); // Settings > SEQ > Autosave Off (issue 18): only SAVE writes it
     }
+    // NEW, or LOAD of another project: Autosave On saves the open project to its file first; Autosave Off, or no file
+    // yet, loses its changes (LOAD says CHANGES LOST and asks once more). Nothing changed: neither.
+    {
+        const std::string file = "/card/Melodee/Projects/Beat.mldp";
+        CHECK(saves_before_leaving(true, true, file) && !leaving_loses_changes(true, true, file));
+        CHECK(!saves_before_leaving(true, false, file) && !leaving_loses_changes(true, false, file));
+        CHECK(!saves_before_leaving(true, true, "") && leaving_loses_changes(true, true, ""));
+        CHECK(!saves_before_leaving(false, true, file) && leaving_loses_changes(false, true, file));
+        CHECK(!saves_before_leaving(false, false, file) && !leaving_loses_changes(false, false, file));
+        app_profile().stock_projects = true; // Purist: only SAVE writes a project
+        CHECK(!saves_before_leaving(true, true, "/media/Beat.xpj") && leaving_loses_changes(true, true, "/media/Beat.xpj"));
+        CHECK(!saves_before_leaving(true, true, file) && leaving_loses_changes(true, true, file));
+        app_profile() = AppProfile {};
+    }
     // Issue 18: the Autosave row, On unless the file says Off; Reset Factory Settings turns it back On.
     {
         Settings fresh;

@@ -28,7 +28,7 @@ void Context::ask_new_project() {
 }
 
 void Context::start_new_project(bool kit) {
-    if (dirty && !project_path.empty() && !saves_by_hand(ui.settings.autosave, project_path)) save_project(); // Autosave Off: left as it was saved
+    if (saves_before_leaving(ui.settings.autosave, dirty, project_path)) save_project(); // Autosave Off: left as it was saved
     if (app_profile().stock_projects && app_profile().blank_project && store) { // the MPC's blank project, unsaved (app_profile.h)
         store->new_stock();
         notice("New project");

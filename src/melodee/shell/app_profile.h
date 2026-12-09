@@ -186,6 +186,13 @@ inline bool stock_project_path(const std::string& path) {
 // as itself, which only SAVE writes into.
 inline bool saves_by_hand(bool autosave, const std::string& path) { return !autosave || stock_project_path(path) || app_profile().stock_projects; }
 
+// NEW, or LOAD of another project: the open project is saved to its file first, unless it saves by hand or has no
+// file yet.
+inline bool saves_before_leaving(bool autosave, bool dirty, const std::string& path) { return dirty && !path.empty() && !saves_by_hand(autosave, path); }
+// NEW, or LOAD of another project: the open project's changes are lost (it saves by hand, or it has no file yet). LOAD
+// says CHANGES LOST and asks once more.
+inline bool leaving_loses_changes(bool autosave, bool dirty, const std::string& path) { return dirty && (path.empty() || saves_by_hand(autosave, path)); }
+
 inline bool page_hidden(PageId page) {
     const auto hidden = app_profile().page_hidden;
     return hidden && hidden(page);

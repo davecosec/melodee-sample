@@ -232,9 +232,11 @@ void draw(Paint& p, const Snapshot& s) {
         for (unsigned k = 0; k < n; ++k) {
             bool start = v.start == e->path;
             switch (list[k]) {
-            case Load: // Autosave Off (issue 18): the open project's changes are left behind, so it asks once more
-                m.items[k] = card_item(Icon::Folder, "LOAD", saves_by_hand(s.ui.settings.autosave, s.project_path) && s.dirty
-                                       ? (s.ui.delete_armed && k == s.ui.sheet_row ? "PRESS AGAIN" : "CHANGES LOST") : "");
+            case Load: // the open project's changes are saved first, as NEW saves them; Autosave Off (issue 18) or no
+                       // file yet: they are left behind, so it asks once more
+                m.items[k] = card_item(Icon::Folder, "LOAD", leaving_loses_changes(s.ui.settings.autosave, s.dirty, s.project_path)
+                                       ? (s.ui.delete_armed && k == s.ui.sheet_row ? "PRESS AGAIN" : "CHANGES LOST")
+                                       : saves_before_leaving(s.ui.settings.autosave, s.dirty, s.project_path) ? "SAVES FIRST" : "");
                 break;
             case Revert: m.items[k] = card_item(Icon::Undo, "REVERT", s.ui.delete_armed && k == s.ui.sheet_row ? "PRESS AGAIN" : "TO SAVED"); break;
             case LoadKit: m.items[k] = card_item(Icon::Pads, "LOAD KIT", "NO PATTERNS"); break;
@@ -268,12 +270,13 @@ void act(Context& c, Action action) {
     const auto* e = entry_at(v, c.ui.project_cursor);
     if (!e || e->kind != ProjectEntry::Kind::Project || !c.store) return;
     bool open = e->path == c.project_path;
-    // Delete, REVERT and (Autosave Off, with changes) Load ask once more: the second press does it
-    bool twice = action == Delete || action == Revert || (action == Load && saves_by_hand(c.ui.settings.autosave, c.project_path) && c.dirty);
+    // Delete, REVERT and Load with changes it would lose (Autosave Off, or no file yet) ask once more: the second press does it
+    bool twice = action == Delete || action == Revert || (action == Load && leaving_loses_changes(c.ui.settings.autosave, c.dirty, c.project_path));
     if (!twice) c.ui.delete_armed = false;
     else if (!c.ui.delete_armed) { c.ui.delete_armed = true; return; }
     switch (action) {
     case Load:
+        if (saves_before_leaving(c.ui.settings.autosave, c.dirty, c.project_path)) c.save_project(); // as NEW: written before the load (one queue)
         if (e->mpc()) c.notice("Opening " + e->name);
         c.store->load(e->path);
         break;

@@ -31,6 +31,9 @@ own the first time: **Project 1**, **Project 2** and so on.
 - An MPC project you open is not saved in the background. Press **B1**
   (**SAVE AS**) to give it a file of its own.
 - The Exit screen saves before it powers off or leaves.
+- **NEW** and **LOAD** of another project save the open project first
+  (**SAVES FIRST**). A project not saved yet says **CHANGES LOST**, and
+  **LOAD** asks once more.
 - Undo and redo are not saved with the project.
 - To keep an earlier state, press **B1** (**SAVE AS**) before you go on.
 
