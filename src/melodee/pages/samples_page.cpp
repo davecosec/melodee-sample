@@ -362,7 +362,7 @@ void draw_sheet(Paint& p, const Snapshot& s) {
     const double times = double(frames) / std::max(1u, view.width());
     if (times >= 1.05) p.text(juce::String::fromUTF8("\xc3\x97") + (times < 10 ? juce::String(times, 1) : juce::String(int(std::lround(times)))),
                               x, iy, 60, 14, caps_text(c));
-    auto secs = [](uint32_t f) { char text[24]; std::snprintf(text, sizeof(text), "%.3f s", f / 44100.0); return juce::String(text); };
+    auto secs = [](uint32_t f) { char text[24]; std::snprintf(text, sizeof(text), "%.3f s", f / double(dsp::model_rate)); return juce::String(text); };
     const auto lead = plain(colour::text, type::small, Weight::SemiBold), rest = plain(colour::mid, type::small, Weight::SemiBold),
                dim = plain(colour::dim, type::small, Weight::SemiBold);
     const juce::String whole = secs(frames), kept = secs(h.end - h.start);

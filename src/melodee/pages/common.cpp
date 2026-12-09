@@ -91,7 +91,7 @@ ui::Header header_of(const Snapshot& s) {
     if (s.ui.job[0] && s.ui.job_page != uint8_t(s.ui.page)) {
         juce::String job = juce::String::fromUTF8(s.ui.job).toUpperCase();
         if (s.ui.rendering) {
-            const unsigned seconds = s.render_frames / 44100;
+            const unsigned seconds = s.render_frames / uint32_t(dsp::model_rate);
             char clock[16];
             std::snprintf(clock, sizeof(clock), " %u:%02u", seconds / 60, seconds % 60);
             job += clock;
@@ -723,7 +723,7 @@ void describe_card(const Snapshot& s, const Binding& b, ui::KnobCard& c) {
         break;
     case Kind::PadStart: case Kind::PadEnd: case Kind::ChopStart: case Kind::ChopEnd: case Kind::PadLoopPoint: // frames, as seconds
         c.label = b.kind == Kind::PadLoopPoint ? "LOOP" : b.kind == Kind::PadEnd || b.kind == Kind::ChopEnd ? "END" : "START";
-        c.value = juce::String(b.value / 44100.0, b.max - b.min < 4410 ? 4 : 3); c.unit = "s"; // zoomed under 0.1 s: a tenth of a ms
+        c.value = juce::String(b.value / double(dsp::model_rate), b.max - b.min < 4410 ? 4 : 3); c.unit = "s"; // zoomed under 0.1 s: a tenth of a ms
         break;
     case Kind::TrimZoom: case Kind::ChopZoom: // 0-100%, as the MPC's
         c.label = b.kind == Kind::ChopZoom ? (b.id ? "ZOOM END" : "ZOOM START") : b.id == 0 ? "ZOOM START" : b.id == 1 ? "ZOOM END" : "ZOOM LOOP";
@@ -760,7 +760,7 @@ void describe_card(const Snapshot& s, const Binding& b, ui::KnobCard& c) {
             if (t.engine == EngineKind::Sampler && s.sample.frames) {
                 const auto& pad = t.pads[t.last_pad % sampler_pads];
                 uint32_t end = pad.end ? pad.end : s.sample.frames;
-                double seconds = end > pad.start ? (end - pad.start) / 44100.0 : 0;
+                double seconds = end > pad.start ? (end - pad.start) / double(dsp::model_rate) : 0;
                 double own = pad.beats && seconds > 0 ? pad.beats * 60.0 / seconds : pad.own_tempo / 10.0, now = s.project.tempo / 10.0;
                 double stretch = own > 0 && now > 0 ? own / now : 1;
                 if (stretch > 2 || stretch < 0.5) { c.unit = juce::String::fromUTF8("\xc3\x97") + juce::String(stretch, 1); c.shade = ui::colour::amber; }
@@ -817,7 +817,7 @@ void describe_card(const Snapshot& s, const Binding& b, ui::KnobCard& c) {
                 for (const auto& ref : s.project.samples) if (ref.used() && ref.frames && file->path == ref.path) { frames = ref.frames; break; }
             if (b.kind == Kind::BrowseEnd && !frames) { c.value = juce::String::fromUTF8("\xe2\x80\x94"); break; } // an em dash: not known yet
         }
-        c.value = juce::String(frames / 44100.0, !b.id && b.max - b.min < 4410 ? 4 : 3); c.unit = "s"; // zoomed under 0.1 s: a tenth of a ms
+        c.value = juce::String(frames / double(dsp::model_rate), !b.id && b.max - b.min < 4410 ? 4 : 3); c.unit = "s"; // zoomed under 0.1 s: a tenth of a ms
         break;
     }
     case Kind::BrowseZoom: c.label = b.id ? "ZOOM END" : "ZOOM START"; c.value = juce::String(b.value); c.unit = "%"; break;

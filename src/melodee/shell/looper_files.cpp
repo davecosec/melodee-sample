@@ -23,8 +23,8 @@ namespace {
 constexpr unsigned hold_passes = 600; // service passes a loop may stay busy before a job gives up on it (a few seconds)
 
 // A loop's frames at `rate` in the project's 44.1 kHz frames, and back.
-uint32_t to_model(uint32_t frames, unsigned rate) { return uint32_t((uint64_t(frames) * 44100 + rate / 2) / std::max(1u, rate)); }
-uint32_t from_model(uint32_t frames, unsigned rate) { return uint32_t((uint64_t(frames) * rate + 22050) / 44100); }
+uint32_t to_model(uint32_t frames, unsigned rate) { return uint32_t((uint64_t(frames) * uint32_t(dsp::model_rate) + rate / 2) / std::max(1u, rate)); }
+uint32_t from_model(uint32_t frames, unsigned rate) { return uint32_t((uint64_t(frames) * rate + uint32_t(dsp::model_rate) / 2) / uint32_t(dsp::model_rate)); }
 
 std::string loop_dir(const std::string& project_path) {
     if (project_path.empty()) return {};

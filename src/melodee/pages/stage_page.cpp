@@ -399,7 +399,7 @@ void fx_picture(Paint& p, const Snapshot& s) {
 
 juce::String seconds(uint32_t frames) {
     char text[24];
-    std::snprintf(text, sizeof(text), "%.3f s", frames / 44100.0);
+    std::snprintf(text, sizeof(text), "%.3f s", frames / double(dsp::model_rate));
     return text;
 }
 
@@ -637,7 +637,7 @@ void wave_picture(Paint& p, const Snapshot& s, const StagePage& page) {
             if (wrap > 0) p.fill(loop_x - 3, wy, 7, wh, knob_shade(s.ui.track, 2).withAlpha(0.25f * wrap)); // lit as it goes round
         }
     }
-    double length = (end - start) / 44100.0;
+    double length = (end - start) / double(dsp::model_rate);
     float ox = sx, ow = std::max(ex - sx, 8.0f);
     if (page.kind == StageKind::AmpEnv || page.kind == StageKind::FiltEnv) {
         bool amp = page.kind == StageKind::AmpEnv;
@@ -655,7 +655,7 @@ void wave_picture(Paint& p, const Snapshot& s, const StagePage& page) {
     float cloud_x = -1;
     if (page.kind == StageKind::Cloud) { // POSITION the line (K1), SIZE the band round it (K2), Spread a paler band, Scan an arrow
         cloud_x = x_of(region_from + (region_to - region_from) * pad.cloud_position / 100.0f);
-        float size = std::max(3.0f, ww / (to - from) * float(0.01 * std::pow(100.0, pad.cloud_size / 100.0) * 44100 / frames));
+        float size = std::max(3.0f, ww / (to - from) * float(0.01 * std::pow(100.0, pad.cloud_size / 100.0) * dsp::model_rate / frames));
         float spread = size * (1 + 3 * pad.cloud_spread / 100.0f);
         auto shade = pad.cloud ? 1.0f : 0.5f;
         // While a cloud is heard its window travels with the grains (Scan); K1's line stays where K1 put it.

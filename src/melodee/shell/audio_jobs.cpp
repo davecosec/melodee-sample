@@ -124,7 +124,7 @@ void Context::audio_tick() {
         if (!take.peaks.empty()) { TakePeaks one; one[take.job.take] = std::move(take.peaks); add_peaks(std::move(one)); }
         AudioRegion r;
         r.take = uint16_t(take.job.take);
-        r.frames = r.take_frames = uint32_t((uint64_t(take.frames) * 44100 + take.rate / 2) / std::max(1u, take.rate));
+        r.frames = r.take_frames = uint32_t((uint64_t(take.frames) * uint32_t(dsp::model_rate) + take.rate / 2) / std::max(1u, take.rate));
         r.tempo = take.job.tempo;
         const unsigned p = unsigned(take.pattern) % pattern_count;
         if (free_edit && (free_edit->track != t || free_edit->pattern != int(p))) back(); // it began on another pattern
@@ -296,7 +296,7 @@ void Context::land_song_take(const AudioTakeDone& take) {
     if (!st.keep || take.job.folder != takes_folder() || !project.tracks[t].is_audio()) return;
     AudioRegion r;
     r.take = uint16_t(take.job.take);
-    r.frames = r.take_frames = uint32_t((uint64_t(take.frames) * 44100 + take.rate / 2) / std::max(1u, take.rate));
+    r.frames = r.take_frames = uint32_t((uint64_t(take.frames) * uint32_t(dsp::model_rate) + take.rate / 2) / std::max(1u, take.rate));
     r.tempo = take.job.tempo;
     if (!r.frames) return;
     auto ours = [&](const Edit* e) {
@@ -370,7 +370,7 @@ bool Context::commit_loop_take(unsigned loop) {
     if (!library->commit_loop({SampleLibrary::copy_slot, uint8_t(loop)})) { notice(ui::Icon::Ban, "Busy"); return false; }
     // Its length in ticks at the tempo now: a loop taken at another tempo lasts as long as it did then.
     const unsigned at = tempo_now(), was = v.tempo ? v.tempo : at;
-    const double ticks = v.ticks > 0 ? v.ticks * at / was : double(frames_to_ticks(uint64_t(v.length) * 44100 / std::max(1u, v.rate), at));
+    const double ticks = v.ticks > 0 ? v.ticks * at / was : double(frames_to_ticks(uint64_t(v.length) * uint32_t(dsp::model_rate) / std::max(1u, v.rate), at));
     loop_take = {};
     loop_take.track = int(t);
     loop_take.pattern = uint8_t(p);
@@ -414,7 +414,7 @@ void Context::land_loop_take(const AudioTakeDone& take) {
     if (!take.peaks.empty()) { TakePeaks one; one[take.job.take] = take.peaks; add_peaks(std::move(one)); }
     AudioRegion r;
     r.take = uint16_t(take.job.take);
-    r.frames = r.take_frames = uint32_t((uint64_t(take.frames) * 44100 + take.rate / 2) / std::max(1u, take.rate));
+    r.frames = r.take_frames = uint32_t((uint64_t(take.frames) * uint32_t(dsp::model_rate) + take.rate / 2) / std::max(1u, take.rate));
     r.tempo = take.job.tempo;
     if (!r.frames) return;
     const unsigned bar = std::max(project.bar_ticks(p), 1u);

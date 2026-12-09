@@ -115,11 +115,11 @@ void SampleLibrary::stems_service(const Platform& platform) {
         if (path.empty() || !read_wav(path, whole, stream_most_seconds).empty()) { refuse("cannot read it"); return; }
         from = &whole;
     }
-    if (from->rate == 44100) {
+    if (from->rate == uint32_t(dsp::model_rate)) {
         job.left.assign(from->left.begin(), from->left.begin() + std::min<uint32_t>(frames, from->frames));
         job.right.assign(from->right.begin(), from->right.begin() + std::min<uint32_t>(frames, from->frames));
     } else {
-        resample(from->left.data(), from->right.data(), from->frames, from->rate, 44100, job.left, job.right);
+        resample(from->left.data(), from->right.data(), from->frames, from->rate, uint32_t(dsp::model_rate), job.left, job.right);
     }
     job.left.resize(frames, 0.0f); job.right.resize(frames, 0.0f);
     if (!separator.start(std::move(job))) refuse("busy");

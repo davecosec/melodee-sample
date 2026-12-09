@@ -472,7 +472,7 @@ void Context::take_landed(unsigned t, unsigned kit, unsigned slot, const LoadedS
         const int at = host.playing() ? host.position_of(t % track_count) : -1;
         const auto& pad = track.pads[kit % sampler_pads];
         if (at >= 0 && host.tempo_now()) {
-            const double frames = double(at) * 44100.0 * 60.0 / (host.tempo_now() / 10.0) / ticks_per_quarter;
+            const double frames = double(at) * double(dsp::model_rate) * 60.0 / (host.tempo_now() / 10.0) / ticks_per_quarter;
             const uint32_t end = pad.end ? pad.end : loaded.frames;
             const uint32_t from = pad.start + uint32_t(frames);
             if (from < end) {

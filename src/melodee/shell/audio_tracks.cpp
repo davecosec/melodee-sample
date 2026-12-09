@@ -138,7 +138,7 @@ std::vector<uint8_t> AudioTracks::peaks_of(const std::string& folder, unsigned t
     }
     WavReader reader; // none kept (a take from elsewhere): read once through
     if (!reader.open((fs::path(folder) / audio_take_name(take)).string(), longest_take_seconds).empty() || !reader.rate()) return peaks;
-    const double per = double(reader.rate()) * take_peak_frames / 44100.0; // the take's frames a column
+    const double per = double(reader.rate()) * take_peak_frames / double(dsp::model_rate); // the take's frames a column
     std::vector<float> l(16384), r(16384);
     uint64_t at = 0;
     for (uint32_t n; (n = reader.read(l.data(), r.data(), 16384)) > 0; at += n)
@@ -225,7 +225,7 @@ void AudioTracks::make(const AudioPackJob& job) {
             if (part) out.peaks[r.take] = peaks_of(job.folder, r.take);
         }
         if (!part || !part->total) { ++out.missing; continue; }
-        const double k = double(part->rate) / 44100.0; // the take counts 44.1 kHz frames; its file has its own
+        const double k = double(part->rate) / double(dsp::model_rate); // the take counts 44.1 kHz frames; its file has its own
         auto own = [&](uint32_t frames) { return uint32_t(std::llround(double(frames) * k)); };
         const uint32_t offset = std::min(own(r.offset), part->total - 1);
         const uint32_t frames = std::min(own(r.frames), part->total - offset);
@@ -289,7 +289,7 @@ void AudioTracks::drain() {
         }
     }
     chunk.resize(2 * 16384);
-    const double per = double(take_rate) * take_peak_frames / 44100.0; // the take's frames an overview column
+    const double per = double(take_rate) * take_peak_frames / double(dsp::model_rate); // the take's frames an overview column
     for (unsigned n; (n = ring.pop(chunk.data(), 16384)) > 0;) {
         take_file.add(chunk.data(), n);
         add_peaks(take_peaks, take_peak_at, chunk.data(), n, per);
@@ -351,7 +351,7 @@ void AudioTracks::write_loop() {
         std::vector<float> both(2 * 16384);
         std::vector<uint8_t> peaks;
         uint64_t at = 0;
-        const double per = double(write_rate) * take_peak_frames / 44100.0;
+        const double per = double(write_rate) * take_peak_frames / double(dsp::model_rate);
         for (size_t from = 0; from < frames; from += 16384) {
             const unsigned n = unsigned(std::min<size_t>(16384, frames - from));
             for (unsigned f = 0; f < n; ++f) { both[2 * f] = write_left[from + f]; both[2 * f + 1] = write_right[from + f]; }

@@ -444,7 +444,7 @@ SampleLibrary::PartLanded SampleLibrary::land_part(const std::shared_ptr<Landing
             out.laid_out = true;
         }
         if (!in_place && !SampleCache::map(file, info, part)) { why = "Cannot map"; break; }
-        if (!in_place) part.rate = float(info.source_rate ? info.source_rate : 44100); // laid out at the source's own rate
+        if (!in_place) part.rate = float(info.source_rate ? info.source_rate : dsp::model_rate); // laid out at the source's own rate
         part.total = info.frames;
         // The region's numbers are the source's frames, and so are the part's, laid out or read in place.
         const double ratio = info.source_rate ? double(part.rate) / info.source_rate : 1.0;

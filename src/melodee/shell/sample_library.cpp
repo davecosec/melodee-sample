@@ -1370,7 +1370,7 @@ void SampleLibrary::stream_shape(const std::string& path, ShapeRead& out, bool f
     WavReader file;
     if (!file.open(path, stream_most_seconds).empty() || !file.frames() || !file.rate()) return;
     const uint32_t frames = file.frames();
-    const double step = double(file.rate()) / 44100.0; // its frames a 44.1 kHz frame
+    const double step = double(file.rate()) / double(dsp::model_rate); // its frames a 44.1 kHz frame
     const auto model = size_t(std::llround(double(frames) / step));
     std::vector<float> mono;
     if (memory_for(uint64_t(model) * sizeof(float) * 2)) mono.resize(model); // and as much again to find hits in

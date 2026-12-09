@@ -87,7 +87,7 @@ void draw(Paint& p, const Snapshot& s) {
 
     // Under them: how long the sample is and how long the job takes, or how long is left.
     const float by = ty + th + 10, bw = full / 2;
-    block(p, x0, by, bw, "LENGTH", clock(float(sheet.frames) / 44100.0f), colour::text);
+    block(p, x0, by, bw, "LENGTH", clock(float(sheet.frames) / dsp::model_rate), colour::text);
     if (running) block(p, x0 + bw, by, bw, "LEFT", job.busy ? clock(float(job.seconds_left)) : juce::String::fromUTF8("\xe2\x80\x94"), c);
     else block(p, x0 + bw, by, bw, "TAKES", clock(float(stems_seconds(sheet.frames, s.ui.settings.stems_best))), colour::text);
 }

@@ -122,7 +122,7 @@ std::pair<float, float> eased_view(float aim_from, float aim_to, uint32_t now, u
 
 juce::String seconds(uint32_t frames) {
     char text[24];
-    std::snprintf(text, sizeof(text), "%.3f s", frames / 44100.0);
+    std::snprintf(text, sizeof(text), "%.3f s", frames / double(dsp::model_rate));
     return text;
 }
 
@@ -311,7 +311,7 @@ void draw(Paint& p, const Snapshot& s) {
     }
     if (!chip_shown || cx + cw + 6 < x + w - top_right_width()) top_right();
     char text[24];
-    std::snprintf(text, sizeof(text), "%.3f s", (slices.end(selected, frames) - slices.start[selected]) / 44100.0);
+    std::snprintf(text, sizeof(text), "%.3f s", (slices.end(selected, frames) - slices.start[selected]) / double(dsp::model_rate));
     p.text(text, x, y + wh + 13, w, 16, plain(colour::text, type::body, Weight::SemiBold), juce::Justification::centredRight);
     // Bottom left: what the wheel moves (the slice's START or END, in that K's colour), and zoomed in, the view's place
     // in the region (a strip, the view in the track's colour) and how many times closer. Not while a take plays.
