@@ -73,7 +73,8 @@ has no **LAYERS** page (see [Sampled instruments](#sampled-instruments)).
 - **SHIFT** + **B1** (**LOAD**): load a sample onto the layer. **SHIFT** +
   **B2** (**CLEAR**): remove the layer.
 
-**MIX**: **K1** volume, **K2** kit volume, **K3** pan.
+**MIX**: **K1** level (**LEVEL**), **K2** the kit's level (**KIT LEVEL**),
+**K3** pan.
 
 **AMP ENV**: **K1** attack, **K2** decay (release in Note On mode), **K3**
 velocity sensitivity. At 100 %, a hit at velocity 64 plays 6 dB below a
@@ -87,7 +88,7 @@ mode).
 shown, **K2** selects bus A–D, **K3** the bus return. The kit track's own
 sends are on the [mixer](mixer-and-effects.md#sends). A pad's send is taken
 after its
-Pad FX, volume and pan, and follows the kit's level, pan and mute. The pads
+Pad FX, level and pan, and follows the kit's level, pan and mute. The pads
 light as bright as their send to the bus shown; pads that send nothing stay
 dark. With Seq Record on, turning a pad's send writes a lane of that pad.
 See [Pad sends](mixer-and-effects.md#pad-sends) for an example.
@@ -96,8 +97,13 @@ See [Pad sends](mixer-and-effects.md#pad-sends) for an example.
 
 **FX**: the last pad's own effects (four slots), played before the track's
 chain. **K1**–**K3** set the effect in view; hold **SHIFT** for its second
-row. Push the encoder to go to the next effect; on the plus, push it to open
-the effect list and add one. The pad's chain page in
+row. **−** / **+** move to the effect before or after it and to the **+**. Push the
+encoder on an effect to edit it on the pad's chain page (every row, and a
+plug-in's own screen); **SAMPLE** comes back to Stage. Push it on the **+**
+to open the effect picker: once you add an effect, or press **B1**
+(**BACK**), you come back to Stage. Tap **MUTE** to turn the effect off or
+on and **ERASE** to remove it; **SHIFT** + **ERASE** copies it. These are
+the mixer's FX keys (see [FX](mixer-and-effects.md#fx)). The pad's chain page in
 [Effect chains](mixer-and-effects.md#effect-chains) shows the same chain.
 
 ![FX on a kit: the pad's own chain](../images/screens/stagekitfx.png)
@@ -161,7 +167,7 @@ or the end, **SHIFT** + **K3** the release (the decay in Note On mode).
 
 Hold **SAMPLE** on a kit to see **Pads**: the bank in view, each pad with
 its own waveform. While you hold it, press a pad to select it without
-playing it, and turn **K1** pitch, **K2** volume, **K3** pan of the last pad.
+playing it, and turn **K1** pitch, **K2** level, **K3** pan of the last pad.
 Hold **SHIFT** to see the project's key in the header. **B1**–**B3** open
 Stage's pages. On **Step Edit** and **Roll** the editor stays
 in view and the header names the held pad.
@@ -187,8 +193,8 @@ own folder.
 | **K2** (**END**) | On a sample: open the trim view (see below). |
 | Encoder push | Open a folder, or load the file onto the last pad you hit. The pad keeps its settings. |
 | **B1** | Go back out of a folder. At the top, **CANCEL** closes the browser. |
-| **B2** | Switch between the card (**CARD**) and the MPC's factory samples (**INTERNAL**). The key names the other drive. Each drive keeps its folder and row. The internal drive is read only. |
-| **B3** | **PREVIEW**: play each file when you move to it. Melodee keeps this setting when you restart. |
+| **B2** | **PREVIEW**: play each file when you move to it, as **B2** on Chop. Melodee keeps this setting when you restart. |
+| **B3** | Switch between the card (**CARD**) and the MPC's factory samples (**INTERNAL**). The key names the other drive. Each drive keeps its folder and row. The internal drive is read only. |
 | Fader | The preview level. It changes the file playing now too. Melodee keeps the level when you restart. |
 | **SHIFT** + **B3** | **STAR**: star the file under the cursor, or take its star off. The key's light shows whether it is starred. |
 | **SHIFT** + pad | Load the file onto the next empty pad. While **SHIFT** is held, that pad pulses. |

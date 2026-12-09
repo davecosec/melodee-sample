@@ -653,9 +653,9 @@ without moving the notes, until you apply it.
 
 ![Time Correct](../images/screens/timecorrect.png)
 
-- **K1** grid, **K2** strength, **K3** the pattern's swing, the same
-  swing as **K3** on Patterns. Strength moves the notes toward the grid;
-  the swing plays at any strength.
+- **K1** strength, **K2** grid (**Q**, on **K2** as on Patterns), **K3**
+  the pattern's swing, the same swing as **K3** on Patterns. Strength moves
+  the notes toward the grid; the swing plays at any strength.
 - **SHIFT** + **K1** humanize, **SHIFT** + **K2** velocity humanize,
   **SHIFT** + **K3** groove amount.
 - **ERASE** + a knob sets that value back to its default.

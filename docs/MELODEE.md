@@ -1077,10 +1077,10 @@ hold to steer, Shift + Seq to zoom in**.
   Roll and the file keep the notes as written. Time Correct's page holds
   the cards (`feel_cards`).
 - **Time Correct** (Shift + Pad 14): heard live, no commit until APPLY. The selected
-  pattern plays as close to its Q as K2 STRENGTH says, the second of each
+  pattern plays as close to its Q as K1 STRENGTH says, the second of each
   pair late by K3 SWING (dim at STRENGTH 0, where it does nothing), as they
   turn; turning down takes it back (the notes stay as written: the
-  pattern's feel). K1 Q; Shift + K1 HUMANIZE, Shift + K2 its velocity,
+  pattern's feel). K2 Q, on K2 as on Patterns ((b) step 7); Shift + K1 HUMANIZE, Shift + K2 its velocity,
   Shift + K3 the groove's amount; Erase + pot a feel card back to plain
   (`feel_reset_value`). B2 GROOVE held (shell/time_correct.h): the pads
   and the screen are one track's patterns, a bank at a time (the groove's
@@ -1651,12 +1651,13 @@ the file holds, to the bit.
   (KIT) first, then instruments (XPM, XTY, SFZ), then folders, then files;
   an expansion's `[Previews]` and a program's own `_[TrackData]` are not
   listed; wheel and −/+ move, Push opens a folder or loads onto the last pad
-  (keeping its settings), B1 back out, B2 the drive (CARD from `Melodee/Samples`,
+  (keeping its settings), B1 back out, B3 the drive (CARD from `Melodee/Samples`,
   or INTERNAL: the factory categories and the stock app's User folder, read
-  only; each drive keeps its folder and row, so B2 there and back lands
+  only; each drive keeps its folder and row, so B3 there and back lands
   where it was), the fader the preview's level (Settings' `preview_level`, 100 as
-  the file is; a move glides the one playing too: core `AuditionLevel`), B3
-  PREVIEW (its LED) plays each file as the cursor lands (its row
+  the file is; a move glides the one playing too: core `AuditionLevel`), B2
+  PREVIEW (its LED; on B2 as on Chop, (b) step 7; the stock browser keeps the
+  drive on B2 and PREVIEW on B3) plays each file as the cursor lands (its row
   fills in the track colour as it plays, with the seconds heard of its
   length on the right). A preview starts once its first eighth of a second
   is read, however long the file: the sample is laid out at its full length
@@ -1812,7 +1813,7 @@ the file holds, to the bit.
 - **MPC expansions** (`.xpn`, tagged INSTALL): Push installs one onto the card,
   a file a pass, into `Melodee/Samples/Expansions/<its title>` (from its
   `Expansion.xml`), then opens that folder; a file already there at its size
-  is kept, so installing again only finishes what was left. B3 PREVIEW on a
+  is kept, so installing again only finishes what was left. PREVIEW on a
   program plays its own preview, `[Previews]/<program file>.mp3` or `.wav`,
   when the expansion has one; else a keygroup plays the zone
   nearest middle C and a kit stays quiet.
@@ -2224,14 +2225,25 @@ loud in what is heard. At 44.1 kHz they play to the bit as before.
   the effect in hand, its name and family and what it does to sound drawn
   from its own values (a tail for space, taps for time, a wave for motion,
   the curve that bends it for dirt, the response for tone, the gain curve
-  for dynamics; two dots by it while it has a second row on −/+). The wheel
-  picks, Push on an effect opens its sheet: change, presets, bypass, move
+  for dynamics; two dots by it while it has more rows). One FX map on every door
+  to a chain ((b) step 6: this page, the mixer's FX block, Stage's FX, shell/bindings.h
+  fx_door_chain): −/+ step the effects and the plus, a Mute tap bypasses the
+  effect in hand (one undo step; on the plus, the latch), Erase removes it,
+  Shift + Erase copies it. Here the wheel walks the effect's rows (its second,
+  a KEY row, a plug-in's rows), Shift + K1–K3 the other row; Push on an
+  effect opens its sheet: change, presets, bypass, move
   left / right, remove as cards, bypass lit (it stays open to hear the
   difference); the wheel moves, Push does it, B1 back; Push on the
-  plus opens the picker, its families each with the strip's glyph. B1 MIXER goes back to the mixer on that
-  channel.
+  plus opens the picker, its families each with the strip's glyph. The
+  picker returns to the door it opened from (UiState::picker_door): the
+  mixer, or Stage's FX, after ADD or BACK. Stage's FX: Push on an effect
+  opens this page on it (Pad FX on a kit), on the plus the picker. B1 MIXER
+  goes back to the mixer on that channel. The Compressor's knobs go as the
+  strip COMP's (shell/bindings.cpp fx_knob_param, the file keeps its order):
+  K1 THRESH, K2 RATIO (written 4:1), K3 ATTACK; then RELEASE, MIX, MAKEUP.
+  The Filter's TYPE is LPF2, BPF2 or HPF2, a pad filter's names.
 - **Keyed Compressor and Gate (roadmap P4).** On a track, bus, master or
-  loop-track chain, a Compressor's or Gate's last row (−/+ past its
+  loop-track chain, a Compressor's or Gate's last row (the wheel past its
   parameters, a dot more) is KEY on K1: Off (it hears itself), a track
   1–16, or a bus A–D. Its detector then hears that track as it leaves its
   chain and level (muted or not, a ghost key as the master's Sidechain),
@@ -2257,7 +2269,9 @@ loud in what is heard. At 44.1 kHz they play to the bit as before.
   the fader on the page slides the effect from A to B (a filter opening
   while a delay closes, in one move); each pot is drawn as a slot with its
   A, its B, the way between and where the fader has it. The wheel or −/+
-  walks the MPC's 28 then Melodee's 15 (the one turned to in amber until
+  walks the MPC's 28 then Melodee's 15, named as the chain picker names them
+  (D12-A: Room for the MPC's Reverb Small, Filter LPF2 for its LP Filter;
+  shell/knob_fx_names.h; the stock profile keeps the MPC's names) (the one turned to in amber until
   Push loads it, A and B both at its initial values). Pads switch it per
   kit pad (kit tracks) or per track, their lights showing which; Shift + B2
   all, B3 bypass. Undo takes back A, B and the fader's place with the
@@ -2340,7 +2354,8 @@ track with no pads gets its Track Level. Pots turned, the wheel and the
 track's target and B3 do not change it; PIN and FADER are not shown while
 it holds, and the lock sits on the arrow in place of the pin. The wheel or −/+ walks the stock targets instead (a dot
 each): the MPC's Pad Volume, Pad Pan, Pad Tune, Pad Attack, Pad Decay /
-Release, Pad Cutoff (the last pad's) and Kit Volume on a kit, then on every
+Release, Pad Cutoff (the last pad's) and Kit Volume on a kit (named Pad Level
+and Kit Level here, as Melodee's cards; the stock profile's names its own), then on every
 track Mod Wheel, then Pitch Bend on a plug-in or MIDI track (a MIDI track's
 is its BEND, a plug-in's its own PITCH BEND lane on Motion; the plug-in has
 to play pitch bend itself, as Melodee Poly, PD and Chip do and Nekobi does
@@ -2348,7 +2363,7 @@ not). A bend has a wide middle, 21 of the fader's 128 places, that is no
 bend, always picks up, and springs back to the middle once no note is held
 on its track and the fader has been still for a second; the fader then picks
 it up again from the middle. Then Track Level, Track Pan and Send A–D (the track's own mix,
-as the mixer shows it). Until a pot or the wheel picks, a kit takes Pad Volume
+as the mixer shows it). Until a pot or the wheel picks, a kit takes Pad Level
 and a synth the mod wheel. Pages with an obvious job keep it: the mixer the channel's level,
 Knob FX from A to B, Compressor its amount,
 Flex Beat its mix. The fader takes a value over by Fader takeover (Pickup
@@ -3169,6 +3184,14 @@ SEQUENCES or PATTERNS / ROLL / MOTION, MOD, MACRO or none; an effect chain page
 without MIXER / none / FX. The hub
 rows count only with nothing over them: Shift, a held key, a sheet, a
 question, a picker, the MENU, Name, Exit, a lesson, or a Looper loop's chain.
+Same idea, same knob ((b) step 7): START anywhere but K1 or END anywhere but
+K2 (ZOOM START / ZOOM END too); Q ("Q", "A2 Q", not a plug-in's "Low Q") or
+RATIO anywhere but K2, THRESH beside RATIO anywhere but K1; CUTOFF and RESO
+shown together but not as CUTOFF / RESO / TYPE or none (Motion's lanes
+aside); PREVIEW anywhere but B2 (the stock browser's B3); a VOLUME or KIT
+VOLUME card (LEVEL; the stock profile prints VOLUME); an INPUT card
+(SOURCE). The host tests check that the Filter insert's and the kit filter's
+types are a pad filter's names (LPF2, BPF2, HPF2).
 
 ## Installing
 

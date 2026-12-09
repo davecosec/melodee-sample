@@ -302,7 +302,11 @@ track's Stage **FX** shows the track's chain.
 
 ![A pad's effect chain](../images/screens/padfx.png)
 
-- Turn the encoder to select a slot.
+- **−** / **+** select the effect before or after and the **+**, as on the
+  mixer's FX and Stage's **FX**: one map on every door to a chain.
+- Turn the encoder for the selected effect's rows: its second row and, on a
+  Compressor or Gate, **KEY**. On a plug-in effect it steps the plug-in's
+  rows.
 - Push the encoder on the **+** to open the effect picker. Choose a family,
   then an effect.
 - Push the encoder on an effect to open its sheet: change, presets, bypass,
@@ -310,9 +314,15 @@ track's Stage **FX** shows the track's chain.
   and push it. **B1** closes it. A plug-in effect's sheet also has
   **TRANSPORT**: whether the plug-in hears **PLAY** and **STOP** (see
   [Plug-in effects](plug-ins.md#plug-in-effects)).
+- Tap **MUTE** to turn the selected effect off or on (held, it mutes as
+  everywhere).
 - **ERASE** pressed alone removes the selected effect. **SHIFT** +
   **ERASE** copies it, placed after itself.
-- **K1**–**K3** set the effect's values. **−** / **+** show its second row.
+- **K1**–**K3** set the effect's values; **SHIFT** + **K1**–**K3** its
+  second row. On a Compressor the knobs go as on the mixer's COMP: **K1**
+  **THRESH**, **K2** **RATIO** (as **4:1**), **K3** **ATTACK**; the second
+  row **K1** **RELEASE**, **K2** **MIX**, **K3** **MAKEUP**. The Filter's
+  **TYPE** is LPF2, BPF2 or HPF2, as a pad's filter.
 
 ![The effect picker](../images/screens/fxpick.png)
 
@@ -363,7 +373,10 @@ performance effect on any page until you press **KNOB FX** again.
 ![Knob FX](../images/screens/knobfx.png)
 
 - Turn the encoder or press **−** / **+** to choose the effect: the MPC's 28,
-  then Melodee's 15. Push the encoder to load it.
+  then Melodee's 15. Push the encoder to load it. The effects have the names
+  the effect picker gives them (**Room**, not Reverb Small); a filter adds
+  its type (**Filter LPF2**). With the stock app's controls on, Knob FX
+  keeps the MPC's names.
 - **B1** (**A**) and **B2** (**B**) hold two settings of the knobs. The
   fader moves the effect from A to B.
 - Press pads to send kit pads (on a kit) or tracks through the effect.
@@ -437,7 +450,7 @@ to close it.
 - **K1**–**K3** are the track's favourite values. Turn one and the fader
   takes it. Any knob on any page does the same while the fader is not
   pinned.
-- **B1** (**LOCK**) locks the fader to the volume of the last pad you
+- **B1** (**LOCK**) locks the fader to the level of the last pad you
   played, on every page except the mixer, where it still controls the
   selected channel's level. Knobs and fader targets do not change it. On a
   track without pads it controls the track level. The lock applies to all
@@ -445,8 +458,8 @@ to close it.
 - **B2** (**PIN**) keeps the fader on its current target.
 - **B3** (**FADER**) turns the fader on or off.
 - Turn the encoder to choose a fader target. The target you choose is
-  pinned: **B2** unpins it. On a kit track: Pad Volume,
-  Pad Pan, Pad Tune, Pad Attack, Pad Decay, Pad Cutoff, Kit Volume. On
+  pinned: **B2** unpins it. On a kit track: Pad Level,
+  Pad Pan, Pad Tune, Pad Attack, Pad Decay, Pad Cutoff, Kit Level. On
   every track: Mod Wheel, Track Level, Track Pan, Send A, Send B, Send C,
   Send D. On a plug-in, keygroup or MIDI track: Pitch Bend, after Mod Wheel.
 

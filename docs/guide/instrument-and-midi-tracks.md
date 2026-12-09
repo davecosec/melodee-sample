@@ -62,9 +62,14 @@ Sus2, Sus4, Power, Dia 9), **K2** voicing (Close, Open, Drop 2, Spread),
 
 ![CHORD](../images/screens/stagechord.png)
 
-**FX**: the track's effect chain. The cards edit the selected slot. Push the
-encoder for the next slot. After the last effect comes the **+**: push there
-to open the effect picker and add one at the end.
+**FX**: the track's effect chain. **K1**–**K3** set the effect in view; hold
+**SHIFT** for its second row. **−** / **+** move to the effect before or after it and to the **+**. Push the
+encoder on an effect to edit it on the track's chain page (every row, and a
+plug-in's own screen); **SAMPLE** comes back to Stage. Push it on the **+**
+to open the effect picker: once you add an effect, or press **B1**
+(**BACK**), you come back to Stage. Tap **MUTE** to turn the effect off or
+on and **ERASE** to remove it; **SHIFT** + **ERASE** copies it. These are
+the mixer's FX keys (see [FX](mixer-and-effects.md#fx)).
 
 ## Keygroup tracks
 
@@ -74,7 +79,7 @@ a single sample. Its pads play notes, as on a plug-in track.
 
 To make one: select an empty track, turn to **Keygroup** and push the
 encoder. Pick the instrument or sample in the browser. **SAMPLE SELECT** on
-the track opens the browser again to change it. **B3** (**PREVIEW**) plays
+the track opens the browser again to change it. **B2** (**PREVIEW**) plays
 each sample, program or instrument when you move to it, as on a kit. The
 fader sets the preview level. Melodee keeps both when you restart.
 
@@ -233,7 +238,7 @@ plays for its hold and its release.
 2. Select the MIDI track and play the pads to check that the instrument
    answers.
 3. Press **SHIFT** + **Pad 11** (Resample).
-4. On the **SOUND** row, set **INPUT** (**K1**) to the input the instrument
+4. On the **SOUND** row, set **SOURCE** (**K1**) to the input the instrument
    is on: Rear, Rear L, Rear R, Mic or USB. It starts at Rear.
 5. Play a pad and watch the **IN** meter. Amber is close to clipping: turn
    the instrument down.
@@ -247,12 +252,12 @@ one short note to measure how long the instrument takes to answer. The check
 listening to the input again. Each sample starts where its sound starts.
 
 - Do not play the instrument while it samples. Pressing **PLAY** stops it.
-- **INPUT** is the track's own audio input (the **AUDIO** page in Edit; see
+- **SOURCE** is the track's own audio input (the **AUDIO** page in Edit; see
   [Hear the instrument through the track](#hear-the-instrument-through-the-track)),
   so you hear the instrument through the track. Input Config's source is not
   used and does not change; its gain applies.
-- **No sound at the input**: check the cables, the MIDI channel and
-  **INPUT**.
+- **No sound at the input** (**NO SOURCE** when none is set): check the
+  cables, the MIDI channel and **SOURCE**.
 - **The input is not quiet**: something is sounding or humming at the input
   before the first note.
 - **G#3 clips** (the key named): the instrument reached full scale on that
@@ -394,7 +399,7 @@ change rows.
 | **SLOTS 1**–**8** | Three knobs a page, 24 in all. Second row: what each sends (CC, 14-bit CC, pitch bend, channel pressure or NRPN). | | |
 | **PADS** | **LAYOUT**, as on Keys | **NOTE**: on Drums, the note of the last pad played, with its General MIDI drum name | |
 | **EXPRESS** | **BEND** | **PRESSURE**: how pad pressure goes out (Poly, Channel or Off) | |
-| **AUDIO** | **INPUT** | **MONITOR** | **LEVEL** |
+| **AUDIO** | **SOURCE** | **MONITOR** | **LEVEL** |
 | **SYSEX** | **FILE**: a `.syx` file in `Melodee/SysEx` on the card | **ON LOAD**: send it when the project loads | Push the encoder to send it now |
 
 The first three slots are the **CC** page's knobs on Stage.
@@ -409,12 +414,13 @@ as any other track's sound does.
    USB).
 2. Select the MIDI track and press **B3** (**EDIT**) on Stage.
 3. Press **B2** (**MAP**), turn to **Audio** and push the encoder.
-4. Turn **K1** (**INPUT**) to the input the instrument is on.
+4. Turn **K1** (**SOURCE**) to the input the instrument is on, as Record's
+   and an audio track's **SOURCE**.
 5. Play the pads. The instrument plays through the track.
 
 | Control | Action |
 | --- | --- |
-| **K1** (**INPUT**) | None, Rear L, Rear R, Rear, Mic or USB. |
+| **K1** (**SOURCE**) | None, Rear L, Rear R, Rear, Mic or USB. |
 | **K2** (**MONITOR**) | On: the input plays through the track. Off: the track is silent. |
 | **K3** (**LEVEL**) | The input's level in the track. |
 

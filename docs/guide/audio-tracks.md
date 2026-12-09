@@ -75,11 +75,13 @@ the recording it plays. Turn the encoder for fine steps.
 
 | Page | K1 | K2 | K3 |
 | --- | --- | --- | --- |
-| **CLIP** | **LEVEL** (−60 to +12 dB) | **START** | **END** |
+| **CLIP** | **START** | **END** | **LEVEL** (−60 to +12 dB) |
 | **FADES** (**B1** again) | **FADE IN** | **FADE OUT** | **REVERSE** |
 | **WARP** (**B1** a third time) | **WARP**: Off, Stretch or Repitch | **BPM** | **SEMI** (**SHIFT**: **FINE**) |
 
-**B3** opens **FX**, as on other tracks. The track's level, pan and sends are on the
+**B3** opens **FX**, as on other tracks: **−** / **+** move through the
+effects, the encoder push edits one, **MUTE** turns it off or on and **ERASE**
+removes it (see [Instrument and MIDI tracks](instrument-and-midi-tracks.md)). The track's level, pan and sends are on the
 [mixer](mixer-and-effects.md#the-mixer).
 
 ## Patterns and the Song

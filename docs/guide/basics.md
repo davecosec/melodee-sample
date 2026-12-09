@@ -56,7 +56,7 @@ back. A held key's cards also take over from Knob FX.
 
 | Hold | The pads pick | K1–K3 set |
 | --- | --- | --- |
-| **SAMPLE** | A kit pad, without playing it | Its pitch, volume and pan |
+| **SAMPLE** | A kit pad, without playing it | Its pitch, level and pan |
 | **SEQ** | A pattern of the selected track (**SHIFT** + pad, with **Sequences** on: a sequence, on every track) | The length, Q and swing of the selected track's pattern |
 | **PAD BANK** | A track | Its level, pan and send to bus A |
 
