@@ -23,13 +23,16 @@ constexpr uint32_t loop_clear_ms = 600;  // a grid pad of the bottom row held th
 // One ask of the Looper, its project values kept (Length, Feedback, Source, the shared settings, on or off).
 void looper_do(Context& c, looper::Do what, unsigned loop, int value = 0, uint32_t position = 0);
 void set_looper(Context& c, bool on);
-// A Looper foot pedal (MIDI Config's Remote looper rows, shell/midi_io.cpp): Next moves the selected loop,
-// Punch is the Push cycle, Play plays a stopped loop on the next boundary (and cancels a queued stop), Stop
-// stops a playing loop on the next boundary (a recording take closes on its whole bars), Overdub punches in/out
-// only while a loop plays, Undo undoes/redoes the last overdub, Save saves the project with its loop files.
-// Punch, Play, Stop, Overdub and Undo act on one loop or every loop as MidiConfig::loop_target says.
-enum class PedalJob : uint8_t { Next, Punch, Play, Stop, Overdub, Undo, Save };
-void looper_pedal(Context& c, PedalJob job);
+// A Looper foot pedal (MIDI Config's Looper rows, shell/midi_io.cpp): Next moves the selected loop,
+// Start records an empty loop or plays a stopped one (otherwise nothing), Punch is the Push cycle, Play plays a
+// stopped loop on the next boundary (and cancels a queued stop), Stop stops a playing loop on the next boundary (a
+// recording take closes on its whole bars), Overdub punches in/out only while a loop plays, Clear clears that loop,
+// ClearAll clears L1-L4, Undo undoes/redoes the last overdub, Save saves the project with its loop files.
+// Start, Punch, Play, Stop, Overdub and Clear act on one loop or every loop as MidiConfig::loop_target says, or on
+// `loop` (0-3) for a loop's own pedal. Undo here is the Looper's overdub undo; the pedal's Undo/Redo is the project's
+// history (shell/history_jobs.cpp), routed separately.
+enum class PedalJob : uint8_t { Next, Start, Punch, Play, Stop, Overdub, Clear, ClearAll, Undo, Save };
+void looper_pedal(Context& c, PedalJob job, int loop = -1);
 // Loop, pressed and let go: a tap is the MPC's (the last pad's loop; on Song the clip's brace), done on
 // release; held, the pads are the loop grid on any page until it is let go, and the release does nothing.
 // Shift + Loop let go within half a second: Reverse; held that long, the Looper on or off instead (off asks

@@ -116,10 +116,13 @@ void Context::midi_learn(unsigned row) {
     if (midi_learning() && ui.midi_learn_row == row) { ui.midi_learn_until = 0; notice(ui::Icon::Din, "Learn off"); return; }
     ui.midi_learn_row = uint8_t(row);
     ui.midi_learn_until = std::max<uint32_t>(now + learn_ms, 1);
-    const bool pedal = row == PlayCcRow || row == RecordCcRow || row == LoopCcRow || row == PunchCcRow ||
-                       row == LoopPlayCcRow || row == LoopStopCcRow || row == OverdubCcRow || row == UndoCcRow ||
-                       row == SaveCcRow;
-    notice(ui::Icon::Din, row == PresetCcRow ? "Turn knob right" : pedal ? "Press pedal" : "Move control");
+    const bool looper_pedal = row == LoopCcRow || row == NextCcRow || row == PunchCcRow || row == LoopPlayCcRow ||
+                              row == LoopStopCcRow || row == OverdubCcRow || row == UndoCcRow || row == SaveCcRow ||
+                              row == UnitCcRow || row == ClearAllCcRow ||
+                              (loop_pedal_row(row) && loop_pedal_field(row) == 0);
+    const bool pedal = looper_pedal || row == PlayCcRow || row == RecordCcRow;
+    notice(ui::Icon::Din, row == PresetCcRow ? "Turn knob right"
+           : looper_pedal ? "Play pedal" : pedal ? "Press pedal" : "Move control");
 }
 
 bool Context::midi_learning() const {
@@ -129,9 +132,30 @@ bool Context::midi_learning() const {
 
 void Context::learned_midi(unsigned row) {
     const auto& m = ui.settings.midi;
+    if (loop_pedal_row(row)) {
+        const auto& p = m.loop_pedals[loop_pedal_index(row)];
+        notice(ui::Icon::Din, std::string(midi_row_name(row)) + " " + std::to_string(p.cc) + ", ch " +
+               std::to_string(looper_pedal_channel(m, p.channel)));
+        if (store) store->save_settings(ui.settings.text());
+        return;
+    }
+    if (unit_pedal_row(row)) {
+        const auto& p = m.unit_pedal;
+        notice(ui::Icon::Din, std::string(midi_row_name(row)) + " " + std::to_string(p.cc) + ", ch " +
+               std::to_string(looper_pedal_channel(m, p.channel)));
+        if (store) store->save_settings(ui.settings.text());
+        return;
+    }
+    if (clear_all_row(row)) {
+        notice(ui::Icon::Din, std::string(midi_row_name(row)) + " " + std::to_string(m.clear_all_cc) + ", ch " +
+               std::to_string(looper_pedal_channel(m, m.clear_all_channel)) + ", " +
+               std::string(pedal_action_name(m.clear_all_action)));
+        if (store) store->save_settings(ui.settings.text());
+        return;
+    }
     const unsigned cc = row == TrackCcRow ? m.track_cc : row == PatternCcRow ? m.pattern_cc : row == SceneCcRow ? m.scene_cc
                       : row == PlayCcRow ? m.play_cc : row == RecordCcRow ? m.record_cc
-                      : row == LoopCcRow ? m.loop_cc : row == PunchCcRow ? m.punch_cc
+                      : row == LoopCcRow ? m.loop_cc : row == NextCcRow ? m.next_cc : row == PunchCcRow ? m.punch_cc
                       : row == LoopPlayCcRow ? m.loop_play_cc : row == LoopStopCcRow ? m.loop_stop_cc
                       : row == OverdubCcRow ? m.overdub_cc : row == UndoCcRow ? m.undo_cc : row == SaveCcRow ? m.save_cc
                       : m.preset_cc;
@@ -184,9 +208,29 @@ void MidiIo::receive(Context& c, const MidiPortInfo& port, const MidiPacket& pac
         return; // not for anything here
     ins.fetch_add(1, std::memory_order_relaxed);
     c.ui.midi_in_at = c.now;
+    const uint64_t midi_ns = packet.timestamp_ns ? packet.timestamp_ns : uint64_t(ns_of(Clock::now()));
+    // Learn on a Looper CC row takes the pedal and the gesture it was played with (shell/midi_config_rows.h rows).
+    if (channel_message && m.isController() && c.midi_learning() && looper_midi_is_cc(c.ui.midi_learn_row)) {
+        pedal_learn_cc(c, unsigned(m.getChannel()), unsigned(m.getControllerNumber()), unsigned(m.getControllerValue()), midi_ns);
+        return;
+    }
     if (channel_message && m.isController() && learn.quiet(c.now, unsigned(m.getChannel()), unsigned(m.getControllerNumber())))
         return; // the control just learned, still moving: nothing until it rests
     if (knob) { remote_knob(c, unsigned(m.getChannel()), unsigned(m.getControllerNumber()), unsigned(m.getControllerValue())); return; }
+    // The Looper's pedals read their own actions (One tap, Double tap, Hold, Tap then hold) before the one-press
+    // Remote rows; a loop CC's value 1-4 still picks a loop at once.
+    if (channel_message && m.isController()) {
+        const unsigned channel = unsigned(m.getChannel()), cc = unsigned(m.getControllerNumber()),
+                       value = unsigned(m.getControllerValue());
+        if (looper_pedal_jobs(config, channel, cc).count) {
+            if (cc == config.loop_cc && channel == unsigned(looper_pedal_channel(config, config.loop_channel)) &&
+                value >= 1 && value <= loop_tracks)
+                do_remote(c, RemoteJob {RemoteJob::Kind::Loop, value - 1});
+            else
+                pedal_cc(c, channel, cc, value, midi_ns);
+            return;
+        }
+    }
     if (remote.kind != RemoteJob::Kind::None) { do_remote(c, remote); return; }
     // Roadmap P4 (docs/MIDI_TRACKS.md M3): a channel message for a MIDI track goes out again on its own port and channel
     // (notes, pressure, bend; CCs as they came), unless it would come straight back in (the input is one of its
@@ -392,6 +436,210 @@ void MidiIo::remote_knob(Context& c, unsigned channel, unsigned cc, unsigned val
     if (steps) c.remote_preset(steps);
 }
 
+// Looper pedals (docs/LOOPER.md): a CC's press and release, read as the action its row waits for. A state is kept
+// per channel and CC, so rows on the same pedal hear one press; the first press is a tap, two taps within the window
+// are a double tap, a press held is a hold, and a tap followed by a press held is tap then hold.
+void MidiIo::pedal_fire(Context& c, unsigned channel, unsigned cc, unsigned actions) {
+    const auto jobs = looper_pedal_jobs(c.ui.settings.midi, channel, cc);
+    for (unsigned n = 0; n < jobs.count; ++n)
+        if (actions & (1u << unsigned(jobs.jobs[n].action))) do_remote(c, jobs.jobs[n]);
+}
+
+void MidiIo::pedal_cc(Context& c, unsigned channel, unsigned cc, unsigned value, uint64_t ns) {
+    const auto jobs = looper_pedal_jobs(c.ui.settings.midi, channel, cc);
+    if (!jobs.count) return;
+    unsigned actions = 0;
+    for (unsigned n = 0; n < jobs.count; ++n) actions |= 1u << unsigned(jobs.jobs[n].action);
+    auto& p = pedal_at(channel, cc);
+    constexpr uint64_t ms = 1000000ull;
+    if (value >= 64) { // a press
+        if (p.down) return; // still down: a controller repeating its value is no new press
+        p.down = true; p.down_ns = ns; p.fired = false;
+        if (p.tap_waiting) {
+            const uint64_t gap = ns > p.release_ns ? ns - p.release_ns : 0;
+            if (gap <= uint64_t(pedal_double_ms) * ms) {
+                p.after_tap = true;
+                // A second tap is a double tap at once, unless tap-then-hold shares the pedal: then its release
+                // (double tap) or its hold (tap then hold) says which one it is.
+                if ((actions & (1u << unsigned(PedalDoubleTap))) && !(actions & (1u << unsigned(PedalTapThenHold)))) {
+                    pedal_fire(c, channel, cc, 1u << unsigned(PedalDoubleTap));
+                    p.fired = true; p.tap_waiting = false;
+                }
+            } else { // the window passed: the tap it was waiting on goes
+                if (actions & (1u << unsigned(PedalTap))) pedal_fire(c, channel, cc, 1u << unsigned(PedalTap));
+                p.tap_waiting = false; p.after_tap = false;
+            }
+        } else {
+            p.after_tap = false;
+            // One tap alone acts at once, as a footswitch always has; beside another gesture it waits until it is
+            // clear which one this is.
+            const unsigned others = (1u << unsigned(PedalDoubleTap)) | (1u << unsigned(PedalHold)) |
+                                    (1u << unsigned(PedalTapThenHold));
+            if ((actions & (1u << unsigned(PedalTap))) && !(actions & others)) {
+                pedal_fire(c, channel, cc, 1u << unsigned(PedalTap));
+                p.fired = true;
+            }
+        }
+        return;
+    }
+    if (!p.down) return; // a release with no press heard (or the row's first CC)
+    const uint64_t held = ns > p.down_ns ? ns - p.down_ns : 0;
+    p.down = false;
+    if (p.fired) { // a double tap or hold already went
+        p.fired = false; p.tap_waiting = false; p.after_tap = false;
+        return;
+    }
+    if (p.after_tap && held <= uint64_t(pedal_tap_ms) * ms && (actions & (1u << unsigned(PedalDoubleTap)))) {
+        pedal_fire(c, channel, cc, 1u << unsigned(PedalDoubleTap));
+        p.tap_waiting = false; p.after_tap = false;
+        return;
+    }
+    if (held <= uint64_t(pedal_tap_ms) * ms) {
+        const bool waits = (actions & (1u << unsigned(PedalDoubleTap))) || (actions & (1u << unsigned(PedalTapThenHold)));
+        if (actions & (1u << unsigned(PedalTap))) {
+            if (waits) { p.tap_waiting = true; p.release_ns = ns; } // it might be the first of two
+            else { pedal_fire(c, channel, cc, 1u << unsigned(PedalTap)); p.tap_waiting = false; p.after_tap = false; }
+        } else if (waits) {
+            p.tap_waiting = true; p.release_ns = ns;
+        } else {
+            p.tap_waiting = false; p.after_tap = false;
+        }
+    } else if (held >= uint64_t(pedal_hold_ms) * ms) { // no tick has come yet: the hold is due now
+        if (p.after_tap && (actions & (1u << unsigned(PedalTapThenHold)))) pedal_fire(c, channel, cc, 1u << unsigned(PedalTapThenHold));
+        else if (actions & (1u << unsigned(PedalHold))) pedal_fire(c, channel, cc, 1u << unsigned(PedalHold));
+        p.tap_waiting = false; p.after_tap = false;
+    } else { // between a tap and a hold: nothing yet
+        p.tap_waiting = false; p.after_tap = false;
+    }
+}
+
+void MidiIo::pedal_tick(Context& c, uint64_t ns) {
+    const auto& config = c.ui.settings.midi;
+    constexpr uint64_t ms = 1000000ull;
+    for (unsigned at = 0; at < pedal_state_count; ++at) {
+        auto& p = pedal_state[at];
+        if (!p.down && !p.tap_waiting) continue;
+        const unsigned channel = at / 128 + 1, cc = at % 128;
+        const auto jobs = looper_pedal_jobs(config, channel, cc);
+        if (!jobs.count) { p = PedalPress {}; continue; }
+        unsigned actions = 0;
+        for (unsigned n = 0; n < jobs.count; ++n) actions |= 1u << unsigned(jobs.jobs[n].action);
+        if (p.down && !p.fired && ns > p.down_ns && ns - p.down_ns >= uint64_t(pedal_hold_ms) * ms) {
+            if (p.after_tap && (actions & (1u << unsigned(PedalTapThenHold)))) {
+                pedal_fire(c, channel, cc, 1u << unsigned(PedalTapThenHold));
+                p.fired = true; p.tap_waiting = false;
+            } else if (actions & (1u << unsigned(PedalHold))) {
+                pedal_fire(c, channel, cc, 1u << unsigned(PedalHold));
+                p.fired = true; p.tap_waiting = false;
+            }
+        }
+        if (p.tap_waiting && !p.down && ns > p.release_ns && ns - p.release_ns > uint64_t(pedal_double_ms) * ms) {
+            if (actions & (1u << unsigned(PedalTap))) pedal_fire(c, channel, cc, 1u << unsigned(PedalTap));
+            p.tap_waiting = false; p.after_tap = false;
+        }
+    }
+}
+
+// Learn on a Looper CC row (Push then the pedal): the channel and CC come from the pedal; the gesture the pedal was
+// played with (a tap, two taps, one press held, a tap then a press held) becomes that row's action.
+void MidiIo::pedal_learn_cc(Context& c, unsigned channel, unsigned cc, unsigned value, uint64_t ns) {
+    if (!c.midi_learning() || !looper_midi_is_cc(c.ui.midi_learn_row)) { learn_pedal = LearnPedal {}; return; }
+    auto& p = learn_pedal;
+    const uint32_t session = c.ui.midi_learn_until;
+    if (p.session != session) { p = LearnPedal {}; p.session = session; }
+    if (!p.channel) { p.channel = channel; p.cc = cc; }
+    else if (p.channel != channel || p.cc != cc) { // another control while this one is being read: start again
+        if (p.down || p.tap_waiting) { p = LearnPedal {}; p.session = session; }
+        p.channel = channel; p.cc = cc;
+    }
+    constexpr uint64_t ms = 1000000ull;
+    if (value >= 64) { // a press
+        if (p.down) return;
+        p.down = true; p.down_ns = ns; p.fired = false;
+        if (p.tap_waiting) {
+            const uint64_t gap = ns > p.release_ns ? ns - p.release_ns : 0;
+            if (gap <= uint64_t(pedal_double_ms) * ms) { p.after_tap = true; p.tap_waiting = false; }
+            else { // the tap waited too long: it was a tap on its own
+                pedal_learned(c, p.channel, p.cc, PedalTap);
+                return;
+            }
+        } else {
+            p.after_tap = false;
+        }
+        return;
+    }
+    if (!p.down) return;
+    const uint64_t held = ns > p.down_ns ? ns - p.down_ns : 0;
+    p.down = false;
+    if (p.fired) { p.fired = false; p.after_tap = false; return; }
+    if (held <= uint64_t(pedal_tap_ms) * ms) {
+        if (p.after_tap) pedal_learned(c, p.channel, p.cc, PedalDoubleTap);
+        else { p.tap_waiting = true; p.release_ns = ns; }
+    } else if (held >= uint64_t(pedal_hold_ms) * ms) { // no tick came
+        pedal_learned(c, p.channel, p.cc, p.after_tap ? PedalTapThenHold : PedalHold);
+    } else {
+        p.tap_waiting = false; p.after_tap = false;
+    }
+}
+
+void MidiIo::pedal_learn_tick(Context& c, uint64_t ns) {
+    if (!c.midi_learning() || !looper_midi_is_cc(c.ui.midi_learn_row)) { learn_pedal = LearnPedal {}; return; }
+    auto& p = learn_pedal;
+    constexpr uint64_t ms = 1000000ull;
+    if (p.down && !p.fired && ns > p.down_ns && ns - p.down_ns >= uint64_t(pedal_hold_ms) * ms) {
+        pedal_learned(c, p.channel, p.cc, p.after_tap ? PedalTapThenHold : PedalHold);
+        p.fired = true;
+        return;
+    }
+    if (p.tap_waiting && !p.down && ns > p.release_ns && ns - p.release_ns > uint64_t(pedal_double_ms) * ms)
+        pedal_learned(c, p.channel, p.cc, PedalTap);
+}
+
+void MidiIo::pedal_learned(Context& c, unsigned channel, unsigned cc, PedalAction action) {
+    const unsigned row = c.ui.midi_learn_row;
+    auto& m = c.ui.settings.midi;
+    if (loop_pedal_row(row) && loop_pedal_field(row) == 0) { // a loop's own pedal: CC and channel only
+        auto& p = m.loop_pedals[loop_pedal_index(row)];
+        p.cc = uint8_t(cc);
+        p.channel = uint8_t(channel);
+        c.ui.midi_learn_until = 0;
+        learn_pedal = LearnPedal {};
+        c.learned_midi(row);
+        return;
+    }
+    if (unit_pedal_row(row) && row == UnitCcRow) { // the unit pedal: CC and channel only
+        m.unit_pedal.cc = uint8_t(cc);
+        m.unit_pedal.channel = uint8_t(channel);
+        c.ui.midi_learn_until = 0;
+        learn_pedal = LearnPedal {};
+        c.learned_midi(row);
+        return;
+    }
+    if (row == ClearAllCcRow) {
+        m.clear_all_cc = uint8_t(cc);
+        m.clear_all_channel = uint8_t(channel);
+        m.clear_all_action = uint8_t(action);
+        c.ui.midi_learn_until = 0;
+        learn_pedal = LearnPedal {};
+        c.learned_midi(row);
+        return;
+    }
+    switch (row) {
+    case LoopCcRow: m.loop_cc = uint8_t(cc); m.loop_channel = uint8_t(channel); m.loop_action = uint8_t(action); break;
+    case NextCcRow: m.next_cc = uint8_t(cc); m.next_channel = uint8_t(channel); m.next_action = uint8_t(action); break;
+    case PunchCcRow: m.punch_cc = uint8_t(cc); m.punch_channel = uint8_t(channel); m.punch_action = uint8_t(action); break;
+    case LoopPlayCcRow: m.loop_play_cc = uint8_t(cc); m.play_channel = uint8_t(channel); m.play_action = uint8_t(action); break;
+    case LoopStopCcRow: m.loop_stop_cc = uint8_t(cc); m.stop_channel = uint8_t(channel); m.stop_action = uint8_t(action); break;
+    case OverdubCcRow: m.overdub_cc = uint8_t(cc); m.overdub_channel = uint8_t(channel); m.overdub_action = uint8_t(action); break;
+    case UndoCcRow: m.undo_cc = uint8_t(cc); m.undo_channel = uint8_t(channel); m.undo_action = uint8_t(action); break;
+    case SaveCcRow: m.save_cc = uint8_t(cc); m.save_channel = uint8_t(channel); m.save_action = uint8_t(action); break;
+    default: return;
+    }
+    c.ui.midi_learn_until = 0;
+    learn_pedal = LearnPedal {};
+    c.learned_midi(row);
+}
+
 // Remote: a CC on MIDI Config's Remote channel selects a track, launches a pattern on the selected track or a scene,
 // presses Play (Stop while playing) or Seq Record (issue 7: a foot pedal, the hands on the keys), or works the Looper
 // (loop selection, punch, overdub, undo, save; shell/looper_jobs.cpp).
@@ -417,12 +665,16 @@ void MidiIo::do_remote(Context& c, const RemoteJob& job) {
     case K::Record: c.seq_record(); break; // as the button: arm, record now, or stop recording
     case K::Loop: c.ui.loop = uint8_t(job.index % loop_tracks); c.notice("Loop " + std::to_string(unsigned(c.ui.loop) + 1)); break;
     case K::LoopNext: looper_pedal(c, PedalJob::Next); break;
-    case K::Punch: looper_pedal(c, PedalJob::Punch); break;
-    case K::LoopPlay: looper_pedal(c, PedalJob::Play); break;
-    case K::LoopStop: looper_pedal(c, PedalJob::Stop); break;
-    case K::Overdub: looper_pedal(c, PedalJob::Overdub); break;
-    case K::Undo: looper_pedal(c, PedalJob::Undo); break;
-    case K::Save: looper_pedal(c, PedalJob::Save); break;
+    case K::LoopStart: looper_pedal(c, PedalJob::Start, job.loop); break;
+    case K::Punch: looper_pedal(c, PedalJob::Punch, job.loop); break;
+    case K::LoopPlay: looper_pedal(c, PedalJob::Play, job.loop); break;
+    case K::LoopStop: looper_pedal(c, PedalJob::Stop, job.loop); break;
+    case K::Overdub: looper_pedal(c, PedalJob::Overdub, job.loop); break;
+    case K::LoopClear: looper_pedal(c, PedalJob::Clear, job.loop); break;
+    case K::LoopClearAll: looper_pedal(c, PedalJob::ClearAll); break;
+    case K::Undo: looper_pedal(c, PedalJob::Undo, job.loop); break;
+    case K::HistoryUndo: if (job.action == PedalDoubleTap) c.redo(); else c.undo(); break;
+    case K::Save: looper_pedal(c, PedalJob::Save, job.loop); break;
     default: break;
     }
 }
@@ -669,6 +921,9 @@ void MidiIo::deliver(Context& c, MidiOutput& out, const MidiOutEvent& e) {
 
 void MidiIo::pump(Context& c, MidiOutput& out, Clock::time_point now) {
     configure(c);
+    const uint64_t pedal_ns = uint64_t(ns_of(now));
+    pedal_tick(c, pedal_ns);
+    pedal_learn_tick(c, pedal_ns);
     if (c.ui.settings.midi.sync_in == MidiSync::Mtc) {
         follow_mtc(c, mtc.idle(uint64_t(ns_of(now)))); // the quarter frames stopped: Stop
         // Stopped here (Stop, the song's end, Play elsewhere) while the master runs on: wait for it to stop.

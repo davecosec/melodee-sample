@@ -6,7 +6,7 @@ Changes in Melodee for the Akai MPC Sample. Install and update steps, and the no
 
 ### New
 
-- **Looper MIDI pedals on their own channels.** Each Looper pedal row can stay on the Remote channel or take a channel of its own, and **Remote loop play CC** and **Remote loop stop CC** join punch, overdub, undo and save. **Looper MIDI** (Shift + B3 on the Looper) puts every row on one screen.
+- **Looper MIDI: one pedal, a table, and clear jobs.** **Looper MIDI** (Shift + B3 on the Looper) is now a table: **PEDAL / CC / CH / TAP / DOUBLE / HOLD / TAP+HOLD** for the Unit pedal and L1–L4, then **ADVANCED / CC / CH / GESTURE** for Loop next, Punch, Play, Stop, Overdub, Undo/Redo, Save and Clear all. The section header appears once, so rows are no longer repeated and cut off. Only **L1** starts filled: CC 64 on channel 1, tap **Start**, double tap **Overdub**, hold **Stop**, tap then hold **Clear**. L2–L4, Unit and the advanced rows start blank, ready to assign. **Start** records an empty loop or plays a stopped one; **Clear** clears that loop only; **Undo/Redo** is the project's history (Shift + Minus / Plus), not the Looper's overdub-only undo; **Clear all** clears L1–L4. Learn takes the pedal's CC, channel and gesture. **Remote loop target** still starts on **All loops**.
 
 ## 0.14.2 (2026-12-10)
 

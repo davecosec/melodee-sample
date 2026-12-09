@@ -642,7 +642,7 @@ struct UiState {
     // the loop whose clear pad is held on the grid, since when; and the
     // loop whose chain FX Select shows (-1: the selected track's).
     uint8_t loop = 0, looper_view = 0;
-    uint8_t looper_midi_cursor = 0; // the Looper MIDI page's row under the wheel (Shift + B3 on the Looper)
+    uint8_t looper_midi_cursor = 0; // the Looper MIDI page's cell under the wheel (Shift + B3 on the Looper)
     bool loop_sheet = false;
     uint32_t loop_down = 0;
     bool loop_held = false, loop_grip = false, loop_on_song = false;

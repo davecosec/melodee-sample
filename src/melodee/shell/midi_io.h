@@ -63,6 +63,30 @@ private:
     void echo_raw(Context& c, const uint8_t* bytes, unsigned size, uint16_t tracks, uint64_t ns);
     void do_remote(Context& c, const RemoteJob& job); // MIDI Config's Remote rows: a track, a pattern or a scene
     void remote_knob(Context& c, unsigned channel, unsigned cc, unsigned value); // the preset CC, or a CC Learn takes
+    // A Looper pedal's CC, read by its row's action (One tap, Double tap, Hold, Tap then hold). The state is per
+    // channel and CC, so rows sharing a pedal hear one press together.
+    static constexpr uint32_t pedal_tap_ms = 350, pedal_double_ms = 350, pedal_hold_ms = 500;
+    struct PedalPress {
+        uint64_t down_ns = 0, release_ns = 0;
+        bool down = false, fired = false, tap_waiting = false, after_tap = false;
+    };
+    static constexpr unsigned pedal_state_count = 16 * 128;
+    std::array<PedalPress, pedal_state_count> pedal_state {};
+    PedalPress& pedal_at(unsigned channel, unsigned cc) { return pedal_state[(channel ? channel - 1 : 0) * 128 + (cc % 128)]; }
+    void pedal_cc(Context& c, unsigned channel, unsigned cc, unsigned value, uint64_t ns); // press/release of a Looper CC
+    void pedal_tick(Context& c, uint64_t ns); // the hold and double-tap windows passing
+    void pedal_fire(Context& c, unsigned channel, unsigned cc, unsigned actions);
+    // Learn on a Looper CC row, backwards too: the pedal's channel and CC, and the gesture performed (tap, double,
+    // hold or tap then hold) become that row's action.
+    struct LearnPedal {
+        uint32_t session = 0;
+        unsigned channel = 0, cc = 0;
+        uint64_t down_ns = 0, release_ns = 0;
+        bool down = false, fired = false, tap_waiting = false, after_tap = false;
+    } learn_pedal;
+    void pedal_learn_cc(Context& c, unsigned channel, unsigned cc, unsigned value, uint64_t ns);
+    void pedal_learn_tick(Context& c, uint64_t ns);
+    void pedal_learned(Context& c, unsigned channel, unsigned cc, PedalAction action);
     LearnTake learn;                     // Learn on a Remote CC row: the control being moved, then quiet while it moves on
     int preset_last = -1;                // the preset CC's last value (Absolute: where the knob was; -1 none yet)
     // Roadmap P4 (M4): the SysEx going out now (Context::sysex_queue's first): its track, bytes, how far, the next piece.
