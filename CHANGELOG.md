@@ -6,6 +6,7 @@ Changes in Melodee for the Akai MPC Sample. Install and update steps, and the no
 
 ### Changed
 
+- **The Project list asks on the Ask sheet.** **DELETE**, **REVERT** and a **LOAD** that loses changes no longer say PRESS AGAIN: each opens the question sheet, which says what is lost. **B3** does it, **B1** cancels. **ERASE** on a project asks the same way.
 - **Erases that undo brings back no longer ask.** Clearing a pattern or a track, erasing a pad's or a key's notes, a Motion lane or kept punches, replacing a plug-in and a rechop now happen at once. The header names what went, with **SHIFT** + **−** beside it for 3 seconds; **SHIFT** + **−** brings it back. Melodee still asks before a loss undo can't bring back: a file deleted from the card, a project's unsaved changes, Looper audio, settings.
 - **Pads play the trimmed sample in the browser** (#150). While the trim view is open (**K2**/**K3** on a sample), a pad plays the part you keep instead of its own sound, and becomes the pad the encoder push loads onto. From Layers' **LOAD**, you hear the part going onto the layer before you load it. With **SEQ RECORD**, 16 Levels, Note Repeat or the arp on, pads play as before.
 

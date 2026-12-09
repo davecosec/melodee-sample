@@ -2476,25 +2476,39 @@ const Preview previews[] {
          s.ui.page = PageId::Project; s.playing = true; s.ui.project_list = true; s.ui.project_cursor = 3; s.ui.sheet_open = true;
          preview_projects(s);
      }},
-    {"filesheetscroll", [](Shell&, Snapshot& s) { // turned to the last card: the rows scrolled, DELETE asking again
+    {"filesheetscroll", [](Shell&, Snapshot& s) { // turned to the last card: the rows scrolled, DELETE in hand
          s.ui.page = PageId::Project; s.playing = true; s.ui.project_list = true; s.ui.project_cursor = 3; s.ui.sheet_open = true;
-         s.ui.sheet_row = 8; s.ui.delete_armed = true; // REVERT on the sheet too: the preview's project has changes
+         s.ui.sheet_row = 8; // REVERT on the sheet too: the preview's project has changes
          preview_projects(s);
      }},
-    // Issue 18: Settings > SEQ > Autosave Off. B1 SAVE to the project's file; its sheet's REVERT asking again;
-    // another project's LOAD saying the changes are lost; Exit leaving them behind.
+    {"askdelete", [](Shell&, Snapshot& s) { // DELETE pushed, or Erase on the row: undo can't bring the file back, so it asks
+         s.ui.page = PageId::Project; s.playing = true; s.ui.project_list = true; s.ui.project_cursor = 4; s.ui.sheet_open = true;
+         preview_projects(s);
+         std::snprintf(s.ui.ask_name.data(), s.ui.ask_name.size(), "%s", "Project 2");
+         s.ui.ask = UiState::Ask::DeleteProject;
+     }},
+    // Issue 18: Settings > SEQ > Autosave Off. B1 SAVE to the project's file; its sheet's REVERT asking first;
+    // another project's LOAD saying the changes are lost, and asking; Exit leaving them behind.
     {"projectsave", [](Shell&, Snapshot& s) {
          s.ui.page = PageId::Project; s.ui.settings.autosave = false;
          preview_projects(s);
      }},
     {"filesheetrevert", [](Shell&, Snapshot& s) {
          s.ui.page = PageId::Project; s.ui.settings.autosave = false; s.ui.project_list = true; s.ui.project_cursor = 3;
-         s.ui.sheet_open = true; s.ui.sheet_row = 1; s.ui.delete_armed = true;
+         s.ui.sheet_open = true; s.ui.sheet_row = 1;
          preview_projects(s);
+         std::snprintf(s.ui.ask_name.data(), s.ui.ask_name.size(), "%s", "Project 1"); // the open one (preview_projects)
+         s.ui.ask = UiState::Ask::RevertProject;
      }},
     {"loadlost", [](Shell&, Snapshot& s) {
          s.ui.page = PageId::Project; s.ui.settings.autosave = false; s.ui.project_list = true; s.ui.project_cursor = 4; s.ui.sheet_open = true;
          preview_projects(s);
+     }},
+    {"loadlostask", [](Shell&, Snapshot& s) {
+         s.ui.page = PageId::Project; s.ui.settings.autosave = false; s.ui.project_list = true; s.ui.project_cursor = 4; s.ui.sheet_open = true;
+         preview_projects(s);
+         std::snprintf(s.ui.ask_name.data(), s.ui.ask_name.size(), "%s", "Project 2");
+         s.ui.ask = UiState::Ask::LoadLoses; s.ui.ask_target = 3;
      }},
     {"exitunsaved", [](Shell&, Snapshot& s) {
          s.ui.page = PageId::Stage; s.ui.exit_open = true; s.ui.exit_pick = 1; s.ui.settings.autosave = false; s.dirty = true;

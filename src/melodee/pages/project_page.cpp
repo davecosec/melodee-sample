@@ -24,6 +24,7 @@
 #include "melodee/shell/app_profile.h"
 #include "melodee/pages/common.h"
 #include "melodee/pages/pages.h"
+#include "melodee/shell/ask.h"
 #include "melodee/shell/key_pick.h"
 #include "melodee/shell/project_store.h"
 #include "melodee/ui/widgets.h"
@@ -233,12 +234,11 @@ void draw(Paint& p, const Snapshot& s) {
             bool start = v.start == e->path;
             switch (list[k]) {
             case Load: // the open project's changes are saved first, as NEW saves them; Autosave Off (issue 18) or no
-                       // file yet: they are left behind, so it asks once more
-                m.items[k] = card_item(Icon::Folder, "LOAD", leaving_loses_changes(s.ui.settings.autosave, s.dirty, s.project_path)
-                                       ? (s.ui.delete_armed && k == s.ui.sheet_row ? "PRESS AGAIN" : "CHANGES LOST")
+                       // file yet: they are left behind, so it asks first
+                m.items[k] = card_item(Icon::Folder, "LOAD", leaving_loses_changes(s.ui.settings.autosave, s.dirty, s.project_path) ? "CHANGES LOST"
                                        : saves_before_leaving(s.ui.settings.autosave, s.dirty, s.project_path) ? "SAVES FIRST" : "");
                 break;
-            case Revert: m.items[k] = card_item(Icon::Undo, "REVERT", s.ui.delete_armed && k == s.ui.sheet_row ? "PRESS AGAIN" : "TO SAVED"); break;
+            case Revert: m.items[k] = card_item(Icon::Undo, "REVERT", "TO SAVED"); break;
             case LoadKit: m.items[k] = card_item(Icon::Pads, "LOAD KIT", "NO PATTERNS"); break;
             case Save: m.items[k] = card_item(Icon::Save, "SAVE"); break;
             case SaveAsNew: m.items[k] = card_item(Icon::File, "SAVE AS NEW"); break;
@@ -247,7 +247,7 @@ void draw(Paint& p, const Snapshot& s) {
             case MoveTo: m.items[k] = card_item(Icon::ArrowRight, "MOVE TO FOLDER"); break;
             case NewFolder: m.items[k] = card_item(Icon::Plus, "NEW FOLDER HERE"); break;
             case OpenAtStart: m.items[k] = card_item(Icon::Flag, "OPEN AT START", start ? "ON" : "OFF", start); break;
-            case Delete: m.items[k] = card_item(Icon::Trash, "DELETE", s.ui.delete_armed && k == s.ui.sheet_row ? "PRESS AGAIN" : "", false, true); break;
+            case Delete: m.items[k] = card_item(Icon::Trash, "DELETE", "", false, true); break;
             }
         }
         m.count = n; m.current = s.ui.sheet_row % n;
@@ -263,17 +263,22 @@ ProjectStore::View view_of(Context& c) {
     return v;
 }
 
-void close_sheet(Context& c) { c.ui.sheet_open = false; c.ui.delete_armed = false; }
+void close_sheet(Context& c) { c.ui.sheet_open = false; }
 
 void act(Context& c, Action action) {
     auto v = view_of(c);
     const auto* e = entry_at(v, c.ui.project_cursor);
     if (!e || e->kind != ProjectEntry::Kind::Project || !c.store) return;
-    bool open = e->path == c.project_path;
-    // Delete, REVERT and Load with changes it would lose (Autosave Off, or no file yet) ask once more: the second press does it
-    bool twice = action == Delete || action == Revert || (action == Load && leaving_loses_changes(c.ui.settings.autosave, c.dirty, c.project_path));
-    if (!twice) c.ui.delete_armed = false;
-    else if (!c.ui.delete_armed) { c.ui.delete_armed = true; return; }
+    // Delete, REVERT and Load with changes it would lose (Autosave Off, or no file yet): undo can't bring them back, so
+    // the Ask sheet first (D1-A, one confirm style); its B3 does it (project_ask_yes).
+    const bool loses = action == Load && leaving_loses_changes(c.ui.settings.autosave, c.dirty, c.project_path);
+    if (action == Delete || action == Revert || loses) {
+        c.load_asked = action == Revert ? c.project_path : e->path;
+        std::snprintf(c.ui.ask_name.data(), c.ui.ask_name.size(), "%s", e->name.c_str());
+        ask(c, action == Delete ? UiState::Ask::DeleteProject : action == Revert ? UiState::Ask::RevertProject : UiState::Ask::LoadLoses,
+            loses ? (c.project_path.empty() ? 2 : 3) : 0);
+        return;
+    }
     switch (action) {
     case Load:
         if (saves_before_leaving(c.ui.settings.autosave, c.dirty, c.project_path)) c.save_project(); // as NEW: written before the load (one queue)
@@ -286,12 +291,7 @@ void act(Context& c, Action action) {
     case Duplicate: c.store->duplicate(e->path); break;
     case NewFolder: c.store->new_folder(); break;
     case OpenAtStart: c.store->open_at_start(e->path); break;
-    case Revert: c.store->load(c.project_path); c.notice("Reverted to saved"); break; // switch_to() clears dirty
-    case Delete:
-        c.store->remove(e->path);
-        if (open) c.project_path.clear(); // still open, but no longer on the card
-        c.ui.delete_armed = false;
-        break;
+    case Revert: case Delete: break; // asked first, above
     case Rename: close_sheet(c); c.rename_project(e->path, e->name); return;
     case MoveTo: close_sheet(c); c.ui.move_open = true; c.ui.move_cursor = 0; return;
     }
@@ -351,7 +351,6 @@ void wheel(Context& c, int delta) {
         std::array<Action, 9> list {};
         unsigned n = actions(e && e->path == c.project_path, list, e && e->mpc(), can_revert(c.dirty, c.project_path));
         c.ui.sheet_row = uint8_t(std::clamp<int>(c.ui.sheet_row + delta, 0, int(n) - 1));
-        c.ui.delete_armed = false;
         return;
     }
     auto v = view_of(c);
@@ -371,7 +370,7 @@ void open_row(Context& c) {
         if (c.store) c.store->list(c.project_folder);
         return;
     }
-    c.ui.sheet_open = true; c.ui.sheet_row = 0; c.ui.delete_armed = false; // the likely job (Save or Load) is the first card
+    c.ui.sheet_open = true; c.ui.sheet_row = 0; // the likely job (Save or Load) is the first card
 }
 
 void soft(Context& c, int key);
@@ -452,8 +451,8 @@ void project_listed(Context& c) {
     c.project_row_path.clear();
 }
 
-// Erase tapped on the list (shell/erase_copy.h): the project under the cursor's sheet open on DELETE, armed; tapped
-// again, deleted (as Push on DELETE twice). False on a folder, SD card access or the MPC's own file.
+// Erase tapped on the list (shell/erase_copy.h): the project under the cursor's sheet open on DELETE, and its question
+// (as Push on DELETE). False on a folder, SD card access or the MPC's own file.
 bool project_erase(Context& c) {
     if (!c.ui.project_list || c.ui.move_open) return false;
     auto v = view_of(c);
@@ -463,9 +462,29 @@ bool project_erase(Context& c) {
     unsigned n = actions(e->path == c.project_path, list, e->mpc(), can_revert(c.dirty, c.project_path)), row = n;
     for (unsigned k = 0; k < n; ++k) if (list[k] == Delete) row = k;
     if (row == n) return false;
-    if (!c.ui.sheet_open || c.ui.sheet_row != row) { c.ui.sheet_open = true; c.ui.sheet_row = uint8_t(row); c.ui.delete_armed = false; }
+    c.ui.sheet_open = true; c.ui.sheet_row = uint8_t(row); // CANCEL comes back to it
     act(c, Delete);
     return true;
+}
+
+// B3 on the Project list's questions (shell/ask.cpp): the project deleted, reverted to its file, or another loaded
+// with the open one's changes left behind.
+void project_ask_yes(Context& c, UiState::Ask kind) {
+    const std::string path = std::move(c.load_asked);
+    c.load_asked.clear();
+    if (path.empty() || !c.store) return;
+    if (kind == UiState::Ask::DeleteProject) {
+        c.store->remove(path);
+        if (path == c.project_path) c.project_path.clear(); // still open, but no longer on the card
+    } else if (kind == UiState::Ask::RevertProject) {
+        c.store->load(path); // switch_to() clears dirty
+        c.notice("Reverted to saved");
+    } else if (kind == UiState::Ask::LoadLoses) {
+        if (path.size() > 4 && !path.compare(path.size() - 4, 4, ".xpj")) c.notice(std::string("Opening ") + c.ui.ask_name.data()); // the MPC's own
+        c.store->load(path);
+    } else return;
+    close_sheet(c);
+    c.store->list(c.project_folder);
 }
 
 // Shift + Erase on the list: the project under the cursor duplicated (DUPLICATE). False where there is none.

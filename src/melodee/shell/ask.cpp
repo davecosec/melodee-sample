@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 #include "melodee/shell/app_profile.h"
+#include "melodee/pages/pages.h"
 #include "melodee/shell/ask.h"
 #include "melodee/shell/bindings.h"
 #include "melodee/shell/context.h"
@@ -71,6 +72,8 @@ void do_asked(Context& c, UiState::Ask kind) {
         c.chop_pending = nullptr;
         if (change) change();
     }
+    else if (kind == UiState::Ask::DeleteProject || kind == UiState::Ask::RevertProject || kind == UiState::Ask::LoadLoses)
+        project_ask_yes(c, kind); // the Project list's DELETE, REVERT, LOAD (pages/project_page.cpp)
     else if (kind == UiState::Ask::Unfreeze) { // freeze plan F2c: live again at once; its prints stay for the next freeze
         unsigned t = unsigned(ui.ask_target) % track_count;
         bool thaw = c.deep(t) && !((c.deep_hold >> t) & 1); // freeze plan F2d: its plug-ins load first
@@ -168,6 +171,9 @@ std::string ask_title(const Project& project, const UiState& ui) {
     case UiState::Ask::Unfreeze: return "Unfreeze track " + std::to_string(ui.ask_target % track_count + 1) + "?";
     case UiState::Ask::DeleteFile: return std::string("Delete ") + ui.ask_name.data() + "?";
     case UiState::Ask::ReplacePlugin: return std::string("Replace ") + ui.ask_name.data() + "?";
+    case UiState::Ask::DeleteProject: return std::string("Delete ") + ui.ask_name.data() + "?";
+    case UiState::Ask::RevertProject: return std::string("Revert ") + ui.ask_name.data() + "?";
+    case UiState::Ask::LoadLoses: return std::string("Load ") + ui.ask_name.data() + "?";
     case UiState::Ask::Rechop: return std::string("Rechop ") + (ui.chop_sample < sample_slots ? project.samples[ui.chop_sample].name : "") + "?";
     case UiState::Ask::MissingSamples: return ui.ask_target == 1 ? "Sample not found" : std::to_string(ui.ask_target) + " samples not found.";
     default: return {};
@@ -199,6 +205,9 @@ std::string ask_detail(const Project& project, const UiState& ui, const Pattern&
     if (ui.ask == UiState::Ask::InstallUpdate) return "The project is saved first, then Melodee restarts.";
     if (ui.ask == UiState::Ask::Unfreeze) return "Its sound plays live again; prints stay until what made them changes.";
     if (ui.ask == UiState::Ask::DeleteFile) return "It goes from the card. Undo can't bring it back.";
+    if (ui.ask == UiState::Ask::DeleteProject) return "Its file goes from the card. Undo can't bring it back.";
+    if (ui.ask == UiState::Ask::RevertProject) return "Changes since the last save go. Undo can't bring them back.";
+    if (ui.ask == UiState::Ask::LoadLoses) return ui.ask_target == 2 ? "This project was never saved. Its changes are lost." : "This project stays as last saved. Its changes are lost.";
     if (ui.ask == UiState::Ask::ReplacePlugin) return "Its sound and settings go. Undo brings them back.";
     if (ui.ask == UiState::Ask::Rechop)
         return std::to_string(ui.ask_target) + (ui.ask_target == 1 ? " slice hit changes" : " slice hits change") + " sound. Undo brings them back.";

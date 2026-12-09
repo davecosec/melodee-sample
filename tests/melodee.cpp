@@ -1722,7 +1722,8 @@ void button_remap() {
             for (A k : {A::EraseKeyEvents, A::EraseLane, A::ClearPattern, A::ErasePunches, A::ClearTrack, A::ReplacePlugin, A::Rechop})
                 CHECK(acts_at_once(k, asks_before_undoable()) && !acts_at_once(k, true));
             for (A k : {A::DeleteFile, A::ClearLoop, A::LooperOff, A::ResetSettings, A::NewProject, A::TakeCardBack, A::InstallUpdate,
-                        A::Unfreeze, A::LoadProject, A::MissingSamples, A::OverwriteMixdown, A::Flatten})
+                        A::Unfreeze, A::LoadProject, A::MissingSamples, A::OverwriteMixdown, A::Flatten,
+                        A::DeleteProject, A::RevertProject, A::LoadLoses}) // the Project list's (step 12: the Ask sheet, no PRESS AGAIN)
                 CHECK(!acts_at_once(k, asks_before_undoable()) && !undo_restores(k));
             app_profile().stock_sequencer = true; CHECK(asks_before_undoable());
             app_profile() = AppProfile {};

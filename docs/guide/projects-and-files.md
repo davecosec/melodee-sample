@@ -33,7 +33,7 @@ own the first time: **Project 1**, **Project 2** and so on.
 - The Exit screen saves before it powers off or leaves.
 - **NEW** and **LOAD** of another project save the open project first
   (**SAVES FIRST**). A project not saved yet says **CHANGES LOST**, and
-  **LOAD** asks once more.
+  **LOAD** asks first.
 - Undo and redo are not saved with the project.
 - To keep an earlier state, press **B1** (**SAVE AS**) before you go on.
 
@@ -44,10 +44,11 @@ To save only when you choose, turn **Autosave** off in
   with no file yet still gets **SAVE AS**.
 - **SHIFT** + **B1** (**SAVE AS**) saves it under a new name.
 - To go back to what was last saved, open the list, push the open project
-  and pick **REVERT** (**TO SAVED**). Push it again to confirm.
+  and pick **REVERT** (**TO SAVED**). It asks first: **B3** (**REVERT**)
+  goes back, **B1** cancels.
 - **NEW**, **LOAD** of another project and the Exit screen don't save.
   While the project has changes they say **DISCARDS** (**LOAD**: **CHANGES
-  LOST**), and **LOAD** asks once more.
+  LOST**), and **LOAD** asks first.
 
 The header shows **UNSAVED** in amber while the project has changes.
 
@@ -77,12 +78,15 @@ In the list:
   project has Load and **Load kit** (no patterns) first, which loads its
   first kit onto the selected track.
 - Save (or Load) is picked when the sheet opens. Turn the encoder to pick
-  another card and push it. **B1** closes the sheet. Delete says **PRESS
-  AGAIN**: push once more to delete.
-- **ERASE** on a project opens its sheet on Delete. Press **ERASE** again
-  to delete it. **SHIFT** + **ERASE** duplicates it.
+  another card and push it. **B1** closes the sheet. Delete asks first:
+  **B3** (**DELETE**) deletes the file, **B1** cancels. Undo can't bring
+  it back.
+- **ERASE** on a project asks to delete it, as Delete does. **SHIFT** +
+  **ERASE** duplicates it.
 
 ![A project's sheet](../images/screens/filesheetscroll.png)
+
+![Delete asks first](../images/screens/askdelete.png)
 
 While a project loads, a Loading sheet shows its progress. The audio fades
 out and back in.

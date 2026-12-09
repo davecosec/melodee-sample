@@ -206,6 +206,33 @@ void draw_ask_sheet(Paint& p, const Snapshot& s) {
         sheet.lines = {"This will replace everything in memory.", "Do you want to continue?"};
         verb = "YES"; verb_glyph = Icon::Check; cancel = "NO";
         break;
+    case Ask::DeleteProject: // the Project list's DELETE, or Erase on its row (pages/project_page.cpp)
+        sheet.icon = Icon::Trash;
+        sheet.title = "Delete " + juce::String::fromUTF8(s.ui.ask_name.data()) + "?";
+        sheet.lines = {"Its file goes from the card.", "Undo can't bring it back."};
+        sheet.chip = juce::String::fromUTF8(s.ui.ask_name.data()).toUpperCase();
+        sheet.chip_colour = colour::sec;
+        verb = "DELETE";
+        break;
+    case Ask::RevertProject: // the Project list's REVERT (TO SAVED) on the open project
+        sheet.icon = Icon::Undo;
+        sheet.title = "Revert " + juce::String::fromUTF8(s.ui.ask_name.data()) + "?";
+        sheet.lines = {"Changes since the last save go.", "Undo can't bring them back."};
+        sheet.chip = juce::String::fromUTF8(s.ui.ask_name.data()).toUpperCase();
+        sheet.chip_colour = colour::sec;
+        verb = "REVERT"; verb_glyph = Icon::Undo;
+        break;
+    case Ask::LoadLoses: { // the Project list's LOAD while the open project's changes would be left behind
+        sheet.icon = Icon::Folder;
+        sheet.title = "Load " + juce::String::fromUTF8(s.ui.ask_name.data()) + "?";
+        juce::String open = s.project.name[0] ? juce::String::fromUTF8(s.project.name) : juce::String("This project");
+        if (s.ui.ask_target == 2) sheet.lines = {"This project was never saved.", "Its changes are lost."};
+        else sheet.lines = {open + " stays as last saved.", "Its changes are lost."}; // Autosave Off
+        sheet.chip = juce::String::fromUTF8(s.ui.ask_name.data()).toUpperCase();
+        sheet.chip_colour = colour::sec;
+        verb = "LOAD"; verb_glyph = Icon::Folder;
+        break;
+    }
     case Ask::Flatten: { // app_profile stock_sample_mode: the stock app's Resample Pad, its tail on the wheel
         char label[4];
         pad_label(t.last_pad, label);

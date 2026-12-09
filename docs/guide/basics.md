@@ -191,7 +191,7 @@ creating a project clears the undo history.
 | Chop | The selected slice: it joins the slice before it (slice 1 joins the next) |
 | Layers | The selected layer |
 | Mod | The selected target |
-| Project | The selected project: press twice |
+| Project | The selected project (asks first) |
 | Song | The clip under the cursor |
 | Sample browser, plug-in picker | The file or folder under the cursor, deleted from the card (asks first) |
 

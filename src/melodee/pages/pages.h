@@ -17,11 +17,13 @@ void song_copy(Context& c); // Shift + Erase: the clip after itself, as DUPLICAT
 bool song_copy_bars(Context& c); // Shift + Erase with a loop range: its bars copied (issue 60); Push then pastes them
 void song_view_all(Context& c);  // PAD BANK tap on Song: every lane at once, or the selected track's again (issue 60)
 // Erase tapped and Shift + Erase on the page in view (shell/erase_copy.h): a chain's effect in focus out, or again
-// after itself; the project under Project's cursor deleted (tapped twice) or duplicated. False with nothing there.
+// after itself; the project under Project's cursor deleted (asked first) or duplicated. False with nothing there.
 bool chain_erase(Context& c);
 bool chain_copy(Context& c);
 bool project_erase(Context& c);
 bool project_copy(Context& c);
+// B3 on the Project list's questions (UiState::Ask::DeleteProject, RevertProject, LoadLoses): the job asked about.
+void project_ask_yes(Context& c, UiState::Ask kind);
 // The Project list's folder listed: the cursor onto the entry it was to land on (Context::project_row_path).
 void project_listed(Context& c);
 // Project's list up a folder (BACK, Shift + Push), on the folder it came out of: from the list's top to the card's
