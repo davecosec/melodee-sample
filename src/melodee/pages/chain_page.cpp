@@ -117,7 +117,7 @@ void draw(Paint& p, const Snapshot& s) {
         unsigned last = s.track().last_pad % sampler_pads;
         char label[4]; pad_label(last, label);
         juce::String name = "PAD " + juce::String(label);
-        if (s.track().pads[last].used()) name += juce::String::fromUTF8(" \xc2\xb7 ") + name_case(pad_name(s, last, false));
+        if (s.track().pads[last].used()) name += juce::String::fromUTF8(" \xc2\xb7 ") + name_case(pad_name(s, last));
         h.left.push_back(pill(name, c));
         h.right.push_back(tag_of(s, s.ui.track));
     } else if (track && s.ui.fx_loop >= 0) { // a loop track's chain (docs/LOOPER.md): B1 back to the Looper

@@ -231,7 +231,7 @@ void sends_picture(Paint& p, const Snapshot& s) {
     const bool pad_view = t.engine == EngineKind::Sampler;
     const auto& pad = t.pads[t.last_pad % sampler_pads];
     auto send_of = [&](unsigned b) { return pad_view ? (pad.used() ? pad.sends[b] : 0) : m.sends[b]; };
-    juce::String title = pad_view ? pad_name(s, t.last_pad % sampler_pads, false) : name_case(juce::String(t.name));
+    juce::String title = pad_view ? pad_name(s, t.last_pad % sampler_pads) : name_case(juce::String(t.name));
     if (pad_view && title.isEmpty()) { char label[4]; pad_label(t.last_pad % sampler_pads, label); title = label; } // an empty pad: its place
     p.text(title, px, top + 4, 140, 20, p.fit(title, plain(colour::text, type::list, Weight::SemiBold), 140, type::floor));
     if (pad_view && pad.used() && pad.out) { // sent to a submix (Shift + K2): its name in its colour
@@ -973,9 +973,9 @@ void colours_picture(Paint& p, const Snapshot& s) {
         p.fill(x, y, w, h, fill, 3);
         if (kit == t.last_pad) p.ring(x - 2, y - 2, w + 4, h + 4, colour::text, 5, 2);
         char label[4]; pad_label(kit, label);
-        auto name = used ? pad_name(s, kit, true) : juce::String(label);
+        auto name = used ? pad_name(s, kit) : juce::String(label);
         auto style = plain(used ? ink_on(fill) : colour::dim, type::small, Weight::SemiBold);
-        p.text(name, x + 5, y + h - 15, w - 10, 13, p.fit(name, style, w - 10, type::floor));
+        cell_name(p, name, x + 5, y + h - 2, w - 10, style);
     }
 }
 
@@ -1136,7 +1136,7 @@ HeaderItem follow_pill(const Snapshot& s) {
 bool kit_pill_shown(const Snapshot& s) {
     const auto& t = s.track();
     if (t.engine != EngineKind::Keygroup) return true;
-    auto name = pad_name(s, t.last_pad % sampler_pads, false);
+    auto name = pad_name(s, t.last_pad % sampler_pads);
     return name.isNotEmpty() && !name.equalsIgnoreCase(juce::String(t.name).trim());
 }
 
@@ -1145,7 +1145,7 @@ HeaderItem kit_pill(const Snapshot& s) {
     const auto& t = s.track();
     char label[4];
     pad_label(t.last_pad, label);
-    auto name = pad_name(s, t.last_pad % sampler_pads, false);
+    auto name = pad_name(s, t.last_pad % sampler_pads);
     if (t.engine == EngineKind::Keygroup) return pill(name.isNotEmpty() ? name_case(name) : juce::String("EMPTY"), colour_of(s)); // one sound: no pad to name
     return pill(juce::String(label) + (name.isNotEmpty() ? dot + name_case(name) : dot + "EMPTY"), colour_of(s));
 }

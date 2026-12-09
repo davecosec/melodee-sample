@@ -46,8 +46,12 @@ juce::Colour colour_of(const Snapshot& s);              // the selected track's 
 juce::Colour channel_shade(unsigned strip, unsigned knob);
 juce::Colour load_colour(float load);                   // a load's: green, amber from 60 %, red from 85 % (of a block, a core)
 // A kit pad's name: its sample's, or for pads sharing one sample (a chop),
-// the last word of it and which slice: "Break 5" in full, "Brk 5" on a pad.
-juce::String pad_name(const Snapshot& s, unsigned kit, bool short_form);
+// the last word of it and which slice ("Break 5"). Never shortened: a cell
+// too narrow for it gives it two lines (cell_name).
+juce::String pad_name(const Snapshot& s, unsigned kit);
+// A name at the foot of a pad's cell (x, w the room across it, bottom its last line's foot): one line where it fits,
+// else broken at spaces over two, at the floor at least; returns the lines drawn.
+int cell_name(ui::Paint& p, const juce::String& name, float x, float bottom, float w, ui::Paint::Text style);
 // Stage on a kit pad holding an instrument (an SFZ, EXS, keygroup; round 3 "instrument C", pages/instrument_map.cpp):
 // ZONES (Trim's place) the whole map; the envelopes, Tune and the filters a key strip over their own drawing; the
 // rest the map.

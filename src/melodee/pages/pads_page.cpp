@@ -24,7 +24,7 @@ void draw(Paint& p, const Snapshot& s) {
     unsigned bank = track.bank % sampler_banks;
     Header h = header_of(s);
     char hand[4]; pad_label(track.last_pad, hand);
-    auto hand_name = track.pads[track.last_pad % sampler_pads].used() ? pad_name(s, track.last_pad % sampler_pads, true) : juce::String("Empty");
+    auto hand_name = track.pads[track.last_pad % sampler_pads].used() ? pad_name(s, track.last_pad % sampler_pads) : juce::String("Empty");
     h.left.push_back(chip(juce::String(hand) + " " + hand_name, colour_of(s)));
     auto bank_pill = pill(juce::String("BANK ") + char('A' + bank));
     bank_pill.spare = true; // a long sample name keeps its room: the bank lights say the bank too
@@ -43,9 +43,16 @@ void draw(Paint& p, const Snapshot& s) {
         const auto pc = pad_colour(s, kit); // its own colour (Stage's COLOUR, an MPC kit's), else the track's
         p.fill(x, y, w, ch, last ? pc : colour::surf, 3);
         if (!last && (held || sounding)) p.fill(x, y, w, ch, pc.withAlpha(0.25f), 3); // it sounds: lit
+        // Its name (a chop's slice) or label, in full: a name too long for one line takes the waveform's row too.
+        char label[4]; pad_label(kit, label);
+        bool muted = track.pad_muted(kit) && track.pads[kit].used();
+        auto name = track.pads[kit].used() ? pad_name(s, kit) : juce::String(label);
+        auto style = plain(last ? ink_on(pc) : track.pads[kit].used() ? colour::text : colour::dim, type::small, Weight::SemiBold);
+        const float name_w = w - 10 - (muted ? 14 : 0);
+        const bool two = p.width(name, p.fit(name, style, name_w, type::floor)) > name_w && name.containsChar(' ');
         // Its waveform, start to end, bars from the middle.
         float wx = x + 5, wy = y + 4, ww = w - 10, wh = ch - 19;
-        if (s.pad_waves_shown & (1u << n)) {
+        if (!two && (s.pad_waves_shown & (1u << n))) {
             const auto& wave = s.pad_waves[n];
             float bw = ww / float(wave.size());
             auto ink = last ? ink_on(pc).withAlpha(0.9f) : pc.withAlpha(0.75f);
@@ -55,13 +62,11 @@ void draw(Paint& p, const Snapshot& s) {
             }
             if (sounding) p.fill(wx + ww * std::clamp(lines[n].through, 0.0f, 1.0f), wy - 1, 1.5f, wh + 2, last ? ink_on(pc) : colour::text); // the head
         }
-        // Its name (a chop's slice) or label; muted, MUTE.
-        char label[4]; pad_label(kit, label);
-        bool muted = track.pad_muted(kit) && track.pads[kit].used();
-        auto name = muted ? juce::String("MUTE") : track.pads[kit].used() ? pad_name(s, kit, true) : juce::String(label);
-        auto style = plain(last ? ink_on(pc) : track.pads[kit].used() ? colour::text : colour::dim, type::small, Weight::SemiBold);
-        p.text(name, x + 5, y + ch - 15, w - 10, 13, p.fit(name, style, w - 10, type::floor));
-        if (muted) p.fill(x, y, w, ch, colour::bg.withAlpha(0.45f), 3);
+        cell_name(p, name, x + 5, y + ch - 2, name_w, style);
+        if (muted) { // dimmed, its name kept, the speaker off at the foot's end
+            p.fill(x, y, w, ch, colour::bg.withAlpha(0.45f), 3);
+            icon(p, Icon::SpeakerOff, x + w - 16, y + ch - 14, 11, colour::rec, 1.4f);
+        }
     }
 }
 

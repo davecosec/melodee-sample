@@ -21,6 +21,7 @@ Changes in Melodee for the Akai MPC Sample. Install and update steps, and the no
 - **No sustain on Stage's AMP ENV and FILT ENV**. On a kit pad, Stage had no knob for the envelopes' sustain or for the second of decay and release, so a Note On pad's sustain could not be set. **SHIFT** + **K1** now sets the sustain and **SHIFT** + **K3** the release (the decay in Note On mode), on both pages.
 - **History drew over the knob cards**. The undo list's last two rows ran under the **K1**-**K3** cards, which do nothing while it is open. The cards are gone and the list has the room.
 - **Sequence names cut short**. A cell on Sequences showed the first letters of a long name ("BREA" for BREAK). A cell now shows its name only when it fits whole; the sequence in hand is named in full beside the grid.
+- **Pad names shortened**. Long pad names lost letters ("Brk 5" for Break 5) on Pads, in the header and in the other pad grids. Names are now whole, on two lines where one is too short. A muted pad keeps its name, dimmed, with a speaker-off mark in place of MUTE.
 
 ## 0.13.2 (2026-12-08)
 

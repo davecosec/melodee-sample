@@ -95,7 +95,7 @@ ui::Header header_of(const Snapshot& s) {
         if (t.engine == EngineKind::Sampler) {
             char label[4];
             pad_label(t.last_pad, label);
-            auto name = pad_name(s, t.last_pad % sampler_pads, true);
+            auto name = pad_name(s, t.last_pad % sampler_pads);
             what = juce::String(label) + (name.isNotEmpty() ? juce::String::fromUTF8(" \xc2\xb7 ") + name : juce::String());
         } else {
             for (unsigned n = 0; n < 16; ++n)
@@ -1198,8 +1198,8 @@ void play_soft(Context& c, int key) {
 }
 
 // A pad's name: its sample's, or for pads sharing one sample (a chop), the
-// last word of it and which slice: "Break 5" in full, "Brk 5" on a pad.
-juce::String pad_name(const Snapshot& s, unsigned kit, bool short_form) {
+// last word of it and which slice ("Break 5").
+juce::String pad_name(const Snapshot& s, unsigned kit) {
     const auto& pads = s.track().pads;
     const auto& pad = pads[kit];
     if (!pad.used()) return {};
@@ -1216,13 +1216,16 @@ juce::String pad_name(const Snapshot& s, unsigned kit, bool short_form) {
         if (words[k].containsAnyOf("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz")) { word = words[k]; break; }
     word = word.toLowerCase();
     word = word.substring(0, 1).toUpperCase() + word.substring(1);
-    if (short_form) { // the first letter and the next two consonants
-        juce::String brief = word.substring(0, 1);
-        for (int k = 1; k < word.length() && brief.length() < 3; ++k)
-            if (!juce::String("aeiou").containsChar(word[k])) brief += word[k];
-        word = brief;
-    }
     return word + " " + juce::String(index);
+}
+
+int cell_name(ui::Paint& p, const juce::String& name, float x, float bottom, float w, ui::Paint::Text style) {
+    constexpr float line = 13;
+    auto one = p.fit(name, style, w, ui::type::floor);
+    if (p.width(name, one) <= w || !name.containsChar(' ')) { p.text(name, x, bottom - line, w, line, one); return 1; }
+    auto lines = p.wrap(name, style, w, 2);
+    for (int k = 0; k < lines.size(); ++k) p.text(lines[k], x, bottom - float(lines.size() - k) * (line - 1), w, line, style);
+    return lines.size();
 }
 
 

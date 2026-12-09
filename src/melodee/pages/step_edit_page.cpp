@@ -49,7 +49,7 @@ juce::String key_name(const Snapshot& s, int key, bool with_name) {
     juce::String label = key_label(t, key);
     if (with_name && t.engine == EngineKind::Sampler && key >= int(sampler_first_note) && key <= int(sampler_last_key)) {
         unsigned kit = unsigned(key) - sampler_first_note;
-        if (t.pads[kit % sampler_pads].used()) label += " " + pad_name(s, kit % sampler_pads, true);
+        if (t.pads[kit % sampler_pads].used()) label += " " + pad_name(s, kit % sampler_pads);
     }
     return label;
 }
