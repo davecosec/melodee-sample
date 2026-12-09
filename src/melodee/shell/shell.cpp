@@ -621,7 +621,7 @@ void Shell::press(Button b, bool pressed) {
         else page.nudge(context_, 1);
         break;
     // The pads the tracks (Pad Bank held, a track move or copy): B2 MOVE, B3 COPY, B1 back (shell/pad_bank.h).
-    // Note Repeat on: B1-B3 are its rate (Shift: triplets), except on Arp and Chord.
+    // Note Repeat held (latched: on Roll and Step Edit's PLAY, shell/note_repeat.h): B1-B3 are its rate (Shift: triplets).
     case Button::TopLeft: case Button::TopMiddle: case Button::TopRight: {
         int key = b == Button::TopLeft ? 0 : b == Button::TopMiddle ? 1 : 2;
         if (levels_held_cards(*project_, ui)) { // 16 Levels held: its keys, by the type (shell/levels_keys.h); its release toggles nothing

@@ -1920,13 +1920,21 @@ const Preview previews[] {
          s.ui.page = PageId::Stage; s.ui.track = 0; s.ui.pad_bank = true; s.ui.erase = true;
          s.ui.ask = UiState::Ask::ClearTrack; s.ui.ask_target = 0;
      }},
-    {"repeat", [](Shell&, Snapshot& s) { // Note Repeat on, on Keys: 1/8, 1/16, 1/32 on B1-B3
-         s.ui.page = PageId::Keys; s.playing = true; s.project.tracks[0].repeat = true; s.project.tracks[0].repeat_rate = 4;
+    {"repeat", [](Shell& shell, Snapshot& s) { // Note Repeat latched on Roll: 1/8, 1/16, 1/32 on B1-B3
+         roll_bass(shell, s, 22, 60);
+         s.playing = true; s.project.tracks[s.ui.track].repeat = true; s.project.tracks[s.ui.track].repeat_rate = 4;
          s.ui.held_pads = 1u << 4;
      }},
-    {"repeattriplets", [](Shell&, Snapshot& s) { // and with Shift held: the triplets
-         s.ui.page = PageId::Keys; s.playing = true; s.project.tracks[0].repeat = true; s.project.tracks[0].repeat_rate = 5;
+    {"repeattriplets", [](Shell& shell, Snapshot& s) { // and with Shift held: the triplets
+         roll_bass(shell, s, 22, 60);
+         s.playing = true; s.project.tracks[s.ui.track].repeat = true; s.project.tracks[s.ui.track].repeat_rate = 5;
          s.ui.shift = true; s.ui.shift_used = true;
+     }},
+    {"repeatsamples", [](Shell&, Snapshot& s) { // Note Repeat latched on the browser: B1 stays BACK (the controls audit)
+         s.ui.page = PageId::Samples; s.ui.track = 3; s.playing = true; s.ui.files_cursor = 1; s.sample_root = "/media/card/Melodee/Samples";
+         s.files_folder = s.sample_root; s.files_top = false;
+         for (auto name : {"BREAK", "DRUM LOOP", "VOCAL"}) s.files.push_back({std::string("/media/card/Melodee/Samples/") + name + ".wav", name, 0, false});
+         s.project.tracks[3].repeat = true; s.project.tracks[3].repeat_rate = 4;
      }},
     {"undo", [](Shell&, Snapshot& s) { // Shift + Minus: what came back
          s.ui.page = PageId::Pads; s.ui.track = 3; s.sample = break_sample();
@@ -3245,8 +3253,8 @@ const Preview previews[] {
          step_edit_kit(shell, s);
          s.ui.page = PageId::Patterns; s.ui.sheet_open = true; s.ui.sheet_row = 1;
      }},
-    {"repeatrates", [](Shell&, Snapshot& s) { // Note Repeat on the kit's Pads at 1/64: B3 pressed again (dots under B1 and B3)
-         s.ui.page = PageId::Pads; s.ui.track = 3; s.playing = true;
+    {"repeatrates", [](Shell& shell, Snapshot& s) { // Note Repeat on the kit's Step Edit (PLAY) at 1/64: B3 pressed again (dots under B1 and B3)
+         step_edit_kit(shell, s); s.playing = true;
          s.project.tracks[3].repeat = true; s.project.tracks[3].repeat_rate = 8;
      }},
     {"stepslane", [](Shell& shell, Snapshot& s) { // Shift + K1 on the kit's Steps: the hat's lane loops over six steps of the bar's sixteen
@@ -3362,7 +3370,7 @@ int preview(const std::string& folder, const std::vector<std::string>& names) {
             ui::audit_text(nullptr);
             ui::audit_controls(nullptr);
             if (scale == 1) {
-                auto row = controls_row(snapshot->ui);
+                auto row = controls_row(snapshot->ui, snapshot->project.tracks[snapshot->ui.track % track_count].repeat);
                 row.keys_drawn = seen.keys_drawn;
                 for (size_t k = 0; k < 3; ++k) {
                     row.keys[k] = seen.keys[k].toStdString(); row.knobs[k] = seen.knobs[k].toStdString(); row.back[k] = seen.back[k];

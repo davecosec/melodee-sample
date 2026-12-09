@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 #pragma once
+#include "melodee/shell/note_repeat.h"
 #include "melodee/shell/ui_state.h"
 #include <array>
 #include <string>
@@ -16,6 +17,8 @@
 //          are the lanes it holds, in lane order.
 //   seq:   a page of the SEQ hub keeps its row: B1 SEQUENCES or PATTERNS, B2 ROLL, B3 MOTION, MOD, MACRO or none.
 //   mix:   a page of the MIX hub keeps its row: B1 MIXER, B2 empty, B3 FX. Loop and submix chains have their own row.
+//   repeat: Note Repeat latched (on, NOTE REPEAT not held) draws its rates (1/8, 1/16 ...) on B1-B3 only where the
+//          pads write notes (shell/note_repeat.h repeat_latched_page); elsewhere B1 keeps BACK or the hub's key.
 // The hub rows count only when nothing is over the page's own row (controls_overlay).
 namespace melodee {
 
@@ -24,6 +27,8 @@ struct ControlsRow {
     bool overlay = false; // controls_overlay(): a held key, Shift, a sheet, a question or the MENU over the page
     bool loop_chain = false; // a Looper loop's chain (or a mixer submix's) on the Rack page, not the MIX hub's
     bool keys_drawn = true;  // the frame drew a soft-key row (a full-screen sheet may not): the hub rules need one
+    bool repeat_latched = false; // Note Repeat on for the track and NOTE REPEAT not held (Melodee's rules, not the stock app's)
+    bool repeat_page = false;    // repeat_latched_page(): the rates may be drawn over the row
     std::array<std::string, 3> keys, knobs;
     std::array<bool, 3> back {};
 };
@@ -45,11 +50,14 @@ inline bool controls_mix_hub(PageId page) {
         || page == PageId::PadFx;
 }
 
-// The page and its state, from what the preview drew over (the labels come from ui::ControlsSeen).
-inline ControlsRow controls_row(const UiState& ui) {
+// The page and its state, from what the preview drew over (the labels come from ui::ControlsSeen). `repeat_on`: the
+// selected track's Note Repeat.
+inline ControlsRow controls_row(const UiState& ui, bool repeat_on = false) {
     ControlsRow row;
     row.page = ui.page;
     row.overlay = controls_overlay(ui);
+    row.repeat_latched = repeat_on && !ui.repeat_held && !stock_controls();
+    row.repeat_page = repeat_latched_page(ui);
     row.loop_chain = ui.page == PageId::Rack && (ui.fx_loop >= 0 || ui.fx_sub >= 0);
     return row;
 }
@@ -72,10 +80,14 @@ inline std::vector<std::string> controls_breaks(const ControlsRow& row) {
     }
     if (row.page != PageId::Motion && ((send >= 0 && bus >= 0 && send > bus) || (bus >= 0 && ret >= 0 && bus > ret) || (send >= 0 && ret >= 0 && send > ret)))
         out.push_back("sends: " + row.knobs[0] + " / " + row.knobs[1] + " / " + row.knobs[2]);
-    if (!row.overlay && row.keys_drawn && controls_seq_hub(row.page)
+    const bool rates = row.repeat_latched && row.repeat_page; // Note Repeat's rates over the row, as Shift's
+    if (row.repeat_latched && !row.repeat_page)
+        for (unsigned k = 0; k < 3; ++k)
+            if (row.keys[k].rfind("1/", 0) == 0) { out.push_back("repeat: " + row.keys[k] + " on B" + std::to_string(k + 1)); break; }
+    if (!row.overlay && !rates && row.keys_drawn && controls_seq_hub(row.page)
         && !(is(row.keys[0], {"SEQUENCES", "PATTERNS"}) && row.keys[1] == "ROLL" && is(row.keys[2], {"MOTION", "MOD", "MACRO", ""})))
         out.push_back("seq: " + row.keys[0] + " / " + row.keys[1] + " / " + row.keys[2]);
-    if (!row.overlay && row.keys_drawn && !row.loop_chain && controls_mix_hub(row.page)
+    if (!row.overlay && !rates && row.keys_drawn && !row.loop_chain && controls_mix_hub(row.page)
         && !(row.keys[0] == "MIXER" && row.keys[1].empty() && row.keys[2] == "FX"))
         out.push_back("mix: " + row.keys[0] + " / " + row.keys[1] + " / " + row.keys[2]);
     return out;

@@ -2470,15 +2470,25 @@ void parity_1c() {
     CHECK(arp_swing_ticks(4, 1, 75) == 12.0 && arp_swing_ticks(4, 2, 75) == 0 && arp_swing_ticks(5, 1, 75) == 0 && arp_swing_ticks(4, 1, 50) == 0);
     auto project = std::make_unique<Project>();
     UiState ui;
-    ui.page = PageId::Keys;
+    ui.page = PageId::Roll;
     CHECK(!repeat_keys(*project, ui));
     project->tracks[0].repeat = true;
-    CHECK(repeat_keys(*project, ui));
+    CHECK(repeat_keys(*project, ui)); // latched on Roll: the rates
+    ui.page = PageId::StepEdit; CHECK(repeat_keys(*project, ui)); // Step Edit, pads on PLAY
+    ui.step_pads = true; CHECK(!repeat_keys(*project, ui)); ui.step_pads = false; // pads on the steps: Step Edit's keys
     ui.page = PageId::Stage; // latched, Stage keeps its buttons; held, they are the rates
     CHECK(!repeat_keys(*project, ui));
     ui.repeat_held = true; CHECK(repeat_keys(*project, ui)); ui.repeat_held = false;
+    // Latched, a list page keeps BACK on B1 and a hub page its row; held, the rates come there too.
+    for (PageId page : {PageId::Samples, PageId::Project, PageId::SettingsPage, PageId::System, PageId::Patterns, PageId::Mixer,
+                        PageId::Motion, PageId::Plugins, PageId::Keys, PageId::Pads}) {
+        ui.page = page;
+        CHECK(!repeat_keys(*project, ui));
+        ui.repeat_held = true; CHECK(repeat_keys(*project, ui)); ui.repeat_held = false;
+    }
     ui.page = PageId::Song;
     CHECK(!repeat_keys(*project, ui)); // its own keys stay on Song
+    ui.repeat_held = true; CHECK(!repeat_keys(*project, ui)); ui.repeat_held = false;
     Arp arp; arp.top = int(sampler_last_key);
     arp.press(150, 90);
     int velocity = 0;
@@ -7627,7 +7637,7 @@ static void song_buttons() {
     ui.shift = false;
     project->tracks[2].repeat = true;
     CHECK(!repeat_keys(*project, ui));
-    ui.page = PageId::Patterns;
+    ui.page = PageId::Roll;
     CHECK(repeat_keys(*project, ui));
 }
 
@@ -10274,7 +10284,7 @@ void looper_chord_and_sheet() {
     // Note Repeat latched leaves the Looper's keys alone (its pads repeat nothing there).
     project->tracks[0].repeat = true; lp.track = 0;
     CHECK(!repeat_keys(*project, lp));
-    lp.page = PageId::Keys;
+    lp.page = PageId::Roll;
     CHECK(repeat_keys(*project, lp));
 }
 
@@ -13324,6 +13334,26 @@ void controls_audit() {
     CHECK(controls_breaks(bare).empty());
     ui = UiState {}; ui.page = PageId::Patterns; ui.sheet_open = true;
     CHECK(controls_overlay(ui));
+    // Note Repeat latched: its rates on B1-B3 only where the pads write notes (Roll, Step Edit PLAY).
+    ui = UiState {}; ui.page = PageId::Samples;
+    auto latched = controls_row(ui, true); latched.keys = {"1/8", "1/16", "1/32"};
+    auto lost = controls_breaks(latched);
+    CHECK(lost.size() == 1 && lost[0] == "repeat: 1/8 on B1");
+    latched.keys = {"BACK", "", "PREVIEW"}; latched.back[0] = true;
+    CHECK(controls_breaks(latched).empty());
+    ui.page = PageId::Patterns;
+    auto hub = controls_row(ui, true); hub.keys = {"1/8", "1/16", "1/32"};
+    auto hub_breaks = controls_breaks(hub);
+    CHECK(hub_breaks.size() == 2 && hub_breaks[0] == "repeat: 1/8 on B1" && hub_breaks[1] == "seq: 1/8 / 1/16 / 1/32");
+    ui.repeat_held = true; // held: the rates over any page
+    auto held = controls_row(ui, true); held.keys = {"1/8", "1/16", "1/32"};
+    CHECK(held.overlay && controls_breaks(held).empty());
+    ui = UiState {}; ui.page = PageId::Roll;
+    auto roll = controls_row(ui, true); roll.keys = {"1/8", "1/16", "1/32"};
+    CHECK(roll.repeat_page && controls_breaks(roll).empty());
+    ui.page = PageId::StepEdit; ui.step_pads = true;
+    auto steps = controls_row(ui, true); steps.keys = {"1/8", "1/16", "1/32"};
+    CHECK(!steps.repeat_page && controls_breaks(steps).size() == 1);
     std::puts("controls audit ok");
 }
 

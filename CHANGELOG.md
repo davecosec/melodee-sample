@@ -12,6 +12,7 @@ Changes in Melodee for the Akai MPC Sample. Install and update steps, and the no
 
 - **LOAD did not save the open project first**. With Autosave on, loading another project from the Project list lost the changes of the last 3 seconds, or the changes made while playing. **LOAD** now saves the open project first, as **NEW** does, and its card says **SAVES FIRST**. A project not saved yet says **CHANGES LOST**, and **LOAD** asks once more.
 - **Plug-in presets had no undo**. Loading a preset (Stage's **PRESETS**, the preset list, the preset knob, a plug-in's own screen) replaced the plug-in's sound and the edits made to it. Each preset load is now one undo step: **Undo** brings the sound back as it was, after the plug-in opens again. A program change received by MIDI is not an undo step.
+- **Latched Note Repeat took over B1-B3 on every page**. With Note Repeat latched, **B1**-**B3** picked its rate on the browser, Project, Settings, the mixer and Patterns, so **B1** no longer went back. Latched, **B1**-**B3** now pick the rate only on Roll and on Step Edit with the pads on PLAY. On other pages, hold **NOTE REPEAT** and press **B1**-**B3**.
 
 ## 0.13.2 (2026-12-08)
 
