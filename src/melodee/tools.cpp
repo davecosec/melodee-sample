@@ -1221,6 +1221,11 @@ const Preview previews[] {
          s.ui.menu = menu_go_view; s.ui.menu_tile = 8;
          s.machine.render_load = 0.31f; s.machine.track_load[2] = 0.08f; // CPU and the track's share (since the mixer)
      }},
+    {"menuunsaved", [](Shell&, Snapshot& s) { // GO with changes not on the card: PROJECT's amber edge and dot (D6-B)
+         s.ui.page = PageId::Scenes; s.ui.track = 2; s.playing = true;
+         s.ui.menu = menu_go_view; s.ui.menu_tile = 8; s.dirty = true;
+         s.machine.render_load = 0.31f; s.machine.track_load[2] = 0.08f;
+     }},
     {"menumixer", [](Shell&, Snapshot& s) { // HERE on the mixer: the track's jobs
          s.ui.page = PageId::Mixer; s.ui.track = 2; s.playing = true;
          s.ui.menu = menu_here_view; s.ui.menu_row = 0;

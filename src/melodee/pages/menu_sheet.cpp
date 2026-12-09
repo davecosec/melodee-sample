@@ -110,8 +110,10 @@ void draw_menu(Paint& p, const Snapshot& s) {
         bool on = pad == lit;
         if (!menu_tile_shown(ui, pad) || (ui.lesson && pad != 15)) { p.fill(x, y, tw, th, colour::quiet, 4); continue; } // Basic leaves it out, or a lesson runs: its pad stays empty
         p.fill(x, y, tw, th, on ? colour::raised : colour::panel, 4);
-        if (on) p.ring(x, y, tw, th, c, 4, 1.2f);
+        const bool unsaved = places[pad].page == PageId::Project && s.dirty; // D6-B: changes not on the card yet
+        if (on || unsaved) p.ring(x, y, tw, th, unsaved ? colour::amber : c, 4, 1.2f);
         icon(p, place_icon(pad), x + 5, y + 5, 12, c, 1.4f);
+        if (unsaved) p.circle(x + 23, y + 11, 2.5f, colour::amber);
         p.text(juce::String(pad + 1), x + tw - 24, y + 3, 19, 13, plain(colour::dim, type::small, Weight::Medium), juce::Justification::centredRight);
         juce::String name(ui.lesson && pad == 15 ? "LEAVE" : places[pad].name); // a lesson: its way out
         p.text(name, x + 5, y + 20, tw - 8, 13, p.fit(name, caps_text(on ? colour::text : colour::sec), tw - 8, type::floor));

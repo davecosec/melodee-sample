@@ -32,6 +32,8 @@ own the first time: **Project 1**, **Project 2** and so on.
 - An MPC project you open is not saved in the background. Press **B1**
   (**SAVE AS**) to give it a file of its own.
 - **B1** (**SAVE**) saves at once, without waiting for the background save.
+- With MENU open (**GO**), the **PROJECT** tile has an amber edge and dot
+  while the project has unsaved changes.
 - The Exit screen saves before it powers off or leaves.
 - **NEW** and **LOAD** of another project save the open project first
   (**SAVES FIRST**). A project not saved yet says **CHANGES LOST**, and
