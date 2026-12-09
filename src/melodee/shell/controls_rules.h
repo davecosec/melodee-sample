@@ -20,6 +20,13 @@
 //   repeat: Note Repeat latched (on, NOTE REPEAT not held) draws its rates (1/8, 1/16 ...) on B1-B3 only where the
 //          pads write notes (shell/note_repeat.h repeat_latched_page); elsewhere B1 keeps BACK or the hub's key.
 // The hub rows count only when nothing is over the page's own row (controls_overlay).
+// Same idea, same knob ((b) step 7, 2026-12-09), the stock profile's own pages aside where it words them otherwise:
+//   knob:  START is K1 and END K2 (Trim, Chop, the browser's trim sheet, an audio clip; ZOOM START / ZOOM END too);
+//          Q is K2 (Patterns, Seq held, Time Correct: "Q" or "A2 Q", not a plug-in's "Low Q"); RATIO is K2 (the
+//          strip COMP and the Compressor insert, THRESH / AMOUNT on K1); where CUTOFF and RESO both show, CUTOFF
+//          K1, RESO K2 and K3 TYPE or nothing (the filter cards; Motion's lanes keep lane order).
+//   key:   PREVIEW is B2 (Chop, Samples).
+//   word:  a level is LEVEL, not VOLUME (the stock profile prints VOLUME); what records is SOURCE, not INPUT.
 //
 // Once a run, every engine's Stage table as the profile gives it (shell/stage_map.h stage_table), stage_table_breaks:
 //   stage: FX is on B3 (where the sound goes); FILTER and FILT ENV are under one key, FILT ENV just after FILTER; a
@@ -38,6 +45,8 @@ struct ControlsRow {
     bool keys_drawn = true;  // the frame drew a soft-key row (a full-screen sheet may not): the hub rules need one
     bool repeat_latched = false; // Note Repeat on for the track and NOTE REPEAT not held (Melodee's rules, not the stock app's)
     bool repeat_page = false;    // repeat_latched_page(): the rates may be drawn over the row
+    bool stock_words = false;    // stock_volume_word(): VOLUME as the stock app prints it
+    bool stock_preview = false;  // stock_browser(): the stock browser's PREVIEW on B3
     std::array<std::string, 3> keys, knobs;
     std::array<bool, 3> back {};
 };
@@ -68,6 +77,8 @@ inline ControlsRow controls_row(const UiState& ui, bool repeat_on = false) {
     row.repeat_latched = repeat_on && !ui.repeat_held && !stock_controls();
     row.repeat_page = repeat_latched_page(ui);
     row.loop_chain = ui.page == PageId::Rack && (ui.fx_loop >= 0 || ui.fx_sub >= 0);
+    row.stock_words = stock_volume_word();
+    row.stock_preview = stock_browser();
     return row;
 }
 
@@ -99,6 +110,32 @@ inline std::vector<std::string> controls_breaks(const ControlsRow& row) {
     if (!row.overlay && !rates && row.keys_drawn && !row.loop_chain && controls_mix_hub(row.page)
         && !(row.keys[0] == "MIXER" && row.keys[1].empty() && row.keys[2] == "FX"))
         out.push_back("mix: " + row.keys[0] + " / " + row.keys[1] + " / " + row.keys[2]);
+    // Same idea, same knob: a label on another pot than its own, a word the rules give another.
+    auto quantize = [](const std::string& l) { // "Q" or a pattern's "A2 Q" / "H16 Q"
+        if (l == "Q") return true;
+        if (l.size() < 4 || l.size() > 5 || l[0] < 'A' || l[0] > 'H' || l.compare(l.size() - 2, 2, " Q") != 0) return false;
+        for (size_t i = 1; i + 2 < l.size(); ++i) if (l[i] < '0' || l[i] > '9') return false;
+        return true;
+    };
+    const std::array<std::string, 3> pots {"K1", "K2", "K3"};
+    bool cutoff = false, reso = false;
+    for (unsigned k = 0; k < 3; ++k) {
+        const auto& l = row.knobs[k];
+        const auto on = [&](unsigned want, const char* what) { if (k != want) out.push_back("knob: " + std::string(what) + " on " + pots[k]); };
+        if (l == "START" || l == "ZOOM START") on(0, "START");
+        if (l == "END" || l == "ZOOM END") on(1, "END");
+        if (quantize(l)) on(1, "Q");
+        if (l == "RATIO") on(1, "RATIO");
+        if (l == "THRESH" && is(row.knobs[1], {"RATIO"})) on(0, "THRESH");
+        cutoff |= l == "CUTOFF"; reso |= l == "RESO";
+        if (!row.stock_words && (l == "VOLUME" || l == "KIT VOLUME")) out.push_back("word: " + l + " on " + pots[k] + " (LEVEL)");
+        if (l == "INPUT") out.push_back("word: INPUT on " + pots[k] + " (SOURCE)");
+    }
+    if (cutoff && reso && row.page != PageId::Motion
+        && !(row.knobs[0] == "CUTOFF" && row.knobs[1] == "RESO" && is(row.knobs[2], {"TYPE", ""})))
+        out.push_back("knob: " + row.knobs[0] + " / " + row.knobs[1] + " / " + row.knobs[2] + " (CUTOFF / RESO / TYPE)");
+    for (unsigned k = 0; k < 3; ++k)
+        if (row.keys[k] == "PREVIEW" && k != (row.stock_preview ? 2u : 1u)) out.push_back("key: PREVIEW on B" + std::to_string(k + 1));
     return out;
 }
 

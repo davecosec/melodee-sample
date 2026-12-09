@@ -13607,7 +13607,7 @@ void controls_audit() {
     auto latched = controls_row(ui, true); latched.keys = {"1/8", "1/16", "1/32"};
     auto lost = controls_breaks(latched);
     CHECK(lost.size() == 1 && lost[0] == "repeat: 1/8 on B1");
-    latched.keys = {"BACK", "", "PREVIEW"}; latched.back[0] = true;
+    latched.keys = {"BACK", "PREVIEW", "INTERNAL"}; latched.back[0] = true;
     CHECK(controls_breaks(latched).empty());
     ui.page = PageId::Patterns;
     auto hub = controls_row(ui, true); hub.keys = {"1/8", "1/16", "1/32"};
@@ -13622,6 +13622,45 @@ void controls_audit() {
     ui.page = PageId::StepEdit; ui.set_step_pads(true);
     auto steps = controls_row(ui, true); steps.keys = {"1/8", "1/16", "1/32"};
     CHECK(!steps.repeat_page && controls_breaks(steps).size() == 1);
+    // Same idea, same knob ((b) step 7): START K1 / END K2, Q and RATIO on K2, the filter cards in one order,
+    // PREVIEW on B2, LEVEL and SOURCE as the words.
+    CHECK(controls_breaks(row(PageId::Stage, {"", "", ""}, {"START", "END", "LEVEL"})).empty());
+    auto clip = controls_breaks(row(PageId::Stage, {"", "", ""}, {"LEVEL", "START", "END"}));
+    CHECK(clip.size() == 2 && clip[0] == "knob: START on K2" && clip[1] == "knob: END on K3");
+    CHECK(controls_breaks(row(PageId::Stage, {"", "", ""}, {"ZOOM START", "ZOOM END", "ZOOM LOOP"})).empty());
+    CHECK(controls_breaks(row(PageId::TimeCorrect, {"APPLY", "GROOVE", "QUANTIZE"}, {"STRENGTH", "A2 Q", "A2 SWING"})).empty());
+    auto q = controls_breaks(row(PageId::TimeCorrect, {"APPLY", "GROOVE", "QUANTIZE"}, {"H16 Q", "STRENGTH", "H16 SWING"}));
+    CHECK(q.size() == 1 && q[0] == "knob: Q on K1");
+    CHECK(controls_breaks(row(PageId::Stage, {"", "", ""}, {"Low Freq", "Low Gain", "Low Q"})).empty()); // a plug-in's own
+    CHECK(controls_breaks(row(PageId::Rack, {"MIXER", "", "FX"}, {"THRESH", "RATIO", "ATTACK"})).empty());
+    auto ratio = controls_breaks(row(PageId::Rack, {"MIXER", "", "FX"}, {"RATIO", "THRESH", "MAKEUP"}));
+    CHECK(ratio.size() == 1 && ratio[0] == "knob: RATIO on K1");
+    CHECK(controls_breaks(row(PageId::Stage, {"", "", ""}, {"CUTOFF", "RESO", "TYPE"})).empty());
+    CHECK(controls_breaks(row(PageId::Motion, {"SEQUENCES", "ROLL", "MOTION"}, {"RESO", "CUTOFF", ""})).empty()); // lanes
+    CHECK(controls_breaks(row(PageId::Stage, {"", "", ""}, {"TYPE", "CUTOFF", "RESO"})).size() == 1);
+    CHECK(controls_breaks(row(PageId::Stage, {"", "", ""}, {"TYPE", "VOICING", "INVERT"})).empty()); // a chord's TYPE
+    auto preview = controls_breaks(row(PageId::Samples, {"BACK", "CARD", "PREVIEW"}));
+    CHECK(preview.size() == 1 && preview[0] == "key: PREVIEW on B3");
+    auto words = controls_breaks(row(PageId::Stage, {"", "", ""}, {"VOLUME", "KIT VOLUME", "INPUT"}));
+    CHECK(words.size() == 3 && words[0] == "word: VOLUME on K1 (LEVEL)" && words[2] == "word: INPUT on K3 (SOURCE)");
+    auto stock = row(PageId::Samples, {"BACK", "CARD", "PREVIEW"}, {"VOLUME", "", ""});
+    stock.stock_words = stock.stock_preview = true; // the stock profile prints VOLUME, its browser's PREVIEW on B3
+    CHECK(controls_breaks(stock).empty());
+    // One type vocabulary for the filter cards: the Filter insert's and the kit filter's types are a pad filter's names.
+    auto pad_type = [](const char* name) {
+        for (unsigned f = 0; f < pad_filter_count; ++f) if (std::string(pad_filter_name(PadFilter(f))) == name) return true;
+        return false;
+    };
+    const auto& filter = effect_info(EffectKind::Filter).params[2];
+    CHECK(std::string(filter.label) == "TYPE" && filter.choices);
+    for (int v = filter.min; v <= filter.max; ++v) CHECK(pad_type(filter.choices[v]));
+    const auto& kit = engine_info(EngineKind::Sampler);
+    unsigned kit_types = 0;
+    for (unsigned n = 0; n < kit.param_count; ++n)
+        if (std::string(kit.params[n].label) == "TYPE" && kit.params[n].choices)
+            for (int v = kit.params[n].min; v <= kit.params[n].max; ++v, ++kit_types) CHECK(pad_type(kit.params[n].choices[v]));
+    CHECK(kit_types == 3);
+    CHECK(show(effect_info(EffectKind::Compressor).params[1], 4).value == "4:1"); // RATIO as the strip COMP writes it
     std::puts("controls audit ok");
 }
 
