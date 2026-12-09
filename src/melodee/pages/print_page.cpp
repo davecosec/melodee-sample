@@ -16,6 +16,7 @@
 // thaws), as does B3 with no pattern lit (it reads UNFREEZE then).
 #include "melodee/pages/common.h"
 #include "melodee/pages/pages.h"
+#include "melodee/shell/pattern_name.h"
 #include <cmath>
 
 namespace melodee {
@@ -122,7 +123,7 @@ void draw(Paint& p, const Snapshot& s) {
             block(p, x, y, w, "SPEED", juce::String::fromUTF8("\xe2\x80\x94"), "", colour::dim);
             block(p, x, y + 44, w, "LEFT", juce::String::fromUTF8("\xe2\x80\x94"), "", colour::dim);
         }
-        juce::String now = ours && job.pattern >= 0 ? "P" + juce::String(job.pattern + 1) : juce::String(ours ? "MAPPING" : "WAITING");
+        juce::String now = ours && job.pattern >= 0 ? juce::String(pattern_name(unsigned(job.pattern))) : juce::String(ours ? "MAPPING" : "WAITING");
         p.text(now, x, y + 92, w, 12, caps_text(colour::mid));
         float by = y + 108, bw = w;
         p.fill(x, by, bw, 6, colour::quiet, 3);

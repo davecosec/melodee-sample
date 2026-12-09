@@ -19,6 +19,7 @@
 #include "melodee/shell/update.h"
 #include "melodee/ui/app_look.h"
 #include "melodee/ui/widgets.h"
+#include "melodee/shell/pattern_name.h"
 #include <algorithm>
 #include <cstring>
 
@@ -196,7 +197,7 @@ void draw_notice(Paint& p, const Snapshot& s) {
     if (!copying && s.ui.captured_at && s.now - s.ui.captured_at < 3000) { // Capture (capture C): what landed, and the undo keys
         p.fill(0, zone::header_y, zone::width, zone::header_h, colour::bg);
         Header h = header_of(s);
-        h.left.push_back(chip(Icon::Check, "P" + juce::String(s.ui.captured_pattern + 1), colour_of(s)));
+        h.left.push_back(chip(Icon::Check, juce::String(pattern_name(s.ui.captured_pattern)), colour_of(s)));
         if (s.ui.captured_tracks > 1) h.left.push_back(pill("+" + juce::String(s.ui.captured_tracks - 1), colour::text)); // roadmap P5: other tracks too
         h.left.push_back(pill(Icon::Undo, juce::String::fromUTF8("SHIFT \xe2\x88\x92")));
         h.right.push_back(tag_of(s, s.ui.track));
@@ -209,7 +210,7 @@ void draw_notice(Paint& p, const Snapshot& s) {
         char label[4]; pad_label(unsigned(std::max<int>(s.ui.copy_from, 0)), label);
         text = s.ui.copy_from < 0 ? juce::String("Copy: pick a pad") : "Copy " + juce::String(label) + ": pick where";
     } else if (s.ui.copying == UiState::Copying::Patterns) {
-        text = s.ui.copy_from < 0 ? juce::String("Copy: pick a pattern") : "Copy P" + juce::String(s.ui.copy_from + 1) + ": pick where";
+        text = s.ui.copy_from < 0 ? juce::String("Copy: pick a pattern") : "Copy " + juce::String(pattern_name(unsigned(s.ui.copy_from))) + ": pick where";
     } else if (s.ui.copying == UiState::Copying::Scenes) {
         text = s.ui.copy_from < 0 ? juce::String("Copy: pick a sequence") : "Copy SEQ " + juce::String(s.ui.copy_from + 1) + ": pick where";
     } else if (s.ui.copying == UiState::Copying::Tracks) {

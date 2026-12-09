@@ -7,6 +7,7 @@
 // that pattern may change after).
 #include "melodee/shell/context.h"
 #include "melodee/model/step_order.h"
+#include "melodee/shell/pattern_name.h"
 #include <algorithm>
 
 namespace melodee {
@@ -27,8 +28,8 @@ void Context::set_feel(Binding::Kind kind, int value) {
         if (!from) { f.groove_offsets.clear(); f.groove_levels.clear(); break; }
         const auto& source = patterns.at[unsigned(from - 1) / pattern_count][unsigned(from - 1) % pattern_count];
         groove_of(source, f);
-        if (f.groove_offsets.empty()) notice("Groove: no notes in T" + std::to_string((from - 1) / int(pattern_count) + 1) + " P" +
-                                             std::to_string((from - 1) % int(pattern_count) + 1));
+        if (f.groove_offsets.empty()) notice("Groove: no notes in T" + std::to_string((from - 1) / int(pattern_count) + 1) + " " +
+                                             pattern_name(unsigned(from - 1)));
         break;
     }
     default: return;

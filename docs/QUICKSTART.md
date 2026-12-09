@@ -170,8 +170,8 @@ To chop a sample into slices, press **CHOP**. See [Chop](guide/kits-and-sampling
 
 1. Press **SEQ** to open **Patterns**. If Roll or Motion opens instead,
    press **B1** (**PATTERNS**). The selected track's patterns of bank A are
-   laid out as the pads: pad 1 bottom left is **P1**. A new track is on
-   **P1**. On Patterns, a pad launches its pattern on the selected track.
+   laid out as the pads: pad 1 bottom left is **A1** (bank A, pad 1). A new
+   track is on **A1**. On Patterns, a pad launches its pattern on the selected track.
    It does not play the kit.
 2. Use **K1** to set the pattern length in bars, **K2** the grid (Q) and
    **K3** the swing of the selected track's pattern (50 % is straight). The

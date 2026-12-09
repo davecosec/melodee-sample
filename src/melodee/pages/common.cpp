@@ -41,6 +41,7 @@
 #include "melodee/shell/stage_map.h"
 #include "melodee/shell/sample_mode.h"
 #include "melodee/shell/input_route.h"
+#include "melodee/shell/pattern_name.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -118,7 +119,7 @@ ui::HeaderItem bank_pill(const Snapshot& s) {
 ui::HeaderItem edit_pattern_chip(const Snapshot& s) {
     unsigned edited = s.track().pattern % pattern_count;
     bool apart = s.playing && s.playing_patterns[s.ui.track % track_count] % pattern_count != edited;
-    return ui::chip(ui::Icon::Pattern, "P" + juce::String(edited + 1), apart ? ui::colour::amber : colour_of(s));
+    return ui::chip(ui::Icon::Pattern, juce::String(pattern_name(edited)), apart ? ui::colour::amber : colour_of(s));
 }
 
 ui::HeaderItem tag_of(const Snapshot& s, unsigned track) {
@@ -302,7 +303,7 @@ void describe_card(const Snapshot& s, const Binding& b, ui::KnobCard& c) {
         break;
     case Kind::FeelStrength: c.label = "STRENGTH"; c.value = juce::String(b.value); c.unit = "%"; break; // a pattern's feel (roadmap P1)
     case Kind::FeelSwing: { // the pattern's swing (D2-A), named for it as its LENGTH and Q are
-        juce::String which = "P" + juce::String(s.track().pattern % pattern_count + 1) + " ";
+        juce::String which = juce::String(pattern_name(s.track().pattern)) + " ";
         c.label = which + "SWING"; c.label_mixed = which + "Swing"; c.value = juce::String(b.value); c.unit = "%";
         break;
     }
@@ -311,7 +312,7 @@ void describe_card(const Snapshot& s, const Binding& b, ui::KnobCard& c) {
     case Kind::GrooveFrom: // a groove taken from track T's pattern P
         c.label = "GROOVE";
         c.value = b.value <= 0 ? juce::String("Off")
-                               : "T" + juce::String((b.value - 1) / int(pattern_count) + 1) + " P" + juce::String((b.value - 1) % int(pattern_count) + 1);
+                               : "T" + juce::String((b.value - 1) / int(pattern_count) + 1) + " " + juce::String(pattern_name(unsigned(b.value - 1)));
         break;
     case Kind::GrooveAmount: c.label = "AMOUNT"; c.value = juce::String(b.value); c.unit = "%"; break;
     case Kind::EuclidHits: c.label = "HITS"; c.value = juce::String(b.value); c.unit = "of " + juce::String(b.max); break; // generators (roadmap P1)
@@ -360,7 +361,7 @@ void describe_card(const Snapshot& s, const Binding& b, ui::KnobCard& c) {
     case Kind::PatternProgram: { // the pattern in hand's own program, as PROGRAM shows one
         const auto& p = engine_info(EngineKind::Midi).params[midi_track::PatternProgram0];
         auto shown = show(p, b.value);
-        c.label = "P" + juce::String(track.pattern % pattern_count + 1) + " PROG"; c.value = shown.value; c.unit = shown.unit;
+        c.label = juce::String(pattern_name(track.pattern)) + " PROG"; c.value = shown.value; c.unit = shown.unit;
         c.fill = gauge_of(p, b.value);
         break;
     }
@@ -437,8 +438,8 @@ void describe_card(const Snapshot& s, const Binding& b, ui::KnobCard& c) {
         break;
     case Kind::PatternSteps: case Kind::PatternLength: { // by the bar; a length not whole bars in sixteenths (issue 27), else steps of Q
         unsigned bar = std::max(s.project.bar_ticks(s.track().pattern), 1u);
-        juce::String which = "P" + juce::String(s.track().pattern % pattern_count + 1) + " "; // the pattern it belongs to
-        c.label = which + "LENGTH"; c.label_mixed = which + "Length"; // mixed case where capitals don't fit (P128)
+        juce::String which = juce::String(pattern_name(s.track().pattern)) + " "; // the pattern it belongs to
+        c.label = which + "LENGTH"; c.label_mixed = which + "Length"; // mixed case where capitals don't fit (H16)
         if (s.ui.free_growing) { // Free length: the bars the take has reached, growing (shell/free_length.h)
             unsigned bars = s.position / bar + 1;
             c.label = which + "FREE"; c.label_mixed = which + "Free";
@@ -459,12 +460,12 @@ void describe_card(const Snapshot& s, const Binding& b, ui::KnobCard& c) {
         c.value = juce::String(bars); c.unit = bars == 1 ? "bar" : "bars";
         break;
     }
-    case Kind::Division: c.label = "P" + juce::String(s.track().pattern % pattern_count + 1) + " Q"; c.value = division_name(Division(b.value)); break;
+    case Kind::Division: c.label = juce::String(pattern_name(s.track().pattern)) + " Q"; c.value = division_name(Division(b.value)); break;
     case Kind::TimeSignature: {
         auto sig = time_signatures[unsigned(b.value) % time_signature_count];
         c.label = "TIME SIG";
         if (s.project.seq_tempo) { // issue 93: the pattern in hand's own
-            juce::String which = "P" + juce::String(s.track().pattern % pattern_count + 1) + " ";
+            juce::String which = juce::String(pattern_name(s.track().pattern)) + " ";
             c.label = which + "TIME SIG"; c.label_mixed = which + "Time sig";
         }
         c.value = juce::String(sig.beats) + "/" + juce::String(sig.unit);
@@ -1000,7 +1001,7 @@ void describe_card(const Snapshot& s, const Binding& b, ui::KnobCard& c) {
         std::snprintf(text, sizeof(text), "%02d", b.value + 1);
         c.label = "TRACK"; c.value = text;
         break;
-    case Kind::TrackPattern: c.label = "PATTERN"; c.value = "P" + juce::String(b.value + 1); break;
+    case Kind::TrackPattern: c.label = "PATTERN"; c.value = juce::String(pattern_name(unsigned(b.value))); break;
     case Kind::None: break;
     }
 }

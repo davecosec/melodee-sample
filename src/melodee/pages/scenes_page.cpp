@@ -22,6 +22,7 @@
 #include "melodee/shell/features.h"
 #include "melodee/shell/sequences.h"
 #include "melodee/ui/widgets.h"
+#include "melodee/shell/pattern_name.h"
 #include <algorithm>
 
 namespace melodee {
@@ -35,7 +36,7 @@ juce::String tempo_text(unsigned tenths) {
 // The follow action as glyphs: "NEXT", "→ 4 BARS", the second on its odds under it.
 void draw_follow(Paint& p, const Snapshot& s, float x, float y, float w, juce::Colour c) {
     const auto& f = s.pattern.follow;
-    p.text("T" + juce::String(s.ui.track % track_count + 1) + " P" + juce::String(s.track().pattern % pattern_count + 1), x, y, w, 12,
+    p.text("T" + juce::String(s.ui.track % track_count + 1) + " " + juce::String(pattern_name(s.track().pattern)), x, y, w, 12,
            caps_text(colour::mid));
     if (!f.on()) {
         icon(p, Icon::Loop, x, y + 16, 12, colour::dim, 1.3f); // it plays on

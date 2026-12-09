@@ -15,6 +15,7 @@
 #include "melodee/shell/context.h"
 #include "melodee/engine/engine_host.h"
 #include "melodee/shell/sequences.h"
+#include "melodee/shell/pattern_name.h"
 #include <algorithm>
 #include <string>
 
@@ -36,7 +37,7 @@ void Context::chain_add(unsigned pattern) {
     tr.chain[tr.chain_count++] = uint8_t(pattern % pattern_count);
     bool sequences = chain_lead == int(ui.track % track_count);
     std::string shown = sequences ? "SEQ " : "";
-    for (unsigned n = 0; n < tr.chain_count && n < 4; ++n) shown += (n ? " > " : "") + std::string(sequences ? "" : "P") + std::to_string(tr.chain[n] + 1);
+    for (unsigned n = 0; n < tr.chain_count && n < 4; ++n) shown += (n ? " > " : "") + (sequences ? std::to_string(tr.chain[n] + 1) : pattern_name(tr.chain[n]));
     if (tr.chain_count > 4) shown += " +" + std::to_string(tr.chain_count - 4);
     notice("Chain " + shown);
     dirty = true;

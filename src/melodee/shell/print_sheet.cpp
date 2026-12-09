@@ -6,6 +6,7 @@
 #include "melodee/shell/ask.h"
 #include "melodee/shell/context.h"
 #include "melodee/shell/print_engine.h"
+#include "melodee/shell/pattern_name.h"
 #include <cstring>
 #include <string>
 
@@ -13,7 +14,6 @@ namespace melodee {
 
 namespace {
 std::string track_word(unsigned t) { return "Track " + std::to_string(t % track_count + 1); }
-std::string pattern_word(unsigned p) { return "P" + std::to_string(p % pattern_count + 1); } // as the Seq layer names them
 
 // Every pattern of track `t` holding notes, a bit each.
 std::array<uint64_t, (pattern_count + 63) / 64> with_notes(const PatternBank& bank, unsigned t) {
@@ -115,7 +115,7 @@ void Context::print_sheet_pad(unsigned pad) {
     auto& sheet = ui.print_sheet;
     if (sheet.printing) return;
     unsigned p = ui.pad_pattern(pad);
-    if (patterns.at[sheet.track % track_count][p].empty()) { notice(pattern_word(p) + " is empty"); return; }
+    if (patterns.at[sheet.track % track_count][p].empty()) { notice(pattern_name(p) + " is empty"); return; }
     sheet.pick(p, !sheet.picked(p));
 }
 
@@ -202,7 +202,7 @@ void Context::seq_print_start() {
 void Context::seq_print_pad(unsigned pad) {
     const unsigned t = ui.track % track_count, p = ui.pad_pattern(pad);
     ui.seq_used = true;
-    if (patterns.at[t][p].empty()) { notice(pattern_word(p) + " is empty"); return; }
+    if (patterns.at[t][p].empty()) { notice(pattern_name(p) + " is empty"); return; }
     uint64_t bit = uint64_t(1) << (p % 64);
     ui.seq_frozen[p / 64] ^= bit;
 }

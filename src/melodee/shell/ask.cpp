@@ -13,6 +13,7 @@
 #include "melodee/shell/stock_song.h"
 #include "melodee/shell/track_copy.h"
 #include "melodee/shell/update.h"
+#include "melodee/shell/pattern_name.h"
 #include <algorithm>
 
 namespace melodee {
@@ -44,7 +45,7 @@ void do_asked(Context& c, UiState::Ask kind) {
     else if (kind == UiState::Ask::ClearPattern) { // Seq held + Erase + pad: that pattern of the selected track
         unsigned n = unsigned(ui.ask_target) % pattern_count;
         c.edit_pattern(ui.track, n, "Clear pattern", [&] { c.clear_pattern(ui.track, n); });
-        c.notice("P" + std::to_string(n + 1) + " cleared");
+        c.notice(pattern_name(n) + " cleared");
     } else if (kind == UiState::Ask::ErasePunches) c.erase_punches(); // Erase + KEEP on Pad FX (pad-fx C)
     else if (kind == UiState::Ask::ClearTrack) clear_track(c, unsigned(ui.ask_target)); // Pad Bank held + Erase + pad
     else if (kind == UiState::Ask::DeleteFile) delete_asked(c);    // shell/delete_jobs.h: Erase in a browser
@@ -94,7 +95,7 @@ std::string gone_text(Context& c, UiState::Ask kind, int target) {
     }
     case UiState::Ask::EraseLane:
         return lane_name(t, target, &c.project) + " \xc2\xb7 " + count(c.pattern().lane_points(lane_param(target), lane_pad(target)), "move", "moves");
-    case UiState::Ask::ClearPattern: return "P" + std::to_string(unsigned(target) % pattern_count + 1) + " cleared";
+    case UiState::Ask::ClearPattern: return pattern_name(unsigned(target)) + " cleared";
     case UiState::Ask::ErasePunches: return count(unsigned(c.pattern().punches.size()), "punch", "punches");
     case UiState::Ask::ClearTrack: return "Track " + std::to_string(unsigned(target) % track_count + 1) + " cleared";
     default: return {};
@@ -161,7 +162,7 @@ std::string ask_title(const Project& project, const UiState& ui) {
     case UiState::Ask::TakeCardBack: return "Eject anyway?";
     case UiState::Ask::ClearLoop: return "Clear L" + std::to_string(ui.ask_target + 1) + "?";
     case UiState::Ask::LooperOff: return "Turn the Looper off?";
-    case UiState::Ask::ClearPattern: return "Clear P" + std::to_string(ui.ask_target % pattern_count + 1) + " of track " + std::to_string(ui.track % track_count + 1) + "?";
+    case UiState::Ask::ClearPattern: return "Clear " + pattern_name(ui.ask_target) + " of track " + std::to_string(ui.track % track_count + 1) + "?";
     case UiState::Ask::ErasePunches: return "Erase kept punches?";
     case UiState::Ask::ClearTrack: return "Clear track " + std::to_string(ui.ask_target % track_count + 1) + "?";
     case UiState::Ask::InstallUpdate: return std::string("Update to ") + ui.update.version + "?";
@@ -182,7 +183,7 @@ std::string ask_title(const Project& project, const UiState& ui) {
 
 std::string ask_detail(const Project& project, const UiState& ui, const Pattern& pattern) {
     const auto& t = project.tracks[ui.track % track_count];
-    std::string where = " in P" + std::to_string(t.pattern % pattern_count + 1);
+    std::string where = " in " + pattern_name(t.pattern);
     unsigned count = 0;
     if (ui.ask == UiState::Ask::EraseKeyEvents) {
         for (const auto& e : pattern.events) count += e.key == ui.ask_target;

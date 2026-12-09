@@ -26,7 +26,7 @@ as MIDI passes.
 | Send program change | On or off. On: when you pick a preset on a plug-in track, it goes out as a program change. See [Send program changes](#send-program-changes). |
 | Remote channel | Off or 1–16: the channel of the Remote CCs |
 | Remote track CC | Selects a track. Value 0 is track 1. Default CC 102. |
-| Remote pattern CC | Launches a pattern on the selected track. Value 0 is A01. Default CC 103. |
+| Remote pattern CC | Launches a pattern on the selected track. Value 0 is A1. Default CC 103. |
 | Remote sequence CC | Launches a sequence. Value 0 is the first sequence. Default CC 104. |
 | Remote play CC | Off or a CC: a press plays, and stops while playing. See [Example 7](#example-7-start-and-stop-with-a-foot-pedal). |
 | Remote record CC | Off or a CC: a press does what **SEQ RECORD** does |
@@ -167,7 +167,7 @@ screen. Option names can differ between versions of MIDI Control Center.
 | MiniLab 3 control | Set it to send | In Melodee |
 | --- | --- | --- |
 | Fader 1 | CC 102, channel 16, range 0–15 | Selects tracks 1–16 |
-| Pads 1–8, bank A | CC 103, channel 16, values 0–7 | Launches patterns A01–A08 on the selected track |
+| Pads 1–8, bank A | CC 103, channel 16, values 0–7 | Launches patterns A1–A8 on the selected track |
 | Pads 1–8, bank B | CC 104, channel 16, values 0–7 | Launches sequences 1–8 |
 
 1. In Melodee, set **Remote channel** to **16**. **Remote track CC**,

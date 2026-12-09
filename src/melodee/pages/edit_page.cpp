@@ -15,6 +15,7 @@
 #include "melodee/pages/pages.h"
 #include "melodee/shell/midi_track_jobs.h"
 #include "melodee/ui/widgets.h"
+#include "melodee/shell/pattern_name.h"
 #include <algorithm>
 #include <cmath>
 #include <complex>
@@ -59,7 +60,7 @@ void bars_picture(Paint& p, const Snapshot& s, const EditPage& page) {
             if (s.track().engine == EngineKind::Midi) { // a slot by what it sends; this pattern's program (roadmap P4)
                 if (midi_track::is_cc(id)) label = midi_track::slot_label(v[size_t(midi_track::slot_address(id - midi_track::Cc1))]);
                 else if (midi_track::slot_of_address(id) >= 0) label = "SLOT " + juce::String(midi_track::slot_of_address(id) + 1);
-                else if (id == midi_track::PatternProgram0) label = "P" + juce::String(s.track().pattern % pattern_count + 1) + " PROG";
+                else if (id == midi_track::PatternProgram0) label = juce::String(pattern_name(s.track().pattern)) + " PROG";
             }
             p.text(label, x, y - 0.5f, cw, 11, caps_text(shade_of(s, page, id))); // a box as tall as its 11 px, centred where it was
             p.text(shown.value + (shown.unit.empty() ? "" : " " + shown.unit), x, y + 10, cw, 13, plain(colour::sec, type::small, Weight::Medium));

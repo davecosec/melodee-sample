@@ -8,14 +8,13 @@
 #include "melodee/shell/page_stack.h"
 #include "melodee/shell/roll.h"
 #include "melodee/shell/sequences.h"
+#include "melodee/shell/pattern_name.h"
 #include <algorithm>
 #include <string>
 
 namespace melodee {
 namespace {
 using B = SurfaceButton;
-
-std::string name_of(unsigned pattern) { return "P" + std::to_string(pattern % pattern_count + 1); }
 
 // The pattern the selected track plays now (stopped: the one that will play).
 unsigned playing_pattern(Context& c) {
@@ -40,7 +39,7 @@ void launch_one(Context& c, unsigned pattern, LaunchAt at) {
     const bool first = c.pick(t, pattern, at); // kept in the sequence in hand (model/scene_links.h)
     c.ui.pattern_bank = uint8_t(pattern / pattern_pads); // its bank in view (−/+ cross from one to the next)
     bool waits = c.host.playing() && pattern != now;
-    c.notice(name_of(pattern) + (target.empty() ? " new" : "") + (waits ? c.launch_wait(at, t) : "") +
+    c.notice(pattern_name(pattern) + (target.empty() ? " new" : "") + (waits ? c.launch_wait(at, t) : "") +
              (first ? " · SEQ " + std::to_string(c.project.scene % pattern_count + 1) + " kept" : ""));
 }
 void launch_one(Context& c, unsigned pattern) { launch_one(c, pattern, c.hand_launch(false)); }
@@ -61,7 +60,7 @@ void new_take(Context& c) {
     if (c.ui.recording) return;
     if (c.host.playing()) c.seq_record();
     else c.ui.rec_armed = true;
-    c.notice("New take: " + name_of(unsigned(empty)));
+    c.notice("New take: " + pattern_name(unsigned(empty)));
 }
 
 // Shift + Seq: Step Edit under the editor; again, back to the editor.
@@ -77,7 +76,7 @@ void step_edit(Context& c) {
 void seq_step_pattern(Context& c, int way) {
     int from = int(c.track().pattern % pattern_count);
     int to = std::clamp(from + (way > 0 ? 1 : -1), 0, int(pattern_count) - 1);
-    if (to == from) { c.notice(way > 0 ? "P" + std::to_string(pattern_count) + " is the last" : std::string("P1 is the first")); return; }
+    if (to == from) { c.notice(pattern_name(way > 0 ? pattern_count - 1 : 0) + (way > 0 ? " is the last" : " is the first")); return; }
     launch_one(c, unsigned(to));
 }
 
@@ -137,7 +136,7 @@ bool seq_pad(Context& c, unsigned pad, bool down) {
     if (ui.seq_print) { c.seq_print_pad(under); return true; } // freeze plan F2c: that pattern frozen or thawed
     unsigned t = ui.track % track_count;
     if (ui.erase) {
-        if (c.patterns.at[t][pad].empty()) c.notice(name_of(pad) + " is empty");
+        if (c.patterns.at[t][pad].empty()) c.notice(pattern_name(pad) + " is empty");
         else ask(c, UiState::Ask::ClearPattern, int(pad));
         return true;
     }
@@ -151,7 +150,7 @@ bool seq_pad(Context& c, unsigned pad, bool down) {
     if (ui.pattern_held >= 0 && ui.pattern_held != int(pad)) { // hold one, tap another: copy
         unsigned from = unsigned(ui.pattern_held);
         c.edit_pattern(t, pad, "Copy pattern", [&] { c.copy_pattern(t, from, pad); });
-        c.notice(name_of(from) + " to " + name_of(pad));
+        c.notice(pattern_name(from) + " to " + pattern_name(pad));
         ui.pattern_copied = true;
         return true;
     }
@@ -222,12 +221,12 @@ bool pattern_copy_pad(Context& c, unsigned pad) {
     pad = ui.pad_pattern(pad); // in the bank in view: Seq held + Pad Bank between the two takes it to another
     if (ui.seq_held) ui.seq_used = true;
     if (ui.copy_from < 0) { // first the pattern to copy (this track), then where (this or another track)
-        if (c.patterns.at[ui.track][pad].empty()) { c.notice(name_of(pad) + " is empty"); return true; }
+        if (c.patterns.at[ui.track][pad].empty()) { c.notice(pattern_name(pad) + " is empty"); return true; }
         ui.copy_from = int8_t(pad); ui.copy_track = ui.track;
         return true;
     }
     if (ui.copy_track == ui.track && unsigned(ui.copy_from) == pad) return true;
-    std::string what = "Copy " + name_of(unsigned(ui.copy_from)) + " to " + name_of(pad);
+    std::string what = "Copy " + pattern_name(unsigned(ui.copy_from)) + " to " + pattern_name(pad);
     c.edit_pattern(ui.track, pad, what.c_str(), [&] { c.copy_pattern(ui.track, unsigned(ui.copy_from), pad, ui.copy_track); });
     // Onto a track with no sound, or of another kind than the one copied from, the notes land but may play nothing
     // there: the notice says so (issue 97).

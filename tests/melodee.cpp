@@ -6,6 +6,7 @@
 #include "melodee/shell/ask.h"
 #include "melodee/shell/stock_seq.h"
 #include "melodee/shell/pad_tuner.h"
+#include "melodee/shell/pattern_name.h"
 #include "melodee/engine/effects.h"
 #include "melodee/model/slice_banks.h"
 #include "melodee/model/slice_hits.h"
@@ -5718,7 +5719,12 @@ void projects_and_polish() {
     CHECK(scope(K::StepVelocity) == (UndoScope {S::Pattern, 2, 3}) && scope(K::StepLength).kind == S::Pattern);
     CHECK(scope(K::StepChance).kind == S::Pattern && scope(K::EventVelocity).kind == S::Pattern && scope(K::EventLength).kind == S::Pattern);
     CHECK(scope(K::Division).none()); // the grid moves no note
-    CHECK(scope_name(project, ui, pattern_scope(project, ui)) == "T3 P4");
+    CHECK(scope_name(project, ui, pattern_scope(project, ui)) == "T3 A4");
+    // D4-A: a pattern is named by its bank and pad on every screen and notice; the stock profile keeps P1-P128.
+    CHECK(pattern_name(0) == "A1" && pattern_name(17) == "B2" && pattern_name(127) == "H16" && pattern_cell_name(17) == "B2");
+    app_profile().stock_sequencer = true;
+    CHECK(pattern_name(17) == "P18" && pattern_cell_name(17) == "18" && scope_name(project, ui, pattern_scope(project, ui)) == "T3 P4");
+    app_profile() = AppProfile {};
     ui.page = PageId::Patterns; CHECK(press_scope(project, ui, B::Count, true).none()); // a pad there launches, it writes nothing
     ui.page = PageId::Roll; ui.seq_held = true; // Seq held: a pad launches, B1-B3 open editors; nothing is written
     CHECK(press_scope(project, ui, B::Count, true).none() && press_scope(project, ui, B::TopMiddle, false).none());

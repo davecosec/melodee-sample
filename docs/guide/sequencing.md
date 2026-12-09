@@ -98,8 +98,9 @@ another speed shows its speed (**×2**) on the right.
 
 Each cell shows:
 
-- The pattern number. ▶ when it plays. **NEXT** and a blinking ring when it
-  is queued (see [When a launch starts](#when-a-launch-starts)).
+- The pattern's name: its bank and pad, **A1** to **H16**. Every page and
+  notice names a pattern this way. ▶ when it plays. A clock and a blinking
+  ring when it is queued (see [When a launch starts](#when-a-launch-starts)).
 - A tint when the pattern has notes.
 - An arrow when the pattern has a follow action.
 - The sequences that keep the pattern: **S1 S2**, or **S1 +2** for more. An
@@ -235,7 +236,7 @@ A new pattern is **Free**: you do not set its length before you record. The
 
 1. Select an empty pattern. **K1** shows **Free**.
 2. Press **SEQ RECORD** and play. The pattern grows a bar at a time. The
-   card shows **P1 FREE** and the bars so far.
+   card shows **A1 FREE** and the bars so far.
 3. Press **SEQ RECORD** again, or **STOP**. The pattern ends at the end of
    the bar that is playing, and loops from there.
 
@@ -259,7 +260,7 @@ A new pattern is **Free**: you do not set its length before you record. The
 play, recording or not. Recall puts the last phrase into patterns: every
 track that played goes into the pattern it plays when that one is empty,
 else into its next empty pattern, and those patterns start playing. In a
-new project, a jam lands in P1. This is one undo step. In [Settings](settings.md) (**SEQ**),
+new project, a jam lands in A1. This is one undo step. In [Settings](settings.md) (**SEQ**),
 **Capture bars** sets how many bars Recall takes and **Capture quantize**
 how it places the notes.
 
@@ -272,8 +273,8 @@ into the song. See [Record into the song](song.md#record-into-the-song).
 **SHIFT** + **SEQ** for **Step Edit**, on any page.
 
 The header of Roll, Motion and Step Edit names the pattern they edit
-(**P20**). It is amber while the track plays another pattern. The cards
-that belong to one pattern name it too: **P20 LENGTH**, **P20 Q**.
+(**B4**). It is amber while the track plays another pattern. The cards
+that belong to one pattern name it too: **B4 LENGTH**, **B4 Q**.
 
 A MIDI keyboard playing the track writes notes on Roll and Step Edit as the
 pads do.
@@ -775,12 +776,12 @@ and keep it open. Hold **TAP TEMPO** again there to close it.
   for each pattern.
 - With a tempo for each pattern, each pattern can also have its own time
   signature: **SHIFT** + **K2** on Patterns sets it for the selected pattern
-  number on every track (the card reads **P3 TIME SIG**). The pattern
+  on every track (the card reads **A3 TIME SIG**). The pattern
   launched last sets the metronome's beats and bars. A pattern you never set
   plays in the project's time signature, and the Song counts its bars in the
   project's.
 
-![SHIFT on Patterns: P2 STEPS and P2's own TIME SIG](../images/screens/patternssteps.png)
+![SHIFT on Patterns: A2 STEPS and A2's own TIME SIG](../images/screens/patternssteps.png)
 
 Each tempo change is one undo step: a turn of **K1** or the encoder, or a
 press of **B1**, **B3**, **−** / **+** or **TAP TEMPO**.

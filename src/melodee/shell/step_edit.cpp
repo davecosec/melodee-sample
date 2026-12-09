@@ -9,6 +9,7 @@
 #include "melodee/shell/step_lane.h"
 #include "melodee/shell/step_sounds.h"
 #include "melodee/shell/undo_scope.h"
+#include "melodee/shell/pattern_name.h"
 #include <string>
 #include <algorithm>
 
@@ -210,7 +211,7 @@ bool grow_to_step(Context& c, unsigned step) {
     ui.step_cursor = int16_t(std::min(step, 0x7fffu));
     ui.steps_bar = uint8_t(std::min(step / bar_steps, 255u));
     unsigned bars = pattern_bars(c.project, p, c.track().pattern);
-    c.notice("P" + std::to_string(c.track().pattern % pattern_count + 1) + ": " + std::to_string(bars) + (bars == 1 ? " bar" : " bars"));
+    c.notice(pattern_name(c.track().pattern) + ": " + std::to_string(bars) + (bars == 1 ? " bar" : " bars"));
     return true;
 }
 

@@ -4,6 +4,7 @@
 #include "melodee/shell/mixer_channels.h"
 #include "melodee/shell/features.h"
 #include "melodee/shell/stage_map.h"
+#include "melodee/shell/pattern_name.h"
 
 namespace melodee {
 using Kind = Binding::Kind;
@@ -185,7 +186,7 @@ std::string scope_name(const Project& project, const UiState& ui, const UndoScop
     case S::Song: return "Song";
     case S::Chop: return "Chop";
     case S::Tempo: return "Tempo";
-    case S::Pattern: return "T" + std::to_string(s.track + 1) + " P" + std::to_string(s.index + 1);
+    case S::Pattern: return "T" + std::to_string(s.track + 1) + " " + pattern_name(s.index);
     default: (void)project; return {};
     }
 }

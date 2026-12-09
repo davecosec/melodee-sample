@@ -3,6 +3,7 @@
 #include "melodee/shell/smf_jobs.h"
 #include "melodee/model/sampler.h"
 #include "melodee/shell/sample_library.h"
+#include "melodee/shell/pattern_name.h"
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
@@ -46,7 +47,7 @@ void import_midi(Context& c, const std::string& path) {
     Pattern laid;
     if (!smf_pattern(tracks, track, c.project.bar_ticks(track.pattern), laid)) { c.notice("MIDI file: no notes for this track"); return; }
     unsigned t = c.ui.track, p = track.pattern % pattern_count;
-    std::string what = "MIDI file onto P" + std::to_string(p + 1);
+    std::string what = "MIDI file onto " + pattern_name(p);
     c.edit_pattern(t, p, what.c_str(), [&] {
         auto& pattern = c.patterns.at[t][p];
         pattern.events = laid.events;

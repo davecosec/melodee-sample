@@ -29,6 +29,7 @@
 #include "melodee/model/print.h"
 #include "melodee/model/smf.h"
 #include "melodee/ui/widgets.h"
+#include "melodee/shell/pattern_name.h"
 #include <algorithm>
 #include <cmath>
 #include <iterator>
@@ -162,7 +163,7 @@ void draw_jam_lanes(Paint& p, const Snapshot& s, const JamLog& jam, float x, flo
                 if (muted) p.ring(bx + 0.5f, ly + 0.25f, std::max(bwid - 1, 1.0f), std::max(lh - 0.5f, 0.5f), c.withAlpha(0.6f), 1.5f, 0.8f);
                 else p.fill(bx + 0.5f, ly + 0.25f, std::max(bwid - 1, 1.0f), std::max(lh - 0.5f, 0.5f), c.withAlpha(0.55f), 1.5f);
                 if (labels && !muted && lh >= 11 && bwid >= 18)
-                    p.text("P" + juce::String(pat % pattern_count + 1), bx + 3, ly, bwid - 4, lh, plain(colour::bg, type::small, Weight::Bold));
+                    p.text(juce::String(pattern_name(pat)), bx + 3, ly, bwid - 4, lh, plain(colour::bg, type::small, Weight::Bold));
             }
             b = e;
         }
@@ -283,7 +284,7 @@ void draw(Paint& p, const Snapshot& s) {
         juce::String sub = kind == export_kinds::stems ? juce::String(stems) + " STEMS" : juce::String(formats[kind]);
         juce::String value = project_file ? juce::String(stems) + (stems == 1 ? " TRACK" : " TRACKS") : bars ? length : juce::String("P");
         key_tiles(p, {KeyTile {}, value_tile(made, value, sub, true), // the wheel picks
-                      value_tile(Icon::Pattern, free < pattern_count ? "P" + juce::String(free + 1) : juce::String("FULL"),
+                      value_tile(Icon::Pattern, free < pattern_count ? juce::String(pattern_name(free)) : juce::String("FULL"),
                                  juce::String(bars) + (bars == 1 ? " BAR" : " BARS"))});
         return;
     }

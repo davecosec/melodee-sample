@@ -5,6 +5,7 @@
 // Pad Bank is held (its pads pick a track) or a track copy picks its tracks.
 #include "melodee/pages/common.h"
 #include "melodee/shell/pad_bank.h"
+#include "melodee/shell/pattern_name.h"
 #include <cmath>
 
 namespace melodee {
@@ -41,7 +42,7 @@ void cell(Paint& p, const Snapshot& s, unsigned t, float x, float y, int copying
     p.fill(x, y, cell_w, cell_h, selected ? colour::raised : colour::surf, 3);
     if (selected) p.fill(x, y, 2.5f, cell_h, c, 1);
     p.text(number, x + 6, y + 2, 20, 16, plain(muted ? colour::dim : c, type::body, Weight::Bold));
-    p.text("P" + juce::String(track.pattern + 1), x + 6, y + 16, 24, 14, plain(colour::dim, type::small, Weight::Medium));
+    p.text(juce::String(pattern_name(track.pattern)), x + 6, y + 16, 24, 14, plain(colour::dim, type::small, Weight::Medium));
     bool frozen = s.freeze[t].frozen(); // freeze plan F2c: a snowflake in place of the engine (F2d: on a tile, deep)
     Icon snow = s.freeze[t].state == FreezeState::Deep ? Icon::DeepSnow : Icon::Snow;
     icon(p, muted ? Icon::SpeakerOff : frozen ? snow : engine_icon(track.engine), x + 26, y + 5, 12,

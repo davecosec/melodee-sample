@@ -17,13 +17,13 @@
 #include "melodee/shell/step_lane.h"
 #include "melodee/shell/track_copy.h"
 #include "melodee/model/scene_links.h"
+#include "melodee/shell/pattern_name.h"
 #include <algorithm>
 #include <string>
 
 namespace melodee {
 
 namespace {
-std::string pattern_name(unsigned n) { return "P" + std::to_string(n % pattern_count + 1); }
 std::string step_name(unsigned s) { return "Step " + std::to_string(s + 1); }
 bool key_has_events(const Pattern& p, int key) {
     return std::any_of(p.events.begin(), p.events.end(), [&](const Event& e) { return e.key == key; });

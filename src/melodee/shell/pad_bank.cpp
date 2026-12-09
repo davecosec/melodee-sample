@@ -12,6 +12,7 @@
 #include "melodee/shell/step_sounds.h"
 #include "melodee/model/slice_banks.h"
 #include "melodee/shell/slices_to_pads.h"
+#include "melodee/shell/pattern_name.h"
 #include <algorithm>
 
 namespace melodee {
@@ -31,7 +32,7 @@ void step_pattern_bank(Context& c, int way) {
     unsigned t = ui.track % track_count, with = 0;
     for (unsigned n = 0; n < pattern_pads; ++n) with += !c.patterns.at[t][ui.pad_pattern(n)].empty();
     unsigned first = ui.pattern_bank * pattern_pads + 1;
-    c.notice(std::string("Patterns ") + char('A' + ui.pattern_bank) + ": P" + std::to_string(first) + "-" + std::to_string(first + 15) +
+    c.notice(std::string("Patterns ") + char('A' + ui.pattern_bank) + ": " + pattern_name(first - 1) + "-" + pattern_name(first + 14) +
              (with ? "" : ", empty"));
 }
 

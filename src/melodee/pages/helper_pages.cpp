@@ -11,6 +11,7 @@
 //   the bar as it plays, the tempo in the middle.
 #include "melodee/pages/common.h"
 #include "melodee/pages/pages.h"
+#include "melodee/shell/pattern_name.h"
 #include <cmath>
 
 namespace melodee {
@@ -21,7 +22,7 @@ using namespace ui;
 void tempo_draw(Paint& p, const Snapshot& s) {
     Header h = header_of(s);
     // Push: BPM per pattern (each pattern number its own tempo, the one launched last leading) or one for the project.
-    h.left.push_back(pill(s.project.seq_tempo ? "P" + juce::String(s.ui.lead_pattern % pattern_count + 1) : juce::String("PROJECT"),
+    h.left.push_back(pill(s.project.seq_tempo ? juce::String(pattern_name(s.ui.lead_pattern)) : juce::String("PROJECT"),
                           s.project.seq_tempo ? colour::text : colour::mid));
     h.right.push_back(label(s.project.name));
     SoftKeys keys {{"HALF", "CLICK", "DOUBLE"}, -1, colour::text};

@@ -22,6 +22,7 @@
 #include "melodee/shell/step_lane.h"
 #include "melodee/model/step_order.h"
 #include "melodee/ui/widgets.h"
+#include "melodee/shell/pattern_name.h"
 #include <algorithm>
 
 namespace melodee {
@@ -66,11 +67,11 @@ void draw_cell(Paint& p, const Snapshot& s, unsigned k) {
     } else {
         p.fill(x, y, cell_w, cell_h, colour::quiet, 4);
     }
-    auto number = juce::String(n + 1);
+    auto number = juce::String(pattern_cell_name(n)); // A1-H16 (D4-A)
     auto style = plain(ink, type::small, Weight::Bold);
     p.text(number, x + 5, y + 3, 24, 13, style);
     if (playing) icon(p, direction_icon(track), x + cell_w - 12, y + 4, 8, colour::bg, 1.4f);
-    else if (queued) p.text("NEXT", x + cell_w - 34, y + 3, 30, 13, plain(c, type::small, Weight::Bold), juce::Justification::centredRight);
+    else if (queued) icon(p, Icon::Clock, x + cell_w - 13, y + 3.5f, 9, c, 1.4f); // waits for its launch: no room for NEXT beside A12
     else if (notes && sketch.follows) icon(p, Icon::ArrowRight, x + cell_w - 12, y + 4, 8, colour::sec, 1.4f); // a follow action
     if (notes && sketch.follows && playing) icon(p, Icon::ArrowRight, x + cell_w - 22, y + 4, 8, colour::bg, 1.4f);
     // The sequences that keep this pattern: the first two, then how many more.
@@ -111,7 +112,7 @@ void draw_tracks(Paint& p, const Snapshot& s, unsigned first) {
             continue;
         }
         icon(p, direction_icon(track), list_x + 21, cy - 3.5f, 7, c, 1.2f); // its direction: forward, REV, RND
-        float nw = p.text(juce::String(live + 1), list_x + 31, y, 22, rh, plain(colour::text, type::small, Weight::SemiBold));
+        float nw = p.text(juce::String(pattern_name(live)), list_x + 31, y, 22, rh, plain(colour::text, type::small, Weight::SemiBold));
         float after = list_x + 33 + nw;
         if (track.speed != speed_normal) // its speed when not x1 (Shift + K3)
             after += 2 + p.text(juce::String::fromUTF8(speed_name(track.speed)), after, y, 40, rh, plain(colour::sec, type::small, Weight::SemiBold));
@@ -136,7 +137,7 @@ void draw(Paint& p, const Snapshot& s) {
     // hand). The bank follows and shows only where there is room; the cells' numbers say it too (1-16 is bank A).
     const auto& scene = s.project.scenes[column];
     if (s.ui.patterns_cards == 2) // FOLLOW: the pattern in hand's
-        h.left.push_back(chip("T" + juce::String(s.ui.track + 1) + " P" + juce::String(s.track().pattern % pattern_count + 1), c));
+        h.left.push_back(chip("T" + juce::String(s.ui.track + 1) + " " + juce::String(pattern_name(s.track().pattern)), c));
     else if (sequences_on(s.ui)) { // Sequences Off: no sequence in hand, none named
         juce::String id = "SEQ " + juce::String(column + 1), name(scene.name);
         h.left.push_back(chip(name.isEmpty() || name == id ? id : id + " " + name, colour::amber)); // a name of its own beside its number

@@ -8,6 +8,7 @@
 #include "melodee/model/scales.h"
 #include "melodee/shell/context.h"
 #include "melodee/shell/step_lane.h"
+#include "melodee/shell/pattern_name.h"
 #include <algorithm>
 
 namespace melodee {
@@ -45,7 +46,7 @@ void Context::vary(Variation v) {
     place.kit = kit; place.bar = project.bar_ticks(unsigned(into)); place.beat = project.beat_ticks(unsigned(into)); place.root = project.root;
     place.degree_count = scale_degrees(project.scale, place.degrees);
     Pattern made = vary_pattern(pattern(), v, ui.vary_amount / 100.0, uint64_t(now) * 2654435761ull + unsigned(v), place);
-    std::string what = std::string(variation_name(v)) + " into P" + std::to_string(into + 1);
+    std::string what = std::string(variation_name(v)) + " into " + pattern_name(into);
     edit_pattern(ui.track, unsigned(into), what.c_str(), [&] {
         patterns.at[ui.track][unsigned(into)] = made;
         sync_pattern(ui.track, unsigned(into));

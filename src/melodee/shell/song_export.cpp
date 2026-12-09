@@ -24,6 +24,7 @@
 #include "melodee/shell/project_store.h"
 #include "melodee/shell/print_engine.h"
 #include "melodee/shell/sample_library.h"
+#include "melodee/shell/pattern_name.h"
 #include <filesystem>
 #include <algorithm>
 
@@ -135,7 +136,7 @@ void Context::song_to_pattern() {
     }
     if (column < 0) { notice("Song: no empty pattern"); return; }
     Edit edit;
-    edit.what = "Song to P" + std::to_string(column + 1);
+    edit.what = "Song to " + pattern_name(unsigned(column));
     edit.track = ui.track;
     edit.column = int16_t(column);
     bool full = false;

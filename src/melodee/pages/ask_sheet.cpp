@@ -14,6 +14,7 @@
 #include "melodee/shell/step_edit.h"
 #include "melodee/shell/update.h"
 #include "melodee/ui/widgets.h"
+#include "melodee/shell/pattern_name.h"
 
 namespace melodee {
 using namespace ui;
@@ -49,7 +50,7 @@ void draw_ask_sheet(Paint& p, const Snapshot& s) {
             sheet.lines = {(count == 1 ? juce::String("Its note") : "Its " + count_of(count, "note", "notes")) + " in this pattern go" + (count == 1 ? "es." : "."),
                            count == 1 ? juce::String("Undo brings it back.") : undo_line};
         }
-        sheet.chip = "P" + juce::String(playing + 1);
+        sheet.chip = juce::String(pattern_name(playing));
         sheet.chip_colour = colour_of(s);
         sheet.name = "TRACK " + juce::String(track + 1);
         sheet.undo = true;
@@ -61,7 +62,7 @@ void draw_ask_sheet(Paint& p, const Snapshot& s) {
         sheet.title = "Erase this lane?";
         sheet.lines = {count_of(moves, "move", "moves") + " of " + name_case(juce::String(lane_name(t, int(s.ui.ask_target), &s.project))) + (moves == 1 ? " goes." : " go."),
                        moves == 1 ? juce::String("Undo brings it back.") : undo_line};
-        sheet.chip = "P" + juce::String(playing + 1);
+        sheet.chip = juce::String(pattern_name(playing));
         sheet.chip_colour = colour_of(s);
         sheet.name = "TRACK " + juce::String(track + 1);
         sheet.undo = true;
@@ -75,10 +76,10 @@ void draw_ask_sheet(Paint& p, const Snapshot& s) {
         if (take && notes) what += " and its audio";
         if (moves) what += " and " + count_of(moves, "motion move", "motion moves");
         const bool one = take ? !notes && !moves : notes + moves == 1;
-        sheet.title = "Clear pattern " + juce::String(pattern + 1) + "?";
+        sheet.title = "Clear pattern " + juce::String(pattern_cell_name(pattern)) + "?";
         sheet.lines = {what + " of track " + juce::String(track + 1) + (one ? " goes." : " go."),
                        one ? juce::String("Undo brings it back.") : undo_line};
-        sheet.chip = "P" + juce::String(pattern + 1);
+        sheet.chip = juce::String(pattern_name(pattern));
         sheet.chip_colour = colour_of(s);
         sheet.name = "TRACK " + juce::String(track + 1);
         sheet.undo = true;

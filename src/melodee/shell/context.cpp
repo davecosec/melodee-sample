@@ -53,6 +53,7 @@
 #include "melodee/shell/pad_colour.h"
 #include "melodee/shell/mpc_wav_slices.h"
 #include "melodee/shell/update.h"
+#include "melodee/shell/pattern_name.h"
 #include <ctime>
 #include <filesystem>
 #include <chrono>
@@ -2294,7 +2295,7 @@ void Context::start_free(unsigned t, unsigned p, bool song) {
     sync_pattern(t, p);
     free_take.track = int(t); free_take.pattern = int(p);
     free_tick();
-    notice("P" + std::to_string(p + 1) + " Free: Seq Record ends it");
+    notice(pattern_name(p) + " Free: Seq Record ends it");
 }
 
 // The take on a Free pattern ends: at the end of the bar playing, or in a bar's first eighth at that bar line,
@@ -2322,7 +2323,7 @@ void Context::end_free() {
         sync_pattern(t, p);
     }
     unsigned bars = pattern_bars(project, pat, p);
-    notice("P" + std::to_string(p + 1) + ": " + std::to_string(bars) + (bars == 1 ? " bar" : " bars"));
+    notice(pattern_name(p) + ": " + std::to_string(bars) + (bars == 1 ? " bar" : " bars"));
 }
 
 // Often (shell/lights.cpp): the growing take keeps the bar playing and the next in its pattern; K1's card learns
@@ -2348,7 +2349,7 @@ void Context::free_tick() {
     if (want > pat.length) { pat.length = want; sync_pattern(t, p); }
     if (pat.length >= most && position + bar >= most) {
         free_take.full = true;
-        notice("P" + std::to_string(p + 1) + ": " + std::to_string(max_bars) + " bars, the most");
+        notice(pattern_name(p) + ": " + std::to_string(max_bars) + " bars, the most");
     }
 }
 
@@ -2384,7 +2385,7 @@ void Context::set_signature(unsigned index) {
         }
     }
     auto sig = project.time_signature(n);
-    notice((project.seq_tempo ? "P" + std::to_string(n + 1) + " time signature " : std::string("Time signature ")) + std::to_string(sig.beats) + "/" + std::to_string(sig.unit));
+    notice((project.seq_tempo ? pattern_name(n) + " time signature " : std::string("Time signature ")) + std::to_string(sig.beats) + "/" + std::to_string(sig.unit));
 }
 
 // A tempo change is one undo step: the wheel's and K1's turns join it until a press or two seconds still.
@@ -2951,7 +2952,7 @@ void Context::seq_record() {
         for (unsigned n = 0; n < pattern_count && empty < 0; ++n) if (patterns.at[ui.track % track_count][n].empty()) empty = int(n);
         if (empty < 0) { notice("No empty pattern left"); return; }
         pick(ui.track, unsigned(empty), LaunchAt::NextBar);
-        notice("New take: P" + std::to_string(empty + 1));
+        notice("New take: " + pattern_name(unsigned(empty)));
     }
     if (host.playing()) { set_recording(true); return; }
     ui.rec_armed = !ui.rec_armed;

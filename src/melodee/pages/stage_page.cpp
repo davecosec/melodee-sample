@@ -39,6 +39,7 @@
 #include "melodee/shell/zoom_view.h"
 #include "melodee/ui/waveform.h"
 #include "melodee/ui/widgets.h"
+#include "melodee/shell/pattern_name.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -1169,7 +1170,7 @@ void draw(Paint& p, const Snapshot& s) {
         h.left.push_back(pill(Icon::Chip, juce::String(panel.load / 10) + " %", panel.load > 700 ? colour::amber : colour::mid));
     } else if (t.is_audio() && t.used()) { // freeze plan F3: the pattern in hand and its bars; red armed, filled recording
         const unsigned bar = std::max(1u, s.project.bar_ticks(s.track().pattern)), bars = std::max(1u, (s.pattern.length + bar - 1) / bar);
-        juce::String name = "P" + juce::String(t.pattern + 1) + juce::String::fromUTF8(" \xc2\xb7 ") + juce::String(bars)
+        juce::String name = juce::String(pattern_name(t.pattern)) + juce::String::fromUTF8(" \xc2\xb7 ") + juce::String(bars)
                           + (bars == 1 ? " BAR" : " BARS");
         const bool mine = s.ui.audio_rec_track == int(s.ui.track % track_count);
         if (mine && s.ui.audio_rec_running) h.left.push_back(chip(Icon::Pattern, name, colour::rec));
@@ -1188,7 +1189,7 @@ void draw(Paint& p, const Snapshot& s) {
         unsigned live = (s.playing ? s.playing_patterns[s.ui.track % track_count] : t.pattern) % pattern_count;
         const unsigned t = s.ui.track % track_count;
         const bool deep = s.freeze[t].state == FreezeState::Deep;
-        h.left.push_back(chip(deep ? Icon::DeepSnow : Icon::Snow, "P" + juce::String(live + 1), colour::ice));
+        h.left.push_back(chip(deep ? Icon::DeepSnow : Icon::Snow, juce::String(pattern_name(live)), colour::ice));
     }
     h.right.push_back(tag_of(s, s.ui.track));
     auto keys = stage_keys(s);

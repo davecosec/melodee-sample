@@ -10,6 +10,7 @@
 #include "melodee/shell/audio_tracks.h"
 #include "melodee/shell/context.h"
 #include "melodee/shell/song_take.h"
+#include "melodee/shell/pattern_name.h"
 #include <algorithm>
 #include <string>
 
@@ -118,7 +119,7 @@ void Context::audio_tick() {
         sync_pattern(t, p);
         commit_edit(std::move(edit));
         dirty = true;
-        notice("Track " + std::to_string(t + 1) + ": P" + std::to_string(p + 1) + " recorded");
+        notice("Track " + std::to_string(t + 1) + ": " + pattern_name(p) + " recorded");
     }
 }
 
@@ -271,7 +272,7 @@ void Context::land_song_take(const AudioTakeDone& take) {
         sync_pattern(t, p);
         dirty = true;
     }
-    notice("Track " + std::to_string(t + 1) + ": P" + std::to_string(p + 1) + " recorded");
+    notice("Track " + std::to_string(t + 1) + ": " + pattern_name(p) + " recorded");
 }
 
 // Stage's cards on the take of the pattern in hand: level, where it starts and ends in the take (it always plays from

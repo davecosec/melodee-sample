@@ -14,6 +14,7 @@
 #include "melodee/pages/pages.h"
 #include "melodee/shell/sequences.h"
 #include "melodee/ui/widgets.h"
+#include "melodee/shell/pattern_name.h"
 #include <cmath>
 
 namespace melodee {
@@ -95,7 +96,7 @@ void draw_seq_sheet(Paint& p, const Snapshot& s) {
         else if (notes) { p.fill(x, y, cell, cell, c.withAlpha(0.22f), 5); text = c; }
         else p.fill(x, y, cell, cell, colour::quiet, 5);
         if (copying) p.ring(x - 1, y - 1, cell + 2, cell + 2, colour::text, 6, 1.5f);
-        p.text(juce::String(n + 1), x, y, cell, cell, plain(text, type::body, Weight::SemiBold), juce::Justification::centred);
+        p.text(juce::String(pattern_cell_name(n)), x, y, cell, cell, plain(text, type::body, Weight::SemiBold), juce::Justification::centred);
         if (ice && frozen.state == FreezeState::Deep && !printing) { // freeze plan F2d
             if (playing) deep_snow(p, x + cell - 12.5f, y + 2.5f, 10, colour::bg, c, 1.3f);
             else icon(p, Icon::DeepSnow, x + cell - 12.5f, y + 2.5f, 10, colour::ice, 1.3f);
@@ -123,18 +124,18 @@ void draw_seq_sheet(Paint& p, const Snapshot& s) {
         return;
     }
     // Beside them, the chain: what plays now, what comes next, what follows; the tempo under them.
-    const juce::String word = every ? "SEQ " : "P"; // a sequence's number, or a pattern's
+    auto name = [&](unsigned n) { return every ? "SEQ " + juce::String(n + 1) : juce::String(pattern_name(n)); }; // a sequence's number, or a pattern's name
     const unsigned hand = s.project.scene % pattern_count;
-    if (every) block(p, x, y, w, "NOW", word + juce::String(hand + 1), juce::String(), colour::text);
+    if (every) block(p, x, y, w, "NOW", name(hand), juce::String(), colour::text);
     else if (track.off) // off in the sequence in hand (Sequences Off: none to name)
         block(p, x, y, w, "NOW", "OFF", sequences_on(s.ui) ? "SEQ " + juce::String(hand + 1) : juce::String(), c);
-    else block(p, x, y, w, "NOW", word + juce::String(live + 1), bars_text(s, s.sketches[t][live].length), c);
+    else block(p, x, y, w, "NOW", name(live), bars_text(s, s.sketches[t][live].length), c);
     auto dash = juce::String::fromUTF8("\xe2\x80\x94");
     int next = every ? -1 : queued, after = -1;
     if (track.chained()) { next = track.chain_ahead(1); after = track.chain_ahead(2); }
     auto row = [&](float ry, const char* caps, int pattern, const juce::String& sub) {
         p.text(caps, x, ry, 48, 18, caps_text(colour::mid));
-        auto value = pattern >= 0 ? word + juce::String(pattern + 1) : dash;
+        auto value = pattern >= 0 ? name(unsigned(pattern)) : dash;
         auto style = plain(pattern >= 0 ? (every ? colour::text : c) : colour::dim, type::list, Weight::SemiBold);
         float vw = p.text(value, x + 48, ry, w - 48, 18, style);
         if (sub.isNotEmpty() && pattern >= 0) p.text(sub, x + 52 + vw, ry + 2, w - 56 - vw, 14, p.fit(sub, plain(colour::sec, type::small), w - 56 - vw, type::floor));
@@ -146,11 +147,11 @@ void draw_seq_sheet(Paint& p, const Snapshot& s) {
         p.text("OWN", x, y + 64, 48, 18, caps_text(colour::mid));
         juce::String number = "T" + juce::String(own + 1);
         float tw = p.text(number, x + 48, y + 64, 40, 18, plain(track_colour(unsigned(own)), type::list, Weight::SemiBold));
-        juce::String rest = "P" + juce::String(s.project.tracks[size_t(own)].pattern % pattern_count + 1) + (owns > 1 ? "  +" + juce::String(owns - 1) : juce::String());
+        juce::String rest = juce::String(pattern_name(s.project.tracks[size_t(own)].pattern)) + (owns > 1 ? "  +" + juce::String(owns - 1) : juce::String());
         p.text(rest, x + 53 + tw, y + 66, w - 53 - tw, 14, p.fit(rest, plain(colour::sec, type::small, Weight::Medium), w - 53 - tw, type::floor));
     } else row(y + 64, "AFTER", after, track.chain_count > 3 ? "+" + juce::String(track.chain_count - 3) : juce::String());
     juce::String tempo = juce::String(s.tempo / 10) + "." + juce::String(s.tempo % 10);
-    block(p, x, y + 90, w, s.project.seq_tempo ? "P" + juce::String(s.ui.lead_pattern % pattern_count + 1) + " TEMPO" : juce::String("TEMPO"),
+    block(p, x, y + 90, w, s.project.seq_tempo ? juce::String(pattern_name(s.ui.lead_pattern)) + " TEMPO" : juce::String("TEMPO"),
           tempo, s.ui.bpm_tenths ? "BPM, by 0.1" : "BPM", colour::amber);
 
     knob_strip(p, cards_of(s)); // K1-K3: the pattern's (shell/bindings.cpp)
