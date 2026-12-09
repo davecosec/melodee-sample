@@ -627,8 +627,8 @@ void layered_pad(Snapshot& s, LayerPlay play) {
     h.serial = 41; h.pad = 8; h.slot = 1; h.from = 0; h.to = 26460; h.at = 6000; h.level = 0.8f; h.wake = 1; h.step = 1;
 }
 
-// Freeze plan F3's previews: track 13 an audio track (VOX) on pattern A1 of two bars, with take 3 in it (`take`) or
-// none, the input heard at about -12 dB; on the Song, A1's clips on its lane at bars 17, 19 and 25.
+// Freeze plan F3's previews: track 13 an audio track (VOX) on pattern A1 of two bars with take 3 in it (`take`), or
+// empty and Free (a bar), the input heard at about -12 dB; on the Song, A1's clips on its lane at bars 17, 19 and 25.
 void audio_scene(Snapshot& s, bool take) {
     auto& t = s.project.tracks[12];
     t = Track {};
@@ -636,7 +636,7 @@ void audio_scene(Snapshot& s, bool take) {
     t.audio.source = InputSource::Mic; t.audio.monitor = TrackMonitor::Auto;
     const unsigned bar = s.project.bar_ticks();
     s.pattern = Pattern {};
-    s.pattern.length = 2 * bar;
+    s.pattern.length = take ? 2 * bar : bar; // empty: Free, a bar long until a take sets its length (D13-B)
     if (take) {
         AudioRegion r;
         r.take = 3; r.tempo = uint16_t(s.tempo);
@@ -1369,6 +1369,14 @@ const Preview previews[] {
     // queued (CANCEL); an empty loop (only its cards).
     {"loopersheet", [](Shell&, Snapshot& s) { looper_sheet(s, 2); }},
     {"loopersheetshift", [](Shell&, Snapshot& s) { looper_sheet(s, 2); s.ui.shift = true; }},
+    {"loopersheetaudio", [](Shell&, Snapshot& s) { // D13-A: the audio track 13 in hand, the project saved: COMMIT into A1
+         looper_sheet(s, 2); audio_scene(s, false); s.ui.page = PageId::Looper; s.project_path = "/media/card/Melodee/Projects/Demo.mldp";
+     }},
+    {"loopersheetaudioshift", [](Shell&, Snapshot& s) { // + NOTE dim: an audio track has no notes
+         looper_sheet(s, 2); audio_scene(s, false); s.ui.page = PageId::Looper; s.project_path = "/media/card/Melodee/Projects/Demo.mldp";
+         s.ui.shift = true;
+     }},
+    {"loopersheetunsaved", [](Shell&, Snapshot& s) { looper_sheet(s, 2); audio_scene(s, false); s.ui.page = PageId::Looper; }}, // SAVE FIRST
     {"loopersheetdub", [](Shell&, Snapshot& s) { looper_sheet(s, 0); s.ui.track = 0; }},
     {"loopersheetqueued", [](Shell&, Snapshot& s) { looper_sheet(s, 2); s.loops[2].view.pending = Looper::Pending::Play; }},
     {"loopersheetempty", [](Shell&, Snapshot& s) {
@@ -2389,10 +2397,20 @@ const Preview previews[] {
          audio_scene(s, true); on_stage(s, 12, 1, 0);
          s.ui.rec_armed = true; s.take.left = 0.4f; s.take.right = 0.36f;
      }},
-    {"stageaudiorec", [](Shell&, Snapshot& s) { // recording A1, in its second bar
+    {"stageaudiorec", [](Shell&, Snapshot& s) { // recording A1, two bars set on Patterns K1, in its second bar
          audio_scene(s, false); on_stage(s, 12, 1, 0);
+         s.pattern.free = false; s.pattern.length = 2 * s.project.bar_ticks();
+         s.sketches[12][0].length = s.pattern.length;
          s.ui.recording = true; s.ui.audio_rec_track = 12; s.ui.audio_rec_running = true; s.speaker_quieted = true;
          s.playing = true; s.position = 4800; s.take.left = 0.5f; s.take.right = 0.45f;
+     }},
+    {"stageaudiofree", [](Shell&, Snapshot& s) { // D13-B: recording A1, empty and Free: grown to 4 bars, in its third
+         audio_scene(s, false); on_stage(s, 12, 1, 0);
+         s.pattern.free = false; s.pattern.length = 4 * s.project.bar_ticks();
+         s.sketches[12][0].length = s.pattern.length;
+         s.ui.free_growing = true;
+         s.ui.recording = true; s.ui.audio_rec_track = 12; s.ui.audio_rec_running = true; s.speaker_quieted = true;
+         s.playing = true; s.position = 2 * s.project.bar_ticks() + 2900; s.take.left = 0.5f; s.take.right = 0.45f;
      }},
     {"stageaudioagain", [](Shell&, Snapshot& s) { // recording over A1's take: the old one dim under the new
          audio_scene(s, true); on_stage(s, 12, 1, 0);
