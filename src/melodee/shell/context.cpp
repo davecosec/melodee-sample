@@ -2040,7 +2040,8 @@ void Context::delete_pad(unsigned kit) {
     restore_pad(ui.track, kit, edit.pad_after);
     // What went, with the undo keys (D1-A); pads after it to move down: say that Erase + this pad again does it.
     char label[4]; pad_label(kit, label);
-    undo_notice(std::string(label) + (gap_closes(t, kit) ? " \xc2\xb7 again closes gap" : " empty")); // fits beside SHIFT -
+    if (asks_before_undoable()) notice(gap_closes(t, kit) ? pad_text("Deleted", kit) + " \xc2\xb7 again closes gap" : edit.what); // the stock profile's words
+    else undo_notice(std::string(label) + (gap_closes(t, kit) ? " \xc2\xb7 again closes gap" : " empty")); // fits beside SHIFT -
     edits.push(std::move(edit));
 }
 
