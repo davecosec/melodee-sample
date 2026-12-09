@@ -193,7 +193,6 @@ std::array<ui::KnobCard, 3> cards_of(const Snapshot& s) {
         }
         c.fill = b.fraction();
         c.frozen = print_covers(s.freeze, freeze_scope(s.project, s.ui, b)); // freeze plan F2c
-        c.quiet = s.ui.page == PageId::TimeCorrect && b.kind == Binding::Kind::FeelSwing && !s.pattern.feel.strength; // swing needs STRENGTH
         const auto& pot = s.ui.pots[n];
         if (pot.position >= 0 && !pot.engaged && pot.bound == b.key(s.ui.track)) {
             c.state = ui::KnobCard::State::Pickup;
@@ -302,7 +301,11 @@ void describe_card(const Snapshot& s, const Binding& b, ui::KnobCard& c) {
         c.unit = std::abs(b.value) == 1 ? "tick" : "ticks";
         break;
     case Kind::FeelStrength: c.label = "STRENGTH"; c.value = juce::String(b.value); c.unit = "%"; break; // a pattern's feel (roadmap P1)
-    case Kind::FeelSwing: c.label = "SWING"; c.value = juce::String(b.value); c.unit = "%"; break;
+    case Kind::FeelSwing: { // the pattern's swing (D2-A), named for it as its LENGTH and Q are
+        juce::String which = "P" + juce::String(s.track().pattern % pattern_count + 1) + " ";
+        c.label = which + "SWING"; c.label_mixed = which + "Swing"; c.value = juce::String(b.value); c.unit = "%";
+        break;
+    }
     case Kind::FeelHumanize: c.label = "HUMANIZE"; c.value = juce::String(b.value); c.unit = "%"; break;
     case Kind::FeelVelocity: c.label = "HUMAN VEL"; c.value = juce::String(b.value); c.unit = "%"; break;
     case Kind::GrooveFrom: // a groove taken from track T's pattern P

@@ -957,12 +957,13 @@ std::array<Binding, 3> trig_cards(const Event& e, bool step) {
             Binding {step ? Kind::StepCondition : Kind::EventCondition, 0, 0, int(trig_count) - 1, e.condition}};
 }
 // Patterns' cards, and Seq held's on any page (shell/seq_layer.h): the selected track's pattern,
-// K1 length by the bar, K2 Q, K3 the project's swing; Shift: the length in sixteenths (issue 27), the time signature,
-// the track's speed.
+// K1 length by the bar, K2 Q, K3 its swing (D2-A: Time Correct's K3 too; the project's swing is on Tempo alone; the
+// stock profile keeps the project's here); Shift: the length in sixteenths (issue 27), the time signature, the track's
+// speed.
 std::array<Binding, 3> pattern_cards(const Project& project, const UiState& ui, const Pattern& pattern) {
     return {length_card(project, ui, pattern),
             Binding {Kind::Division, 0, 0, int(Division::Count) - 1, int(pattern.division)},
-            Binding {Kind::Swing, 0, 50, 75, project.swing}};
+            stock_sequencer() ? Binding {Kind::Swing, 0, 50, 75, project.swing} : Binding {Kind::FeelSwing, 0, 50, 75, pattern.feel.swing}};
 }
 std::array<Binding, 3> pattern_shift_cards(const Project& project, const UiState& ui, const Pattern& pattern) {
     uint32_t length = free_shown(pattern, ui.column_ticks);

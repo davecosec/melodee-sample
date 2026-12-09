@@ -748,7 +748,7 @@ void Shell::pot(unsigned n, int position, bool syncing) {
         release(pot);
         return;
     }
-    if (int initial = 0; ui_.erase && feel_reset_value(b, initial)) { // Time Correct's cards: back to as written
+    if (int initial = 0; ui_.erase && feel_reset_value(b, initial)) { // a pattern's feel (Time Correct's cards, Patterns K3): back to as written
         context_.apply(b, initial);
         pot.engaged = false; pot.bound = 0;
         return;

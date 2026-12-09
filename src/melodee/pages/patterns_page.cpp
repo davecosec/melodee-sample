@@ -9,7 +9,7 @@
 // Right: the eight tracks in view, each with the pattern it plays and how far along it is, OFF for a track off in
 // its sequence; a track off what the sequence in hand keeps for it carries a not-equal mark (shell/sequences.h).
 // The wheel selects the track (the list on the right follows it, eight at a time). The header shows the sequence in
-// hand, and Push launches it again (every track back on what it keeps); Shift + wheel moves the playhead by Q (stopped: where Shift + Play carries on from). Minus / Plus move the track. K1-K3: the pattern's length, Q, the project's swing (Shift: the length in
+// hand, and Push launches it again (every track back on what it keeps); Shift + wheel moves the playhead by Q (stopped: where Shift + Play carries on from). Minus / Plus move the track. K1-K3: the pattern's length, Q and swing (Shift: the length in
 // sixteenths, time signature, the track's speed). B1-B3 PATTERNS / ROLL / MOTION (B1 again: Sequences, with Sequences
 // on); Shift + B1 SEQUENCE, with Sequences on (K1 the sequence's tempo, K2 its colour, Push names it), Shift + B2
 // FOLLOW (the pattern's follow action, Shift + K1 OR, Push puts it on its column), Shift + B3

@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 // TIME CORRECT (Shift + Pad 14, as printed; round 2, time-correct C "strength, heard live"): no commit until APPLY.
-// The selected track's pattern plays as close to its Q as STRENGTH says (K2), the second of each pair late by SWING
-// (K3), as they turn: the right amount is found by ear and taken back by turning down (the pattern's feel,
-// model/pattern.h: the notes stay as written). K1 Q (the pattern's, as on Patterns). Shift + K1 HUMANIZE (each note
+// The selected track's pattern plays as close to its Q as STRENGTH says (K2), the second of each pair late by its
+// SWING (K3, the pattern's swing, Patterns K3 too: D2-A; heard at any strength), as they turn: the right amount is
+// found by ear and taken back by turning down (the pattern's feel, model/pattern.h: the notes stay as written). K1 Q
+// (the pattern's, as on Patterns). Shift + K1 HUMANIZE (each note
 // early or late), Shift + K2 its velocity, Shift + K3 the groove's amount.
 // Keys: B1 APPLY (issue 55), while a feel is heard, writes it into the notes (model/pattern.h apply_feel: they move
 // to where they play, the feel back to plain, one undo step), so Roll shows them on the grid. B2 GROOVE held: the
@@ -80,7 +81,7 @@ void draw(Paint& p, const Snapshot& s) {
     p.fill(x0, line_y - 0.75f, w, 1.5f, colour::line);
     unsigned per_beat = std::max(1u, unsigned(std::lround(beat / q)));
     for (unsigned k = 0; k * q <= span + 0.5; ++k) {
-        bool on_beat = k % per_beat == 0, swung = k % 2 == 1 && f.strength > 0;
+        bool on_beat = k % per_beat == 0, swung = k % 2 == 1 && late > 0;
         double at = k * q + (swung ? late : 0);
         if (at > span) continue;
         float gh = on_beat ? 40 : 24;

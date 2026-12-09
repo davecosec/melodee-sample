@@ -173,9 +173,10 @@ To chop a sample into slices, press **CHOP**. See [Chop](guide/kits-and-sampling
    laid out as the pads: pad 1 bottom left is **P1**. A new track is on
    **P1**. On Patterns, a pad launches its pattern on the selected track.
    It does not play the kit.
-2. Use **K1** to set the pattern length in bars and **K2** the grid (Q) of
-   the selected track's pattern. **K3** sets the swing of the project, for
-   every track. A new pattern is **Free**: leave **K1** on **Free** and the
+2. Use **K1** to set the pattern length in bars, **K2** the grid (Q) and
+   **K3** the swing of the selected track's pattern (50 % is straight). The
+   swing for every track is **K2** on the Tempo page (hold **TAP TEMPO**).
+   A new pattern is **Free**: leave **K1** on **Free** and the
    first take sets the length (see
    [Free length](guide/sequencing.md#free-length)). To set these cards on
    any page, hold **SEQ** and turn **K1**–**K3**.

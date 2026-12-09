@@ -127,7 +127,7 @@ Push the encoder to put every track back. The pads light as the cells.
 | **−** / **+** | Select the previous / next track. |
 | **K1** | Pattern length: Free, 1 to 16 bars one bar at a time, then 24, 32, 48, 64, 96 and 128 bars. **Free** is there for an empty pattern: the first take sets the length (see [Free length](#free-length)). **SHIFT**: the length in 16th notes, 1 to 64 (up to four bars of 4/4). The card shows a length that is not whole bars as 16ths: **7/16**. Notes past a shorter length are kept and play again when the pattern is longer. |
 | **K2** | Grid (Q): 1/4 to 1/64, with triplets. **SHIFT**: time signature: the project's, or with a tempo for each pattern the selected pattern's own (see [Tempo](#tempo)). |
-| **K3** | Swing of the project (50–75 %), for every track. **SHIFT**: the track's speed, ×1/64 to ×4 (see [Track speed](tracks.md#track-speed)). The metronome level is on [Tempo](#tempo). |
+| **K3** | Swing of the selected track's pattern (50–75 %, 50 % is straight): each note nearest every second step of the grid plays that much later. Time Correct's **K3** sets the same swing. The swing for every track is on [Tempo](#tempo). **SHIFT**: the track's speed, ×1/64 to ×4 (see [Track speed](tracks.md#track-speed)). The metronome level is on [Tempo](#tempo). |
 | **SHIFT** + **LOOP** | The track's direction: **FWD**, **REV** or **RND** in turn (see [Track direction](tracks.md#track-direction)). |
 | **SHIFT** + **B1** | **SEQUENCE**: the tempo and name of the sequence in hand. Not with **Sequences** off. |
 | **SHIFT** + **B2** | **FOLLOW**: the selected pattern's follow action. |
@@ -180,8 +180,8 @@ on Patterns:
 - **STOP** turns the selected track off where a launch would start (with
   **Sequences** on, in the sequence in hand). Press it again to turn the
   track back on.
-- **K1** and **K2** set the length and grid of the selected track's
-  pattern, **K3** the swing of the project. The encoder sets the tempo.
+- **K1**–**K3** set the length, grid and swing of the selected track's
+  pattern. The encoder sets the tempo.
   Push it to switch between whole BPM and tenths.
 - **B1**–**B3** open Sequences (Patterns with **Sequences** off), Roll and
   Motion.
@@ -644,8 +644,9 @@ without moving the notes, until you apply it.
 
 ![Time Correct](../images/screens/timecorrect.png)
 
-- **K1** grid, **K2** strength, **K3** swing. Swing needs some strength:
-  at 0 % strength the swing card is dim.
+- **K1** grid, **K2** strength, **K3** the pattern's swing, the same
+  swing as **K3** on Patterns. Strength moves the notes toward the grid;
+  the swing plays at any strength.
 - **SHIFT** + **K1** humanize, **SHIFT** + **K2** velocity humanize,
   **SHIFT** + **K3** groove amount.
 - **ERASE** + a knob sets that value back to its default.
@@ -743,9 +744,8 @@ With **Sequences** on, **SEQ** opens **Sequences**. On Patterns, press **B1**.
 - **K1**–**K3** set the selected pattern's follow action, as on **FOLLOW**.
   **SHIFT** + **K1** sets the second action. **SHIFT** + **B3** (**ALL**)
   puts the follow action on the pattern each other track is on. In Basic
-  there are no follow actions: **K1** and **K2** set the length and grid of
-  the selected track's pattern and **K3** the swing of the project, as on
-  Patterns.
+  there are no follow actions: **K1**–**K3** set the length, grid and swing
+  of the selected track's pattern, as on Patterns.
 - **−** / **+** select the track. The marks on the right are the tracks:
   bright on the pattern the sequence in hand keeps, dim on another pattern,
   red when muted, a square when off, a red ring when stopped by a follow
@@ -765,7 +765,8 @@ and keep it open. Hold **TAP TEMPO** again there to close it.
 
 ![Tempo](../images/screens/tempo.png)
 
-- **K1** tempo, **K2** swing, **K3** click level. **SHIFT** + **K1** and
+- **K1** tempo, **K2** swing for every track, **K3** click level. It adds
+  to each pattern's own swing (Patterns **K3**). **SHIFT** + **K1** and
   **SHIFT** + **K2** set the project's root and scale.
 - **B1** halves, **B3** doubles the tempo. **B2** (**CLICK**) sets the
   metronome Off, On or Rec.

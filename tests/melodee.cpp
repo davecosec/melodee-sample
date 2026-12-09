@@ -1426,7 +1426,15 @@ void button_remap() {
     ui.page = PageId::Patterns;
     auto cards = page_bindings(*project, ui, pattern);
     CHECK(cards[0].kind == Binding::Kind::PatternLength && pattern_lengths[cards[0].value] == 3); // every bar to 16 (issue 52)
-    CHECK(cards[1].kind == Binding::Kind::Division && cards[2].kind == Binding::Kind::Swing);
+    CHECK(cards[1].kind == Binding::Kind::Division && cards[2].kind == Binding::Kind::FeelSwing); // D2-A: the pattern's swing
+    pattern.feel.swing = 62;
+    CHECK(page_bindings(*project, ui, pattern)[2].value == 62);
+    app_profile().stock_sequencer = true; // the stock profile keeps the project's swing there
+    CHECK(page_bindings(*project, ui, pattern)[2].kind == Binding::Kind::Swing);
+    app_profile() = AppProfile {};
+    pattern.feel = Feel {};
+    ui.page = PageId::Tempo; // the project's swing: on Tempo alone
+    CHECK(page_bindings(*project, ui, pattern)[1].kind == Binding::Kind::Swing);
     ui.page = PageId::InputConfig; ui.settings.input.threshold = -24;
     cards = page_bindings(*project, ui, pattern);
     CHECK(cards[0].kind == Binding::Kind::RecSource && cards[1].kind == Binding::Kind::RecLength);
@@ -1438,7 +1446,7 @@ void button_remap() {
     // Seq held, on any page: K1-K3 the pattern's length, Q and swing; Shift as on Patterns; before Knob FX's.
     ui.page = PageId::Mixer; ui.seq_held = true;
     cards = page_bindings(*project, ui, pattern);
-    CHECK(cards[0].kind == Binding::Kind::PatternLength && cards[1].kind == Binding::Kind::Division && cards[2].kind == Binding::Kind::Swing);
+    CHECK(cards[0].kind == Binding::Kind::PatternLength && cards[1].kind == Binding::Kind::Division && cards[2].kind == Binding::Kind::FeelSwing);
     cards = page_bindings(*project, ui, pattern, true);
     CHECK(cards[0].kind == Binding::Kind::PatternSteps && cards[1].kind == Binding::Kind::TimeSignature && cards[2].kind == Binding::Kind::TrackSpeed);
     project->knob_fx.on = true; project->knob_fx.kind = 1;
@@ -11232,6 +11240,24 @@ void feel_p1() {
     p.feel.strength = 100; p.feel.swing = 75; // every second sixteenth half a sixteenth late
     played = feel_pattern(p);
     CHECK(played.events[1].tick == 360 && played.events[2].tick == 480);
+    { // D2-A: the pattern's swing heard at any strength, each note nearest a second step moved by it (as a groove)
+        Pattern w = p;
+        w.feel.strength = 0;
+        CHECK(!w.feel.plain());
+        played = feel_pattern(w);
+        CHECK(played.events[0].tick == 50 && played.events[1].tick == 300 + 120 && played.events[2].tick == 500);
+        w.feel.strength = 50; // halfway to the straight step, then the swing whole
+        played = feel_pattern(w);
+        CHECK(played.events[1].tick == 270 + 120);
+        w.feel.swing = 50; w.feel.strength = 0;
+        CHECK(w.feel.plain() && feel_pattern(w) == w);
+        set_feel_grid(sixteenth_ticks); // sample-purist's RT Swing: the swing with the strength, scaled by it
+        w.feel.swing = 75;
+        CHECK(feel_pattern(w).events[1].tick == 300);
+        w.feel.strength = 50;
+        CHECK(feel_pattern(w).events[1].tick == 270 + 60);
+        set_feel_grid(0);
+    }
     // Time Correct's APPLY (issue 55): the notes where they play, the feel plain, so it sounds the same; a note
     // hidden past the end stays as written.
     {
@@ -11310,6 +11336,47 @@ void feel_p1() {
         std::string text(data.begin(), data.end());
         data[text.find("FEEL")] = 'X';
         CHECK(load_project(data, *back, *back_bank).empty() && back_bank->at[5][3].feel.plain());
+    }
+    // D2-A, a project saved before (no SWVR): each pattern's swing scaled by its strength, as it was heard, so it
+    // sounds the same; a swing at strength 0 was silent: straight. Saved since: as it is. Not with a feel grid.
+    {
+        auto project = std::make_unique<Project>();
+        auto bank = std::make_unique<PatternBank>();
+        Pattern& half = bank->at[2][0];
+        half.length = 3840;
+        uint8_t key = 60; // each its own key: notes meeting on one tick stay apart
+        for (uint32_t tick : {0u, 50u, 230u, 260u, 300u, 470u, 700u, 730u}) note(half, tick, key++, 100);
+        half.feel.strength = 40; half.feel.swing = 75;
+        bank->at[2][1] = half; bank->at[2][1].feel.strength = 0; bank->at[2][1].feel.swing = 62; bank->at[2][1].feel.humanize = 10;
+        bank->at[2][2] = half; bank->at[2][2].feel.strength = 100; bank->at[2][2].feel.swing = 66;
+        auto saved = save_project(*project, *bank);
+        auto back = std::make_unique<Project>();
+        auto back_bank = std::make_unique<PatternBank>();
+        CHECK(load_project(saved, *back, *back_bank).empty() && back_bank->at[2][1].feel.swing == 62 && back_bank->at[2][0].feel.swing == 75);
+        auto old = saved;
+        std::string text(old.begin(), old.end());
+        old[text.find("SWVR")] = 'X';
+        CHECK(load_project(old, *back, *back_bank).empty());
+        CHECK(back_bank->at[2][0].feel.swing == 60 && back_bank->at[2][1].feel.swing == 50 && back_bank->at[2][2].feel.swing == 66);
+        // As heard before: toward the nearest step by the strength, the second of a pair late by the swing times it.
+        auto before = [](const Pattern& was) {
+            std::vector<uint32_t> at;
+            const double q = was.q(), late = q * (was.feel.swing - 50) / 50.0;
+            for (const auto& e : was.events) {
+                double step = std::floor(e.tick / q + 0.5), target = step * q + (std::fmod(step, 2.0) == 1.0 ? late : 0.0);
+                at.push_back(uint32_t(std::floor(e.tick + (target - e.tick) * was.feel.strength / 100.0 + 0.5)));
+            }
+            return at;
+        };
+        for (unsigned n = 0; n < 3; ++n) {
+            const Pattern heard = feel_pattern(back_bank->at[2][n]);
+            const auto was = before(bank->at[2][n]);
+            CHECK(heard.events.size() == was.size());
+            for (size_t k = 0; k < was.size() && n != 1; ++k) CHECK(heard.events[k].tick == was[k]);
+        }
+        set_feel_grid(sixteenth_ticks); // Purist: kept as saved, still played with the strength
+        CHECK(load_project(old, *back, *back_bank).empty() && back_bank->at[2][0].feel.swing == 75);
+        set_feel_grid(0);
     }
 }
 
