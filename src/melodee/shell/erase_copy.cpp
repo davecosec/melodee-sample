@@ -71,7 +71,7 @@ bool erase_tap(Context& c) {
     switch (ui.page) {
     case PageId::Roll: return !ui.sheet_open && roll_erase(c);
     case PageId::StepEdit:
-        if (ui.step_pads) return erase_step(c); // the pads on the steps: the caret's step, as Steps had it
+        if (ui.step_pads()) return erase_step(c); // the pads on the steps: the caret's step, as Steps had it
         if (selected_event(c.pattern(), ui) < 0) return false;
         erase_event(c);
         return true;

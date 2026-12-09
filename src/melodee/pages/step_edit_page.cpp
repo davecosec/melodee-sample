@@ -96,7 +96,7 @@ void draw_bar(Paint& p, const Snapshot& s, unsigned caret, juce::Colour c) {
     const auto& pattern = s.pattern;
     unsigned steps = pattern.steps(), first = caret / bar_steps * bar_steps;
     int lane = steps_lane(s.track());
-    bool lane_only = s.ui.step_pads && lane >= 0; // STEPS on a kit: the lane's notes, the others quiet
+    bool lane_only = s.ui.step_pads() && lane >= 0; // STEPS on a kit: the lane's notes, the others quiet
     // Pitch as rows of the project's scale, five of them centred on the bar's notes.
     std::array<uint8_t, 12> degrees {};
     unsigned count = std::max(1u, scale_degrees(s.project.scale, degrees));
@@ -349,7 +349,7 @@ void draw(Paint& p, const Snapshot& s) {
     // Past the last step: NEW BAR, a step here makes the pattern longer.
     juce::String bar_name = spare ? juce::String("NEW BAR") : "BAR " + juce::String(caret / bar_steps + 1);
     juce::String where = "STEP " + juce::String(caret + 1) + juce::String::fromUTF8(" \xc2\xb7 ") + bar_name;
-    if (s.ui.step_pads) { // STEPS: the sound the pads step
+    if (s.ui.step_pads()) { // STEPS: the sound the pads step
         int key = lane >= 0 ? lane : int(s.track().step_note());
         where = (spare ? bar_name : juce::String("STEPS")) + juce::String::fromUTF8(" \xc2\xb7 ") + key_name(s, key, true);
     }
@@ -370,7 +370,7 @@ void draw(Paint& p, const Snapshot& s) {
     keys.dots[0] = uint8_t(sets); keys.dot_at[0] = uint8_t(step_set_place(s.track(), s.ui.step_cards));
     if (s.ui.shift) { // PADS (STEPS lit), TIE, INSERT
         keys = SoftKeys {{"PADS", "TIE", "INSERT"}, -1, c};
-        keys.toggles = 1; keys.lit = s.ui.step_pads ? 1 : 0;
+        keys.toggles = 1; keys.lit = s.ui.step_pads() ? 1 : 0;
         keys.glyphs = {Icon::Pads, Icon::Tie, Icon::Plus};
     }
     frame(p, s, keys, h);
@@ -412,7 +412,7 @@ void draw(Paint& p, const Snapshot& s) {
     }
     if (keys_shown.size() > 3) p.text("+" + juce::String(int(keys_shown.size()) - 3), ix, cy - 9, 30, 18, plain(colour::mid, type::body));
     if (keys_shown.empty()) p.text("Rest", ix, cy - 9, 80, 18, plain(colour::dim, type::body));
-    if (s.ui.step_pads) return; // STEPS: the caret goes where a pad is held, not on
+    if (s.ui.step_pads()) return; // STEPS: the caret goes where a pad is held, not on
     unsigned end = spare_end(s.project, pattern, s.track().pattern); // on into the spare steps while it can grow, else round
     juce::String next = juce::String((caret + 1 >= end ? 0 : caret + 1) + 1);
     auto next_style = plain(colour::amber, type::body, Weight::Bold);
@@ -549,7 +549,7 @@ void insert(Context& c) {
 
 void pad(Context& c, unsigned pad, uint8_t velocity, bool down) {
     if (sounds_open(c.ui)) { if (down) sounds_pad(c, pad); return; } // the sounds on the pads
-    if (c.ui.step_pads) { steps_pad(c, pad, velocity, down); return; }
+    if (c.ui.step_pads()) { steps_pad(c, pad, velocity, down); return; }
     int key = pad_key(c.project, c.track(), pad);
     if (down && c.ui.erase) { // Erase + pad: all of that pad's events, once B3 says so
         if (key >= 0) ask(c, UiState::Ask::EraseKeyEvents, key);
@@ -560,7 +560,7 @@ void pad(Context& c, unsigned pad, uint8_t velocity, bool down) {
 
 void wheel(Context& c, int delta) {
     if (sounds_open(c.ui)) { sounds_walk(c, delta); return; } // the next sound of them all
-    if (c.ui.step_pads && held_wheel(c, delta)) return;
+    if (c.ui.step_pads() && held_wheel(c, delta)) return;
     if (seq_following(c)) return; // Settings > SEQ > Follow has the caret while it plays
     entry_move(c, delta);
 }
@@ -575,7 +575,7 @@ void soft(Context& c, int key) {
     auto& ui = c.ui;
     if (ui.shift) {
         ui.shift_used = true;
-        if (key == 0) { ui.step_pads = !ui.step_pads; ui.held_step = -1; c.notice(ui.step_pads ? "Pads: the bar's steps" : "Pads: play to write"); }
+        if (key == 0) { ui.set_step_pads(!ui.step_pads()); ui.held_step = -1; c.notice(ui.step_pads() ? "Pads: the bar's steps" : "Pads: play to write"); }
         if (key == 1) tie(c);
         if (key == 2) insert(c);
         return;

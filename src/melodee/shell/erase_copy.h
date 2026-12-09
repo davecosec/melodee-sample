@@ -42,7 +42,7 @@ inline CopyHere copy_here(const Project& project, const UiState& ui, bool kit_pa
     switch (ui.page) {
     case PageId::Patterns: return CopyHere::Patterns;
     case PageId::Scenes: return ui.scene_capture ? CopyHere::None : CopyHere::Scenes;
-    case PageId::StepEdit: return !t.used() ? CopyHere::None : ui.step_pads ? CopyHere::Steps : CopyHere::Keys; // the bar's steps, or keys
+    case PageId::StepEdit: return !t.used() ? CopyHere::None : ui.step_pads() ? CopyHere::Steps : CopyHere::Keys; // the bar's steps, or keys
     case PageId::Roll: return t.used() ? CopyHere::Keys : CopyHere::None;
     case PageId::Song:
         if (ui.song_export) return CopyHere::None;

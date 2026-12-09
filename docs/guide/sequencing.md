@@ -382,7 +382,9 @@ shows the pads held, or the step's notes and the next step. The header shows
 ![Step Edit](../images/screens/stepedit.png)
 
 The pads have two modes. **SHIFT** + **B1** (**PADS**) switches between them.
-The LED on **PADS** is lit in **STEPS** mode.
+The LED on **PADS** is lit in **STEPS** mode. Each track keeps its mode:
+Step Edit opens in the mode you left it in on the selected track. Loading a
+project starts every track in PLAY mode.
 
 PLAY mode (step entry):
 

@@ -918,7 +918,7 @@ void pad_looks(const PadScene& s, std::array<Look, 16>& out) {
             case PageId::Mixer: look = mixer_look(s, pad, false); break;
             case PageId::Song: look = song_look(s, pad); break;
             case PageId::Scenes: look = scenes_look(s, pad); break; // roadmap P5
-            case PageId::StepEdit: look = sounds_open(s.ui) ? sounds_look(s, pad) : s.ui.step_pads ? steps_look(s, pad) : step_edit_look(s, snd, pad); break; // the sounds, the bar's steps, or the keys
+            case PageId::StepEdit: look = sounds_open(s.ui) ? sounds_look(s, pad) : s.ui.step_pads() ? steps_look(s, pad) : step_edit_look(s, snd, pad); break; // the sounds, the bar's steps, or the keys
             case PageId::Roll: look = roll_look(s, snd, roll, keys, pad); break;
             case PageId::Motion: look = motion_look(s, snd, moving, hand, pad); break;
             case PageId::Chop: look = chop_look(s, slices, pad); break;

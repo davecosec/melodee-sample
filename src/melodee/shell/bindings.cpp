@@ -1040,7 +1040,7 @@ std::array<Binding, 3> shift_bindings(const Project& project, const UiState& ui,
                 if (n < 0) return {};
                 return {Binding {}, Binding {Kind::StepPitchRamp, 0, -max_pitch_ramp, max_pitch_ramp, pattern.events[size_t(n)].pitch_ramp}, Binding {}};
             }
-            if (set == cards_euclid || ui.step_pads) {
+            if (set == cards_euclid || ui.step_pads()) {
                 unsigned own = std::clamp<unsigned>((pattern.lane_length(unsigned(lane)) + q - 1) / q, 1, steps);
                 return {Binding {Kind::LaneLength, lane, 1, int(std::max(steps, 2u)), int(own)}, Binding {}, Binding {}};
             }
@@ -1313,7 +1313,7 @@ std::array<Binding, 3> base_bindings(const Project& project, const UiState& ui, 
         }
         default: break;
         }
-        if (ui.step_pads) { // NOTE with the pads on the steps: the caret's step, as the pads show it
+        if (ui.step_pads()) { // NOTE with the pads on the steps: the caret's step, as the pads show it
             if (spare) return {};
             int n = lane_event(pattern, at, lane);
             if (n < 0) return {};

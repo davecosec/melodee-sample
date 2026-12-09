@@ -343,7 +343,7 @@ void midi_entry(Context& c, int key, int pitch, uint8_t velocity, bool down) {
         else roll_write(c, key, velocity);
         return;
     }
-    if (ui.step_pads && ui.held_step >= 0) { held_step_key(c, key, velocity); return; }
+    if (ui.step_pads() && ui.held_step >= 0) { held_step_key(c, key, velocity); return; }
     Level level;
     level.semitones = pitch;
     entry_write(c, key, level, velocity);

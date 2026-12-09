@@ -25,7 +25,7 @@ inline const char* pad_job(const Project& project, const UiState& ui) {
     switch (ui.page) {
     case PageId::Patterns: return "PATTERNS";
     case PageId::Scenes: return "SEQUENCES";
-    case PageId::StepEdit: if (ui.step_pads) return "STEPS"; break;
+    case PageId::StepEdit: if (ui.step_pads()) return "STEPS"; break;
     case PageId::Punch: return "PAD FX";
     case PageId::Looper: return "LOOPS";
     case PageId::Mixer: return ""; // the pads select channels: the mixer's own SELECT chip says so

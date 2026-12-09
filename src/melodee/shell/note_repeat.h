@@ -19,7 +19,7 @@ void repeat_button(Context& c, bool pressed);
 // with its pads on PLAY. Elsewhere B1-B3 stay the page's (BACK on a list page, a hub's row, Stage's sections, whose
 // ARP has the rate on K2). Keys and Pads show only while SAMPLE is held, which takes B1-B3 first (sample_key).
 inline bool repeat_latched_page(const UiState& ui) {
-    return ui.page == PageId::Roll || (ui.page == PageId::StepEdit && !ui.step_pads);
+    return ui.page == PageId::Roll || (ui.page == PageId::StepEdit && !ui.step_pads());
 }
 // Whether B1-B3 pick the rate here: repeat on, not on Song or the Looper, whose own keys stay (the Looper's pads are
 // the loop grid, which repeats nothing); while NOTE REPEAT is held, or latched on repeat_latched_page(). The stock

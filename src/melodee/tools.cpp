@@ -1200,7 +1200,7 @@ const Preview previews[] {
          s.ui.sample_held = true; s.ui.sample_down = s.now - 400;
      }},
     {"sampleheldsteps", [](Shell&, Snapshot& s) { // on Step Edit: the steps stay, the header names the held notes
-         s.ui.page = PageId::StepEdit; s.ui.step_pads = true; s.ui.step_cursor = 6; s.playing = true; s.position = 9 * sixteenth_ticks;
+         s.ui.page = PageId::StepEdit; s.ui.set_step_pads(true); s.ui.step_cursor = 6; s.playing = true; s.position = 9 * sixteenth_ticks;
          s.ui.sample_held = true; s.ui.sample_down = s.now - 400;
          s.held_keys.fill(-1); s.held_keys[0] = 48; s.held_keys[2] = 52; s.held_keys[4] = 55; s.ui.held_pads = 1u | 4u | 16u;
      }},
@@ -1414,7 +1414,7 @@ const Preview previews[] {
          s.ui.turning = 1; s.ui.turned_at = s.now;
      }},
     {"stepeditsteps", [](Shell&, Snapshot& s) { // Step Edit's pads on the steps (Shift + B1 PADS), step 7 held: its locks
-         s.ui.page = PageId::StepEdit; s.ui.step_pads = true; s.ui.step_cursor = 6; s.ui.held_step = 6; s.playing = true; s.position = 9 * sixteenth_ticks;
+         s.ui.page = PageId::StepEdit; s.ui.set_step_pads(true); s.ui.step_cursor = 6; s.ui.held_step = 6; s.playing = true; s.position = 9 * sixteenth_ticks;
          s.ui.turning = 0; s.ui.turned_at = s.now;
      }},
     {"motion", [](Shell&, Snapshot& s) { // the kit's FILTER and RESO over its pattern 2
@@ -3134,7 +3134,7 @@ const Preview previews[] {
      }},
     {"stepeditsparesteps", [](Shell& shell, Snapshot& s) { // STEPS past the last step: the new bar's pads, NEW BAR
          step_edit_kit(shell, s);
-         s.ui.step_pads = true; s.project.tracks[3].last_pad = 2;
+         s.ui.set_step_pads(true); s.project.tracks[3].last_pad = 2;
          s.ui.step_cursor = 31; s.ui.spare_step = 32; s.ui.steps_bar = 2;
      }},
     {"stepentrychord", [](Shell& shell, Snapshot& s) { // a chord going in at the caret: A01 and A03 held, a fixed velocity
@@ -3212,14 +3212,14 @@ const Preview previews[] {
      }},
     {"stepsratchet", [](Shell& shell, Snapshot& s) { // Steps' TRIG row on the kit, the hat's lane: step 5 a ratchet of three rising, Shift held
          step_edit_kit(shell, s);
-         s.ui.page = PageId::StepEdit; s.ui.step_pads = true; s.project.tracks[3].last_pad = 2;
+         s.ui.page = PageId::StepEdit; s.ui.set_step_pads(true); s.project.tracks[3].last_pad = 2;
          for (auto& e : shell.patterns().at[3][0].events) if (e.tick == 960 && e.key == sampler_first_note + 2) { e.ratchet = 3; e.ramp = 40; e.pitch_ramp = 5; }
          for (auto& e : shell.patterns().at[3][0].events) if (e.tick == 1440) { e.ratchet = 2; }
          s.ui.step_cards = 2; s.ui.shift = true;
      }},
     {"stepstrig", [](Shell& shell, Snapshot& s) { // Steps' TRIG row: K3 turning a trig condition, the hat at step 5 on 3:4, step 3 FILL
          step_edit_kit(shell, s);
-         s.ui.page = PageId::StepEdit; s.ui.step_pads = true; s.project.tracks[3].last_pad = 2;
+         s.ui.page = PageId::StepEdit; s.ui.set_step_pads(true); s.project.tracks[3].last_pad = 2;
          for (auto& e : shell.patterns().at[3][0].events) {
              if (e.tick == 960 && e.key == sampler_first_note + 2) { e.ratchet = 3; e.ramp = 40; e.condition = uint8_t(trig_of(3, 4)); }
              if (e.tick == 480) e.condition = uint8_t(trig_fill);
@@ -3228,7 +3228,7 @@ const Preview previews[] {
      }},
     {"stepslock", [](Shell& shell, Snapshot& s) { // step 5 held on the kit's hat lane: the cards lock the hat's level, tune and pan there
          step_edit_kit(shell, s);
-         s.ui.page = PageId::StepEdit; s.ui.step_pads = true; s.project.tracks[3].last_pad = 2; s.ui.held_step = 4;
+         s.ui.page = PageId::StepEdit; s.ui.set_step_pads(true); s.project.tracks[3].last_pad = 2; s.ui.held_step = 4;
          auto& p = shell.patterns().at[3][0];
          auto lock = [&](uint32_t tick, PadParam which, int value) {
              MotionPoint m;
@@ -3266,13 +3266,13 @@ const Preview previews[] {
      }},
     {"stepseuclid", [](Shell& shell, Snapshot& s) { // STEPS a third time on the kit: the hat's lane as E(5,8), K1 turning its hits
          step_edit_kit(shell, s);
-         s.ui.page = PageId::StepEdit; s.ui.step_pads = true; s.project.tracks[3].last_pad = 2;
+         s.ui.page = PageId::StepEdit; s.ui.set_step_pads(true); s.project.tracks[3].last_pad = 2;
          lay_euclid(shell.patterns().at[3][0], uint8_t(sampler_first_note + 2), 5, 8, 0, 90);
          s.ui.step_cards = 3; s.ui.turning = 0; s.ui.turned_at = s.now;
      }},
     {"stepeditsound", [](Shell& shell, Snapshot& s) { // SOUND on the kit's hat lane, step 5 held: B01's sample, PLAY REV; step 7 forward
          step_edit_kit(shell, s);
-         s.ui.page = PageId::StepEdit; s.ui.step_pads = true; s.project.tracks[3].last_pad = 2; s.ui.held_step = 4;
+         s.ui.page = PageId::StepEdit; s.ui.set_step_pads(true); s.project.tracks[3].last_pad = 2; s.ui.held_step = 4;
          s.ui.step_cards = cards_sound;
          const uint16_t other = s.project.tracks[3].pads[0].sample; // the kick's sample on the hat's step
          for (auto& e : shell.patterns().at[3][0].events) {
@@ -3283,7 +3283,7 @@ const Preview previews[] {
      }},
     {"stepeditsounds", [](Shell& shell, Snapshot& s) { // step 5 held + SAMPLE SELECT: the kit's sounds on the pads, the kick's picked
          step_edit_kit(shell, s);
-         s.ui.page = PageId::StepEdit; s.ui.step_pads = true; s.project.tracks[3].last_pad = 2; s.ui.step_cards = cards_sound;
+         s.ui.page = PageId::StepEdit; s.ui.set_step_pads(true); s.project.tracks[3].last_pad = 2; s.ui.step_cards = cards_sound;
          s.ui.sounds_step = 4; s.ui.sounds_for = 3; s.ui.sounds_track = 3; s.ui.sounds_bank = 0;
          const uint16_t other = s.project.tracks[3].pads[0].sample;
          for (auto& e : shell.patterns().at[3][0].events) if (e.tick == 960 && e.key == sampler_first_note + 2) e.sample = uint16_t(other + 1);
@@ -3312,7 +3312,7 @@ const Preview previews[] {
      }},
     {"stepslane", [](Shell& shell, Snapshot& s) { // Shift + K1 on the kit's Steps: the hat's lane loops over six steps of the bar's sixteen
          step_edit_kit(shell, s);
-         s.ui.page = PageId::StepEdit; s.ui.step_pads = true; s.project.tracks[3].last_pad = 2;
+         s.ui.page = PageId::StepEdit; s.ui.set_step_pads(true); s.project.tracks[3].last_pad = 2;
          auto& p = shell.patterns().at[3][0];
          p.set_lane_length(sampler_first_note + 2, 6 * sixteenth_ticks);
          s.position = 9 * sixteenth_ticks; s.pass = 0; // the hat's lane at its step 4 while the pattern is at 10

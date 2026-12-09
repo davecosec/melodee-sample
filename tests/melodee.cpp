@@ -331,11 +331,18 @@ void bindings() {
         held.pad_bank = false; held.copying = UiState::Copying::Tracks; // a track move picking its tracks: the same
         CHECK(page_bindings(project, held, pattern)[0].kind == Binding::Kind::Level);
     }
-    ui.page = PageId::StepEdit; ui.step_pads = true; // Step Edit's pads on the steps
+    ui.page = PageId::StepEdit; ui.set_step_pads(true); // Step Edit's pads on the steps
     CHECK(!page_bindings(project, ui, pattern)[0].bound()); // an empty step has nothing on the cards
     put(pattern, 0, 50, 90);
     CHECK(page_bindings(project, ui, pattern)[1].value == 90);
-    ui.step_pads = false;
+    ui.set_step_pads(false);
+    { // D8-A: each track keeps its PADS mode
+        UiState m;
+        m.track = 3; m.set_step_pads(true);
+        m.track = 1; CHECK(!m.step_pads()); m.set_step_pads(true); m.set_step_pads(false);
+        m.track = 3; CHECK(m.step_pads());
+        m.track = 1; CHECK(!m.step_pads());
+    }
     ui.page = PageId::Edit; ui.edit_page[0] = 1; ui.edit_row[0] = 0; // a MIDI track's PROGRAM page
     CHECK(page_bindings(project, ui, pattern)[0].id == midi_track::BankMsb);
     // Every engine's every sound sets values inside its parameters' ranges.
@@ -1475,7 +1482,7 @@ void button_remap() {
         auto job = [&] { return std::string(pad_job(*project, j)); };
         j.page = PageId::Stage; CHECK(job().empty());
         j.page = PageId::Scenes; CHECK(job() == "SEQUENCES");
-        j.page = PageId::StepEdit; CHECK(job().empty()); j.step_pads = true; CHECK(job() == "STEPS"); j.step_pads = false;
+        j.page = PageId::StepEdit; CHECK(job().empty()); j.set_step_pads(true); CHECK(job() == "STEPS"); j.set_step_pads(false);
         j.page = PageId::Roll; j.seq_held = true; CHECK(job() == "PATTERNS"); // Seq held: the track's patterns
         j.shift = true; CHECK(job() == "PATTERNS");                           // Sequences Off: Shift too
         j.settings.sequences = true; CHECK(job() == "SEQUENCES");             // On, + Shift: the sequences, every track
@@ -2524,7 +2531,7 @@ void parity_1c() {
     project->tracks[0].repeat = true;
     CHECK(repeat_keys(*project, ui)); // latched on Roll: the rates
     ui.page = PageId::StepEdit; CHECK(repeat_keys(*project, ui)); // Step Edit, pads on PLAY
-    ui.step_pads = true; CHECK(!repeat_keys(*project, ui)); ui.step_pads = false; // pads on the steps: Step Edit's keys
+    ui.set_step_pads(true); CHECK(!repeat_keys(*project, ui)); ui.set_step_pads(false); // pads on the steps: Step Edit's keys
     ui.page = PageId::Stage; // latched, Stage keeps its buttons; held, they are the rates
     CHECK(!repeat_keys(*project, ui));
     ui.repeat_held = true; CHECK(repeat_keys(*project, ui)); ui.repeat_held = false;
@@ -9477,7 +9484,7 @@ void pad_lights() {
     ui.copying = UiState::Copying::Off; ui.copy_from = -1; ui.seq_held = false;
     // Step Edit's pads on the steps, on a kit: the last pad's lane only, by velocity; past the pattern's end faint as
     // an empty step while a step there would make it longer (shell/spare_bar.h), dark at 128 bars.
-    ui.page = PageId::StepEdit; ui.step_pads = true; light(plays);
+    ui.page = PageId::StepEdit; ui.set_step_pads(true); light(plays);
     CHECK(is(0, Hue::Track, 4) && is(2, Hue::Track, 1) && is(1, Hue::Track, 1));
     p.length = 12 * sixteenth_ticks; light(plays);
     CHECK(is(12, Hue::Track, 1) && is(11, Hue::Track, 1));
@@ -9494,7 +9501,7 @@ void pad_lights() {
     CHECK(!clear_lane(p, 5, 37));
     CHECK(move_lane(p, 0, 37, 38) && step_velocity(p, 0, 38) == 127 && step_velocity(p, 0, 37) == 0 && move_lane(p, 0, 38, 37));
     // Step Edit: the chosen event white, a pad with nothing on the step Faint.
-    ui.page = PageId::StepEdit; ui.step_pads = false; ui.step_cursor = 0; light({});
+    ui.page = PageId::StepEdit; ui.set_step_pads(false); ui.step_cursor = 0; light({});
     CHECK(is(1, Hue::White, 4) && is(0, Hue::Track, 1) && is(12, Hue::None, 0));
     // Roll: the note in focus white, notes elsewhere Dim, none Faint.
     ui.page = PageId::Roll; ui.roll_key = 37; light({});
@@ -9755,9 +9762,9 @@ void erase_copy_everywhere() {
     ui.page = PageId::Patterns; CHECK(copy_here(*project, ui, true, false) == C::Patterns); // the page's patterns before the kit's pads
     ui.page = PageId::Scenes; CHECK(copy_here(*project, ui, true, false) == C::Scenes); // Sequences: a sequence
     ui.scene_capture = true; CHECK(copy_here(*project, ui, true, false) == C::None); ui.scene_capture = false; // CAPTURE waits for its pad
-    ui.page = PageId::StepEdit; ui.step_pads = true; CHECK(copy_here(*project, ui, false, false) == C::Steps);
+    ui.page = PageId::StepEdit; ui.set_step_pads(true); CHECK(copy_here(*project, ui, false, false) == C::Steps);
     ui.page = PageId::Roll; CHECK(copy_here(*project, ui, false, false) == C::Keys);
-    ui.page = PageId::StepEdit; ui.step_pads = false; CHECK(copy_here(*project, ui, false, false) == C::Keys);
+    ui.page = PageId::StepEdit; ui.set_step_pads(false); CHECK(copy_here(*project, ui, false, false) == C::Keys);
     ui.track = 5; // an empty track: no notes to copy
     ui.page = PageId::Roll; CHECK(copy_here(*project, ui, false, false) == C::None);
     ui.page = PageId::StepEdit; CHECK(copy_here(*project, ui, false, false) == C::None);
@@ -9836,7 +9843,7 @@ void erase_copy_everywhere() {
     }
     CHECK(k2 != k0);
     ui.page = PageId::Roll; CHECK(pad_context(ui, synth, PadFacts {}, 0) == PadContext::KeyCopy);
-    ui.page = PageId::StepEdit; ui.step_pads = true; CHECK(pad_context(ui, synth, PadFacts {}, 0) == PadContext::Page); // keys are not steps
+    ui.page = PageId::StepEdit; ui.set_step_pads(true); CHECK(pad_context(ui, synth, PadFacts {}, 0) == PadContext::Page); // keys are not steps
     ui.copying = UiState::Copying::Steps; ui.copy_from = -1; ui.steps_bar = 0;
     CHECK(pad_context(ui, synth, PadFacts {}, 0) == PadContext::StepCopy);
     light({}); CHECK(is(0, Hue::Track, 2) && is(1, Hue::None, 0)); // step 1 holds the note
@@ -10502,7 +10509,7 @@ void ratchets() {
         Pattern q;
         put(q, 1, 60, 100);
         q.events[0].ratchet = 3; q.events[0].ramp = -40;
-        ui.page = PageId::StepEdit; ui.step_pads = true; ui.step_cursor = 1;
+        ui.page = PageId::StepEdit; ui.set_step_pads(true); ui.step_cursor = 1;
         CHECK(page_bindings(*project, ui, q, false)[0].kind == Binding::Kind::StepLength); // the main row: its length
         ui.step_cards = 2; // TRIG
         auto trig = page_bindings(*project, ui, q, false);
@@ -10515,6 +10522,7 @@ void ratchets() {
         CHECK(page_bindings(*project, ui, q, false)[0].kind == Binding::Kind::EventLength
               && shift_bindings(*project, ui, q)[0].kind == Binding::Kind::EventNudge); // Shift + K1 off the TRIG row: NUDGE (round 2)
         ui.track = 3; ui.page = PageId::StepEdit; ui.step_cards = 2; ui.trig_cards = false;
+        ui.set_step_pads(true); // STEPS on this track too (D8-A: a mode a track)
         Pattern kit;
         Event hit;
         hit.tick = sixteenth_ticks; hit.key = uint8_t(sampler_first_note); hit.pitch_ramp = 5;
@@ -10948,7 +10956,7 @@ void pattern_motion() {
         Pattern q;
         put(q, 3, 60, 100, 2);
         q.write_motion(point(3, unsigned(info.favourites[0]), 1, 0, 48));
-        ui.page = PageId::StepEdit; ui.step_pads = true; ui.held_step = 3; ui.step_cursor = 3;
+        ui.page = PageId::StepEdit; ui.set_step_pads(true); ui.held_step = 3; ui.step_cursor = 3;
         auto cards = page_bindings(*project, ui, q, false);
         CHECK(cards[0].kind == Binding::Kind::Lock && cards[0].id == motion_lane(unsigned(info.favourites[0])) && cards[0].value == 1);
         CHECK(cards[1].kind == Binding::Kind::Lock && cards[1].id == motion_lane(unsigned(info.favourites[1])));
@@ -11060,7 +11068,7 @@ void kit_lanes() {
         load_sound(project->tracks[3], EngineKind::Sampler, 0);
         project->tracks[3].last_pad = 1;
         UiState ui;
-        ui.track = 3; ui.page = PageId::StepEdit; ui.step_pads = true;
+        ui.track = 3; ui.page = PageId::StepEdit; ui.set_step_pads(true);
         Pattern q;
         q.set_lane_length(b, 6 * sixteenth_ticks);
         auto shifted = shift_bindings(*project, ui, q);
@@ -13333,10 +13341,10 @@ void spare_steps() {
     CHECK(selected_event(p, ui) == 0);
     ui.spare_step = 20;
     CHECK(selected_event(p, ui) == -1);
-    ui.step_pads = true;
+    ui.set_step_pads(true);
     auto cards = page_bindings(project, ui, p, false);
     CHECK(cards[0].kind == Binding::Kind::None && cards[1].kind == Binding::Kind::None);
-    ui.step_pads = false;
+    ui.set_step_pads(false);
     cards = page_bindings(project, ui, p, false);
     CHECK(cards[0].kind == Binding::Kind::EntryLength);
     ui.step_cards = 1; cards = page_bindings(project, ui, p, false); // LOCK
@@ -13537,7 +13545,7 @@ void controls_audit() {
     ui = UiState {}; ui.page = PageId::Roll;
     auto roll = controls_row(ui, true); roll.keys = {"1/8", "1/16", "1/32"};
     CHECK(roll.repeat_page && controls_breaks(roll).empty());
-    ui.page = PageId::StepEdit; ui.step_pads = true;
+    ui.page = PageId::StepEdit; ui.set_step_pads(true);
     auto steps = controls_row(ui, true); steps.keys = {"1/8", "1/16", "1/32"};
     CHECK(!steps.repeat_page && controls_breaks(steps).size() == 1);
     std::puts("controls audit ok");
@@ -14612,7 +14620,7 @@ void step_sound_cards() {
     ui.step_cursor = 3; // a rest: no cards
     CHECK(page_bindings(*project, ui, q, false)[0].kind == Binding::Kind::None);
     // A step held on SOUND: its SOUND row, not locks; on NOTE, locks as ever.
-    ui.step_pads = true; ui.held_step = 2;
+    ui.set_step_pads(true); ui.held_step = 2;
     CHECK(page_bindings(*project, ui, q, false)[0].kind == Binding::Kind::StepSound);
     ui.step_cards = cards_note;
     CHECK(page_bindings(*project, ui, q, false)[0].kind != Binding::Kind::StepSound);

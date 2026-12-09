@@ -491,7 +491,15 @@ struct UiState {
     uint8_t mod_view = 0, mod_index = 0, mod_target = 0, macro_index = 0, macro_target = 0;
     uint8_t patterns_cards = 0; // Patterns' cards: 0 the pattern's, 1 SCENE (Shift + B1), 2 FOLLOW (Shift + B2)
     uint8_t step_cards = 0;     // Step Edit's B1 (shell/step_lane.h StepCards): NOTE, LOCK, TRIG, SOUND (kit, keygroup), EUCLID (kit or Drums lane)
-    bool step_pads = false;     // Step Edit's Shift + B1 PADS: false PLAY (entry at the caret), true STEPS (the bar's steps)
+    // Step Edit's Shift + B1 PADS, kept for each track as it was left there (D8-A): off PLAY (entry at the caret), on
+    // STEPS (the bar's steps); a bit a track.
+    uint16_t step_pads_on = 0;
+    static_assert(track_count <= 16, "a bit a track");
+    bool step_pads() const { return step_pads_on >> (track % track_count) & 1u; }
+    void set_step_pads(bool on) {
+        const uint16_t bit = uint16_t(1u << (track % track_count));
+        step_pads_on = on ? uint16_t(step_pads_on | bit) : uint16_t(step_pads_on & ~bit);
+    }
     // Step SOUND's sounds on the pads (Step Edit, SAMPLE SELECT with a step held or on the SOUND cards;
     // shell/step_sounds.h): the step (-1 closed) of track `sounds_for`, the track whose pads show and their bank, and
     // B2 SLICES: the step's sample's slices on the pads instead.

@@ -40,7 +40,7 @@ std::vector<size_t> targets(Context& c, Scope scope) {
     const int lane = ui.page == PageId::Roll ? roll_lane(t) : -1;
     auto fits = [&](const Event& e) {
         if (ui.page == PageId::Roll) return roll_row(e, lane) >= 0;
-        if (ui.page == PageId::StepEdit && ui.step_pads) { int key = steps_lane(t); return key < 0 || e.key == key; }
+        if (ui.page == PageId::StepEdit && ui.step_pads()) { int key = steps_lane(t); return key < 0 || e.key == key; }
         return true;
     };
     if (scope == Scope::Note && ui.page == PageId::Roll) {
