@@ -1439,7 +1439,7 @@ std::array<Binding, 3> base_bindings(const Project& project, const UiState& ui, 
     case PageId::Project: // the list: K1 jumps, K2 sorts; the tiles and the sheets have no pots
         if (!ui.project_list || ui.sheet_open || ui.move_open) return {};
         return {Binding {Kind::ProjectJump, 0, 0, std::max(int(ui.project_rows) - 1, 1), ui.project_cursor},
-                Binding {Kind::ProjectSort, 0, 0, 1, ui.project_sort}, Binding {}};
+                Binding {Kind::ProjectSort, 0, 0, 1, ui.settings.project_sort}, Binding {}};
     case PageId::Tempo:
         return {Binding {Kind::Tempo, 0, 30, 300, int(project.tempo_of(ui.lead_pattern) / 10)}, Binding {Kind::Swing, 0, 50, 75, project.swing},
                 Binding {Kind::ClickLevel, 0, 0, 100, ui.settings.click_level}};

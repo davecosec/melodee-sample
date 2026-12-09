@@ -166,7 +166,7 @@ void draw_row(Paint& p, const Snapshot& s, const ProjectStore::View& v, unsigned
 
 void draw(Paint& p, const Snapshot& s) {
     auto v = s.projects;
-    sort_view(v, s.ui.project_sort);
+    sort_view(v, s.ui.settings.project_sort);
     if (!s.ui.project_list) { draw_tiles(p, s, v); return; }
     Header h = header_of(s);
     const bool inside = on_internal(s.project_folder);
@@ -260,7 +260,7 @@ void draw(Paint& p, const Snapshot& s) {
 ProjectStore::View view_of(Context& c) {
     ProjectStore::View v;
     if (c.store) c.store->view(v);
-    sort_view(v, c.ui.project_sort);
+    sort_view(v, c.ui.settings.project_sort);
     c.ui.project_rows = uint16_t(project_rows(v.entries.size()));
     return v;
 }

@@ -497,8 +497,7 @@ struct UiState {
     bool sounds_slices = false;
     int16_t learn_lane = -1;
     uint8_t learn_track = 0;
-    uint16_t project_cursor = 0;  // Project: row under the cursor (0 is SD card access at the top)
-    uint8_t project_sort = 0;     // 0 newest first, 1 by name
+    uint16_t project_cursor = 0;  // Project: row under the cursor (0 is SD card access at the top; K2 SORT: Settings::project_sort)
     int8_t chord_pad = -1;        // Chord: the pad played last
     uint8_t sampler_row = 0;      // Envelope and Cloud: their second row
     // Capture (Shift + Seq Record; round 2, capture C, no page): the pattern the last bars went into and when,

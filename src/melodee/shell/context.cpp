@@ -1141,7 +1141,11 @@ void Context::apply(const Binding& b, int value) {
         break;
     case Kind::PluginJump: ui.plugins_cursor = uint16_t(std::clamp(value, 0, std::max(int(ui.plugins_count) - 1, 0))); break;
     case Kind::ProjectJump: ui.project_cursor = uint16_t(std::clamp(value, 0, std::max(int(ui.project_rows) - 1, 0))); break;
-    case Kind::ProjectSort: ui.project_sort = uint8_t(value); break;
+    case Kind::ProjectSort: // Melodee's own, as the browser's PREVIEW: a project load keeps it, and the settings file (issue 152)
+        if (ui.settings.project_sort == value) break;
+        ui.settings.project_sort = uint8_t(std::clamp(value, 0, 1));
+        settings_save_at = std::max<uint32_t>(now, 1) + 1000;
+        break;
     case Kind::PadFine: pad().fine = int8_t(value); send_pad(ui.track, t.last_pad); record_pad_motion(PadParam::Fine, value); break;
     case Kind::PadPlayMode: pad().play = PadPlay(value); send_pad(ui.track, t.last_pad); break;
     case Kind::PadGroup: pad().group = uint8_t(value); send_pad(ui.track, t.last_pad); break; // 0 none, 1..16

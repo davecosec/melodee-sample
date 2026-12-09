@@ -1185,6 +1185,18 @@ void settings() {
     c.step(Settings::SeqFollow, 1); c.step(Settings::SeqFollow, 1); CHECK(c.seq_follow == 2 && c.value_text(Settings::SeqFollow) == "Step");
     { Settings back; back.read(c.text()); CHECK(back.seq_follow == 2); }
     { Settings odd; odd.read("seq_follow=7\n"); CHECK(odd.seq_follow == 2); }
+    // Issue 152: the Project list's K2 SORT is Melodee's own setting, kept in the text (a project load keeps
+    // ui.settings), and K2 reads it.
+    CHECK(c.project_sort == 0);
+    {
+        Settings back; c.project_sort = 1; back.read(c.text()); CHECK(back.project_sort == 1);
+        Settings odd; odd.read("project_sort=5\n"); CHECK(odd.project_sort == 1);
+        auto proj = std::make_unique<Project>(); auto bank = std::make_unique<PatternBank>();
+        UiState u; u.page = PageId::Project; u.project_list = true; u.settings.project_sort = 1;
+        auto k = page_bindings(*proj, u, bank->at[0][0]);
+        CHECK(k[1].kind == Binding::Kind::ProjectSort && k[1].value == 1);
+        c.project_sort = 0;
+    }
     CHECK(std::string(Settings::row_name(Settings::CaptureQuantize)) == "Capture quantize" && Settings::CaptureQuantize + 1 == Settings::Screen);
     // Favourites: starred sounds by engine, kept in the text; the Sounds page's FAVOURITES lists them.
     static_assert(Settings::engines == unsigned(EngineKind::Count), "a favourites row per engine");
