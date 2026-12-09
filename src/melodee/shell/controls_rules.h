@@ -34,9 +34,9 @@ struct ControlsRow {
 };
 
 // Whether something other than the page's own B1-B3 row may be drawn: held keys and Shift redraw it, sheets,
-// questions, pickers, the MENU, Name and Exit draw their own.
+// questions, pickers, the MENU, the undo list, Name and Exit draw their own.
 inline bool controls_overlay(const UiState& ui) {
-    return ui.shift || ui.ask != UiState::Ask::None || ui.menu || ui.exit_open || ui.sheet_open || ui.map_open || ui.picker_open
+    return ui.shift || ui.ask != UiState::Ask::None || ui.menu || ui.history || ui.exit_open || ui.sheet_open || ui.map_open || ui.picker_open
         || ui.scene_capture || ui.sample_held || ui.seq_held || ui.move_open || ui.settings_look || ui.loop_sheet || ui.loop_held
         || ui.levels_held || ui.levels_sheet || ui.colour_sheet || ui.pad_bank || ui.erase || ui.repeat_held || ui.copying != UiState::Copying::Off
         || ui.name.open() || ui.loading || ui.lesson;
