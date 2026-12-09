@@ -815,8 +815,8 @@ hold to steer, Shift + Seq to zoom in**.
     that step (else the track's own value), and a turn writes a lock
     there, for as long as the step's longest note on its lane (a step at
     least); a locked step has a square at its top; Erase + that pot takes
-    the lane's lock out, the notes kept ("Erase <lane> lock", in the
-    hold's undo step; "No lock on <lane>" where none). The wheel changes a
+    the lane's lock out, the notes kept ("<lane> lock" with the bin, in the
+    hold's undo step; "No <lane> lock" where none). The wheel changes a
     held step's pitch (a kit: moves the note to the next pad, the lane with
     it). Erase + pad clears the step.
   B1 steps through the card sets: NOTE, LOCK (the Motion lanes locked on
@@ -927,7 +927,7 @@ hold to steer, Shift + Seq to zoom in**.
   the new place after a Locate, and `bar_start()` and the MIDI read-ahead wait for
   it (`launch_due()`; the stock app's per-track rule, `use_stock_launch()`, is
   unchanged and now also in the read-ahead). The shell works out the same tick from
-  `EngineHost::start_of()` for the notice (", in 3 bars"), the first sequence of a
+  `EngineHost::start_of()` for the first sequence of a
   chain, the jam marker, and Seq Record into the song (`song_launch_bar()`: the
   launch's clip waits in `record_wait_bar` while the clip playing grows on).
   Chains, VARY, Recall capture, Seq Record's new take, undo, slices to a pattern
@@ -1818,7 +1818,7 @@ the file holds, to the bit.
   colour keep Melodee's), raised to full brightness so the rungs still read
   (`mpc_pad_colours()`, `PadSound::colour`, saved in PCOL, a bank's BCOL;
   the kit's colour again as `PadSound::kit_colour`, in PKCL and BKCL, for COLOUR's Kit).
-  Shift + pad on it says Push loads a kit.
+  Shift + pad on it says Push and Loads kit.
 - **MPC expansions** (`.xpn`, tagged INSTALL): Push installs one onto the card,
   a file a pass, into `Melodee/Samples/Expansions/<its title>` (from its
   `Expansion.xml`), then opens that folder; a file already there at its size
@@ -2018,8 +2018,8 @@ the file holds, to the bit.
   (`Context::chop_visit`, one undo step), the WAV written back when a save
   meanwhile changed it; a chop made on entry goes into no file
   (`chop_dropped`; D14-A). B3 TO PADS tapped lays them with the last pick
-  from the first empty pad, opens Stage and says `12 slices · B01 · POLY ·
-  A2` (the pattern last; undo); held 0.4 s (`ToPadsHold`) it asks how they play, as Simpler's Playback
+  from the first empty pad, opens Stage and says `B01 · 12 POLY` (where,
+  how many, how they play) or `B01 · 12 → A2` (the pattern written; undo); held 0.4 s (`ToPadsHold`) it asks how they play, as Simpler's Playback
   (cards POLY, MONO: one mute group, THRU: that and each on to the region's
   end; the last pick kept with the settings; PATTERN on, as Live's Slice to
   New MIDI Track, a note for each slice where it falls, at the pad's speed
@@ -2645,6 +2645,27 @@ while following.
   state chips (the count-in first, an amber metronome chip; then the page's
   own) and the track's tag, which gives up its engine, then its sound
   name, never its number. Where the playhead is, is the place bar's job.
+  The header is one row: nothing in it wraps.
+- **Notices** (N9-A, `shell/notice.h`, `pages/overlays.cpp` `draw_notice`):
+  over the header for 1.5 s, a glyph and one to three words, never a
+  sentence: a result (the tick: `B01 · 3 cuts`), a press that does nothing
+  here (the struck-through ring `Ban`: `Sequences off`), a limit with the
+  glyph of what it is about (the scissors: `128 max`). The dot, slash, plus,
+  minus and arrows are not words; a name (`notice_name`) is one however long.
+  What an erase or a change took stays 3 s with the undo keys (Shift + −)
+  beside it (`Context::undo_notice`, D1-A). The stock profile's notices keep
+  the stock app's words (`stock_notices()`, the third argument of
+  `Context::notice`), which Purist reads. Why and where to change it live in
+  the guide.
+- **Job pill** (`Context::job_tick`, end of `Shell::lights`; `header_of`): a
+  job that runs is a grey pill with the `Progress` glyph (a ring, a quarter
+  filled) in the header until it ends, worked out each tick from the job's
+  own state, so every way it ends takes it away: a render (Resample, the
+  mixdown, stems, with its time), thawing, a print or freeze, Auto Sample,
+  Export, Flatten, Clean, Stems, a trim or extract, a take being written, a
+  kit, bank or plug-in loading, a SysEx dump. The job's own page (Print,
+  Auto Sample, Chop, Stems, Record, the thawing track's Stage) draws it
+  itself and has no pill.
 - **Place bar** (`shell/place_bar.h`, `pages/place_bar.cpp`): a 2 px strip
   with no text on every screen, over every sheet, between the soft keys and
   the header (rows 21-22) or, with Settings' Place bar on Bottom, under the
@@ -2860,7 +2881,7 @@ it is moved, or from the old folder while it is still there (`card_plugin_path()
 - **Plug-in files changed on the card.** Every 2 s the rack looks at the
   file each plug-in in use was opened from (a bundle's library). A changed
   one is opened again with its state once it has held still a second, and
-  the header says Reloaded (`plugin/plugin_watch.h`). The folders beside a
+  the header says <name> reloaded (`plugin/plugin_watch.h`). The folders beside a
   plug-in are not looked at: a plug-in may write there itself.
 - **LV2.** JUCE's own LV2 host (lilv, bundled in JUCE), with a lilv world
   for each plug-in opened, made on the message thread. A bundle's presets
@@ -3177,8 +3198,10 @@ beat on three drums made for the check; its synths are plug-ins, not loaded
 there) and
 checks the level. `./build.sh` runs both. The preview also checks text:
 anything asked for under 11 px, wider than its box, in a box shorter than its
-size, or a header whose two sides meet prints a `MELODEE_TEXT` line, and any
-such line fails the run. So does text whose ink overlaps another string's, is
+size, a header whose two sides meet, or a notice of more than three words
+(N9-A: a glyph and one to three words, `shell/notice.h`; `tests/test_notices.py`
+checks every `notice(...)` call in the source the same way) prints a
+`MELODEE_TEXT` line, and any such line fails the run. So does text whose ink overlaps another string's, is
 partly covered by a later fill, is cut by the clip or the screen's edge, or is
 a word cut short of a longer one measured just before it (the FM-1 render
 lint's checks; text a sheet covers whole is not counted). A few moments in

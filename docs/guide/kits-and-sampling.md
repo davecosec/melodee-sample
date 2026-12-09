@@ -260,7 +260,7 @@ track's pattern in place of the notes there.
 - An MPC 3 track file (`.xty`) or program goes with its own data folder, so
   an auto sampled keygroup goes whole. To delete one, press **ERASE** on its
   folder in `Melodee/Samples/Keygroups`, or on its `.xty` inside.
-- A file the open project uses is not deleted (**In use by this project**).
+- A file the open project uses is not deleted (**IN USE**).
   Take it off its pad or track first, or open another project.
 - Only files on the card can be deleted, and not the folders at the top of
   the card or anything in the `Melodee` folder outside `Melodee/Samples`.
@@ -604,8 +604,9 @@ land just next to a hand cut, the hand cut wins and no sliver is left.
 
 Press **B3** (**TO PADS**) to put the slices on pads at once, with the
 choice you made last time, from the first empty pad. Stage opens and a
-message says what went where, such as **12 slices · B01 · POLY · A2**
-(the last part is the pattern written). **UNDO** takes it back. To choose
+message says where they went, how many and how they play, such as
+**B01 · 12 POLY**; with **PATTERN** on, the pattern written in place of how
+they play: **B01 · 12 → A2**. **UNDO** takes it back. To choose
 first, hold **B3**:
 
 1. Hold **B3** (**TO PADS**). The sheet shows the number of slices and the
@@ -627,7 +628,7 @@ first, hold **B3**:
    Stage opens.
 
 Filled pads are skipped: the slices go around them. With no empty pad from
-the bank on, the sheet shows **no empty pad from C01** and stays open.
+the bank on, the sheet shows **FULL FROM C01** and stays open.
 
 **B1** (**BACK**) closes the sheet. MONO, THRU and KIT's hats use the chopped
 pad's mute group, or the first free one. Slices put on pads keep the chopped pad's
@@ -807,8 +808,8 @@ sample back. One Undo removes all four. The files are in `Melodee/Samples/Stems`
 
 Stems needs a sample of one second or more and four empty pads on the
 track. It does not work on a sampled instrument. **BEST** needs more
-memory: when a long sample does not fit, the notice says whether it fits
-with **BEST** off.
+memory: when a long sample does not fit, the notice says **MEMORY FULL**, or
+**BEST OFF FITS** when it fits with **BEST** off.
 
 ## 16 Levels
 

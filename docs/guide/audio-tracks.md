@@ -80,7 +80,7 @@ An empty audio pattern grows while you record, as a pattern of notes does
    frame shows the bars so far and **BAR 3**.
 2. Press **SEQ RECORD** again, or **STOP**. The pattern ends at the end of
    the bar that is playing, and the take with it. A notice gives the
-   length: **A1: 3 bars**.
+   length: **A1 · 3 BARS**.
 
 ![A Free take](../images/screens/stageaudiofree.png)
 

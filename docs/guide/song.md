@@ -193,8 +193,8 @@ is pad A01 of track 3, named after its sample.
 - A pad that stays silent in the song gets no WAV. A frozen kit's pads are
   not split.
 - When there are more stems than one play of the song can write to the card,
-  **STEMS** plays the song again for the rest of the pads. The message says
-  which pass runs (*Stems: pass 2 of 3*). Each play has the same hits.
+  **STEMS** plays the song again for the rest of the pads. The header's job
+  pill says which pass runs (**STEMS 2/3**). Each play has the same hits.
 
 ### MPC 3 project
 
@@ -223,7 +223,7 @@ folder with the samples. MPC One, Live, Key, X and the MPC 3 software open it.
 - Effects, sends, the mixer's strips (trim, EQ, compressor, width), a
   submix's name, muted buses, the song's tempo changes and samples that are
   not WAV files are left out. The message after the export says what was
-  (*mixer settings left out* for the mixer).
+  (**MIXER LEFT OUT** for the mixer).
 
 ### Ableton Live Set
 
@@ -254,7 +254,7 @@ to a computer and open the `.als` in Ableton Live 12.1 or later.
   send to become return tracks.
 - Effects, Motion, pad filters, pad sends, the mixer's strips, the
   submixes and muted buses are left out: a track sent to a submix plays to
-  the master. The message after the export says *mixer settings left out*
+  the master. The message after the export says **MIXER LEFT OUT**
   when the mixer had any of them.
 
 ---

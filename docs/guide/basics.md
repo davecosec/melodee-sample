@@ -21,6 +21,16 @@ stop square, a red dot while recording, a red ring while recording is
 armed. The **place bar** under the soft keys shows where playback is: green
 while playing, red while recording, amber while waiting for a bar to start.
 
+After a press, a white chip in the header says what happened for a moment:
+a symbol and one to three words. A tick is a result (**B01 · 3 CUTS**), a
+struck-through ring a press that does nothing here (**SEQUENCES OFF**). A
+limit shows the symbol of what it is about (scissors and **128 MAX**). A bin
+with **SHIFT** **−** beside it names what an erase took; **SHIFT** + **−**
+brings it back. A job that runs (a print, a render, Stems, a file being
+written) has a grey pill with a ring in the header until it ends: **PRINTING
+T3**, **STEMS 2/4**. Why a press does nothing, and where to change it, is in
+this guide.
+
 When the pads do not play the selected track, the first chip in the header
 says what they do: **TRACKS**, **PATTERNS**, **SEQUENCES**, **STEPS**,
 **PAD FX**, **LOOPS**, **LEVELS** or **CHORDS**. The button of that job is bright; on
@@ -164,8 +174,8 @@ creating a project clears the undo history.
   bank A, B's pad 1 moves onto A16 and B's pads move down one, leaving B16
   empty. Bank C stays, and a gap in bank H never pulls from A. To take a pad
   out and close the gap, press **ERASE** + that pad twice: the first press
-  shows `A05 · again closes gap`, the second which pads moved, such as
-  `A06-B01 moved down one`. Each press is one undo.
+  shows a bin and `A05`, the second an arrow and which pads moved, such as
+  `A06-B01 down one`. Each press is one undo.
 - **ERASE** + pad on a kit, playing: hold both to erase that pad's notes as
   the playhead passes them. Notes outside the hold stay. One undo.
 - **ERASE** + pad on a keygroup, plug-in or MIDI track: erase that key's

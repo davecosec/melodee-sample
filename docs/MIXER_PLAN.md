@@ -369,7 +369,7 @@ and the Compressor. Meters are one peak a track; buses have none.
      `test_submix_routes`, and opened in MPC 3 (2026-11-24): Track 1 on
      Submix 3.
    - Left out, and counted (`mixer_left_out()`, `report.mixer`; Melodee's
-     export notice adds "mixer settings left out"): strips (MPC 3 and Live),
+     export notice says "Mixer left out"): strips (MPC 3 and Live),
      a submix's name, sends and chain, bus mutes; in Live also the routes and
      submixes (group tracks, later).
 8. **melodee-move.** Built (melodee-move afd9c56, core 297dab1; its Mixer's EQ, COMP and submixes cf54d49). Its mixer (`src/app/screens/mixer.cpp`) reads `Mix`. It

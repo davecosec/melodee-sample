@@ -57,9 +57,8 @@ launch starts:
 
 A launch always starts on a bar line. When a pattern's length is not whole
 bars, the launch starts on the first bar line after the pattern ends. While a
-launch waits, its cell or pad blinks and the notice says when it starts
-(**next bar**, or **in 3 bars**). Press another pad to change what comes
-next. When stopped, a launch starts at once.
+launch waits, its cell or pad blinks, the place bar is amber and the notice
+has a clock. Press another pad to change what comes next. When stopped, a launch starts at once.
 
 Chains, VARY's result, a new take, a capture, an undo and a clip opened on
 Song start at the next bar. While the song plays, Seq Record writes a launch
@@ -740,7 +739,7 @@ With **Sequences** on, **SEQ** opens **Sequences**. On Patterns, press **B1**.
   sequence keeps is copied into the track's next free pattern (empty, kept
   by no other sequence and not in the song), so the two sequences can be
   edited apart. A track with no free pattern keeps the same pattern in both:
-  the notice says how many (**2 shared**). One undo. Press **ERASE** to
+  the notice says how many (**2 PATTERNS SHARED**). One undo. Press **ERASE** to
   stop.
 - The sequence launched last is the sequence in hand. The encoder sets its tempo
   (below 30 is None). **SHIFT** + encoder sets its colour: its cell and its pad

@@ -277,7 +277,7 @@ page shows the submix under the pad's name, in the submix's colour.
 - Soloing the submix keeps the kit heard.
 - **STEMS** writes the pad in the submix's WAV, not the kit's. An **MPC 3**
   export sends it to the same submix in MPC 3. A **LIVE SET** plays it in
-  the kit and says *mixer settings left out*.
+  the kit and says **MIXER LEFT OUT**.
 - A kit with pads sent to submixes cannot be frozen: set them to **KIT**
   first.
 
