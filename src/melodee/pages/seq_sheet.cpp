@@ -126,7 +126,8 @@ void draw_seq_sheet(Paint& p, const Snapshot& s) {
     const juce::String word = every ? "SEQ " : "P"; // a sequence's number, or a pattern's
     const unsigned hand = s.project.scene % pattern_count;
     if (every) block(p, x, y, w, "NOW", word + juce::String(hand + 1), juce::String(), colour::text);
-    else if (track.off) block(p, x, y, w, "NOW", "OFF", "SEQ " + juce::String(hand + 1), c); // off in the sequence in hand
+    else if (track.off) // off in the sequence in hand (Sequences Off: none to name)
+        block(p, x, y, w, "NOW", "OFF", sequences_on(s.ui) ? "SEQ " + juce::String(hand + 1) : juce::String(), c);
     else block(p, x, y, w, "NOW", word + juce::String(live + 1), bars_text(s, s.sketches[t][live].length), c);
     auto dash = juce::String::fromUTF8("\xe2\x80\x94");
     int next = every ? -1 : queued, after = -1;
