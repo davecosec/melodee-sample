@@ -2,6 +2,13 @@
 
 Changes in Melodee for the Akai MPC Sample. Install and update steps, and the notes of earlier versions, are on the [releases page](https://github.com/keremimo/melodee-sample/releases).
 
+## Unreleased
+
+### Fixed
+
+- **STEMS left out buses and submixes that only pads feed** (#163). A bus got its file only when a track's own send went into it, and a submix only when a whole track played into it. A kit pad's send to a bus and a pad's **OUTPUT** to a submix now count too, so the bus's and the submix's files are written.
+- **A cleared track kept its mute** (#161). Clearing a muted or soloed track kept the mute or solo on the empty track, with no way to turn it off, so the new sound's preview was silent. A cleared track keeps its strip and colour as before, but not its mute or solo. Undo brings them back.
+
 ## 0.14.0 (2026-12-10)
 
 ### Changed
