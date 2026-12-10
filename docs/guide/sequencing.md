@@ -316,7 +316,13 @@ Roll is a piano roll. On a kit, each row is a pad.
   pitch. The rows are named from the sample's own note when it has one.
 
 **Marked notes**: hold **SHIFT** and turn the encoder to mark notes one by
-one. The header shows how many (**4 SEL**). Let go of **SHIFT**, and the
+one. The header shows how many (**4 SEL**). To mark every note of a pad,
+hold the pad, then press **SHIFT**: all its notes in the pattern are marked,
+added to the notes already marked. Hold more pads to mark theirs too. The
+same again takes them out. A pad pressed on an empty place writes no note
+when **SHIFT** follows while it is held. On a chopped pad whose note under
+the cursor plays a slice, the first **SHIFT** marks that slice's notes, the
+second all the pad's notes, the third none. Let go of **SHIFT**, and the
 controls act on all the marked notes:
 
 ![Marked notes on Roll](../images/screens/rollmarks.png)
@@ -324,6 +330,10 @@ controls act on all the marked notes:
 - The encoder moves them a step. **SHIFT** + encoder moves them a row.
 - **−** / **+** move them an octave.
 - **K1** and **K3** set their length and chance.
+- **SHIFT** + **K1** (**NUDGE**) moves them all early or late by the same
+  number of ticks, off the grid. The card shows how far the note under the
+  cursor sits from its grid line (or the first marked note). When a note
+  would leave the pattern or land on another note of its row, nothing moves.
 - **K2** moves their velocities together: 60, 85 and 100 turned up by 10
   become 70, 95 and 110. The card shows the lowest and the highest
   (**60-100**). It stops when the highest reaches 127 or the lowest 1.
