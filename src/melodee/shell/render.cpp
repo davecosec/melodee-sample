@@ -149,16 +149,22 @@ void Context::mixdown(const std::string& name) {
             mask |= 1u << t;
             std::snprintf(job.stem_names[t].data(), 24, "%s", tr.name[0] ? tr.name : ("Track " + std::to_string(t + 1)).c_str());
         }
-        for (unsigned b = 0; b < bus_count; ++b) { // a bus something sends into
+        for (unsigned b = 0; b < bus_count; ++b) { // a bus something sends into: a track, or a kit's pad
             bool fed = false;
             for (const auto& tr : project.tracks) fed |= tr.used() && tr.mix.sends[b] > 0;
+            for (const auto& tr : project.tracks) // a kit's pad sends into it too (issue 163)
+                if (tr.used() && tr.engine == EngineKind::Sampler)
+                    for (const auto& pad : tr.pads) fed |= pad.used() && pad.sends[b] > 0;
             if (!fed) continue;
             mask |= 1u << (track_count + b);
             std::snprintf(job.stem_names[track_count + b].data(), 24, "Bus %c", char('A' + b));
         }
-        for (unsigned n = 0; n < sub_count; ++n) { // the mixer: a submix a used track plays into
+        for (unsigned n = 0; n < sub_count; ++n) { // the mixer: a submix a used track or a kit's pad plays into
             bool fed = false;
             for (const auto& tr : project.tracks) fed |= tr.used() && tr.mix.out == out_sub(n);
+            for (const auto& tr : project.tracks) // a kit's pad plays into it (issue 163; PadSound::out 1-8)
+                if (tr.used() && tr.engine == EngineKind::Sampler)
+                    for (const auto& pad : tr.pads) fed |= pad.used() && pad.out == n + 1;
             if (!fed) continue;
             const unsigned stem = track_count + bus_count + n;
             mask |= 1u << stem;
