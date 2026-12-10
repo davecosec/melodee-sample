@@ -876,7 +876,12 @@ hold to steer, Shift + Seq to zoom in**.
   wheel pulls them a quarter of the way to the grid each detent, − / + move
   them an octave, and Shift + Erase copies them (header COPY: Push pastes
   them at the cursor, the copies marked; Erase leaves). A Shift tap clears
-  the marks. On Roll and Step Edit the printed buttons act on the
+  the marks. Pads held, then Shift (issue 110): every note of those pads
+  in the pattern is marked, added to the marks there; the same again
+  unmarks them, and the note the press wrote at the cursor goes back out.
+  A chopped pad whose note in focus plays a slice marks that slice's
+  notes first, then (again) all its notes, then none. Not with 16 Levels
+  on a kit (its pads are pitches). On Roll and Step Edit the printed buttons act on the
   marked notes, else the note in hand: Chop splits each note at the grid
   line nearest its middle, Shift + Chop holds each note until the next
   starts (legato; on a kit, until that pad's next hit), Shift + Loop reverses

@@ -7340,6 +7340,37 @@ void roll_marks() {
         auto card = shift_bindings(project, look, p)[0];
         CHECK(card.kind == Binding::Kind::EventNudge && card.value == int(p.events[size_t(lead)].tick) - int(nudge_base(p, p.events[size_t(lead)])));
     }
+    // Pads held, then Shift (issue 110): every note of the held pads' keys marked, added to the marks; again, unmarked.
+    // A chopped pad: the slice in focus first, then all its notes, then none.
+    {
+        Pattern k;
+        k.length = p.length;
+        auto hit = [&](unsigned step, int key, uint8_t slice) { Event e; e.tick = step * s; e.key = uint8_t(key); e.slice = slice; CHECK(k.add(e)); };
+        hit(0, 36, 0); hit(4, 36, 0); hit(8, 36, 0);  // A01
+        hit(2, 42, 0); hit(6, 42, 0);                 // A07
+        hit(1, 40, 1); hit(3, 40, 2); hit(5, 40, 1); // A05 chopped: slices 1 and 2
+        UiState m; m.track = 1; m.roll_mark_track = 1; m.roll_mark_pattern = 9; m.roll_marked = 1; // a mark of another pattern
+        auto r = roll_mark_keys(k, m, 4, {36});
+        CHECK(r.on && r.notes == 3 && !r.slice && m.roll_marked == 3 && m.roll_mark_pattern == 4 && roll_selected(m, 4));
+        r = roll_mark_keys(k, m, 4, {42});            // another pad: added
+        CHECK(r.on && r.notes == 2 && m.roll_marked == 5);
+        r = roll_mark_keys(k, m, 4, {36});            // A01 again: its notes out, A07's stay
+        CHECK(!r.on && r.notes == 3 && m.roll_marked == 2);
+        for (auto n : roll_marked_events(k, m)) CHECK(k.events[n].key == 42);
+        r = roll_mark_keys(k, m, 4, {36, 42});        // two pads: A07's marked already, A01's not: all marked
+        CHECK(r.on && r.notes == 5 && m.roll_marked == 5);
+        m.roll_marked = 0;
+        r = roll_mark_keys(k, m, 4, {40}, 1);         // the slice in focus: slice 1's two hits
+        CHECK(r.on && r.slice && r.notes == 2 && m.roll_marked == 2);
+        for (auto n : roll_marked_events(k, m)) CHECK(k.events[n].slice == 1);
+        r = roll_mark_keys(k, m, 4, {40}, 1);         // again: the whole pad
+        CHECK(r.on && !r.slice && r.notes == 3 && m.roll_marked == 3);
+        r = roll_mark_keys(k, m, 4, {40}, 1);         // again: none
+        CHECK(!r.on && m.roll_marked == 0);
+        r = roll_mark_keys(k, m, 4, {40, 36}, 1);     // two pads: no slice of its own
+        CHECK(r.on && !r.slice && r.notes == 6);
+        CHECK(roll_mark_keys(k, m, 4, {50}).notes == 0); // a pad with no notes: nothing
+    }
     // Mute: all on, then all off.
     CHECK(roll_marks_mute(p, ui));
     for (auto n : roll_marked_events(p, ui)) CHECK(p.events[n].flags & step_mute);

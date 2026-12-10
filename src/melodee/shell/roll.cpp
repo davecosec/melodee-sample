@@ -329,6 +329,45 @@ bool roll_marks_shift(Pattern& pattern, UiState& ui, int64_t ticks) {
     return true;
 }
 
+RollPadMarks roll_mark_keys(const Pattern& pattern, UiState& ui, unsigned pattern_index, const std::vector<int>& keys, unsigned slice) {
+    if (ui.roll_mark_track != ui.track || ui.roll_mark_pattern != pattern_index) ui.roll_marked = 0;
+    ui.roll_mark_track = ui.track; ui.roll_mark_pattern = uint16_t(pattern_index);
+    ui.roll_marking = false;
+    std::vector<size_t> all, sliced;
+    for (size_t n = 0; n < pattern.events.size(); ++n) {
+        const auto& e = pattern.events[n];
+        if (std::find(keys.begin(), keys.end(), int(e.key)) == keys.end()) continue;
+        all.push_back(n);
+        if (slice && keys.size() == 1 && e.slice == slice) sliced.push_back(n);
+    }
+    RollPadMarks out;
+    if (all.empty()) return out;
+    auto marked = [&](const std::vector<size_t>& set) {
+        for (auto n : set) if (!roll_is_marked(pattern, ui, n)) return false;
+        return true;
+    };
+    const std::vector<size_t>* act = &all;
+    if (!sliced.empty() && sliced.size() < all.size() && !marked(sliced)) { act = &sliced; out.slice = true; }
+    out.notes = unsigned(act->size());
+    out.on = !marked(*act);
+    if (out.on) {
+        for (auto n : *act) {
+            if (roll_is_marked(pattern, ui, n)) continue;
+            if (ui.roll_marked >= UiState::roll_marks_max) { out.full = true; break; }
+            ui.roll_marks[ui.roll_marked++] = mark_of(pattern.events[n]);
+        }
+    } else {
+        unsigned kept = 0;
+        for (unsigned m = 0; m < ui.roll_marked; ++m) {
+            bool gone = false;
+            for (auto n : *act) if (same(pattern.events[n], ui.roll_marks[m])) { gone = true; break; }
+            if (!gone) ui.roll_marks[kept++] = ui.roll_marks[m];
+        }
+        ui.roll_marked = uint8_t(kept);
+    }
+    return out;
+}
+
 int roll_marks_lead(const Pattern& pattern, const UiState& ui, int lane) {
     const int at = roll_focus(pattern, ui, lane);
     if (at >= 0 && roll_is_marked(pattern, ui, size_t(at))) return at;

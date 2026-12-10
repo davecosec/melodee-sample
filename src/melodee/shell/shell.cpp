@@ -345,7 +345,7 @@ void Shell::press(Button b, bool pressed) {
     if (b == Button::TopLeft && !pressed && stock_sequencer()) stock_bpm_release(context_); // the stock app's B1: the BPM pop-up closes, a tap Preview
     if (b == Button::Shift) {
         ui.shift = pressed;
-        if (pressed) ui.shift_used = false;
+        if (pressed) { ui.shift_used = false; roll_shift_down(context_); } // Roll with pads held: their notes marked (issue 110)
         else if (ui.page == PageId::Roll) roll_shift_up(context_); // Roll: marking ends, or a tap clears the marks
         return;
     }

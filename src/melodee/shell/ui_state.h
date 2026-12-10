@@ -315,6 +315,10 @@ struct UiState {
     uint8_t roll_marked = 0, roll_mark_track = 0;
     uint16_t roll_mark_pattern = 0;
     bool roll_marking = false;
+    // The pad whose press on Roll wrote a note (roll_wrote), -1 none: Shift with the pad still held selects its notes
+    // and takes that note back out (issue 110).
+    int8_t roll_pad_wrote = -1;
+    RollMark roll_wrote {};
     // Loop tapped on Roll, Steps or Step Edit (shell/note_jobs.h): the track's pattern plays only these ticks while
     // the editor stays open on it.
     bool edit_loop = false;

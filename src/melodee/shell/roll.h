@@ -115,6 +115,17 @@ bool roll_marks_pitch(Pattern& pattern, UiState& ui, int way, int lane, int max_
 bool roll_marks_shift(Pattern& pattern, UiState& ui, int64_t ticks);
 // The marked note NUDGE reads: the note in focus when it is marked, else the first marked; -1 with none marked.
 int roll_marks_lead(const Pattern& pattern, const UiState& ui, int lane = -1);
+// Pads held, then Shift (issue 110): the notes of `keys` (the held pads' keys) in track `ui.track`'s pattern
+// `pattern_index` marked, added to the marks there; when they are all marked already, unmarked. `slice` (n + 1, 0
+// none) with one key: that chopped slice's notes first, then (all of them marked) every note of the key, then none.
+// Marks of another pattern are dropped first; at most roll_marks_max stay.
+struct RollPadMarks {
+    unsigned notes = 0; // the notes acted on
+    bool on = false;    // marked (else unmarked)
+    bool slice = false; // a slice's notes only
+    bool full = false;  // some not marked: roll_marks_max reached
+};
+RollPadMarks roll_mark_keys(const Pattern& pattern, UiState& ui, unsigned pattern_index, const std::vector<int>& keys, unsigned slice = 0);
 // The marked notes out of the pattern, in order; and the marks onto a list of notes (their new place).
 std::vector<Event> roll_take_marked(Pattern& pattern, const UiState& ui);
 void roll_remark(UiState& ui, const std::vector<Event>& events);
@@ -148,6 +159,9 @@ bool roll_selection_wheel(Context& c, int way);
 // The wheel's pace on Roll (wheel_gain): 1 turned slowly, up to 64 turned fast.
 unsigned roll_wheel_gain(Context& c, int way);
 void roll_shift_up(Context& c);
+// Shift pressed with pads held on Roll (issue 110): their notes marked (or unmarked; a chopped pad: the slice in focus
+// first, roll_mark_keys), and a note the held pad's press just wrote taken back out. False when it is not that.
+bool roll_shift_down(Context& c);
 bool roll_selection_mute(Context& c);
 bool roll_selection_repeat(Context& c);
 // Settings > SEQ > Note preview: the marked notes in the cursor's step heard once (none there: the first marked);

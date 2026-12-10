@@ -113,6 +113,38 @@ void roll_shift_up(Context& c) {
     if (!ui.shift_used && selected(c)) { roll_unmark(ui); c.notice(ui::Icon::Note, "Selection off"); } // a Shift tap
 }
 
+bool roll_shift_down(Context& c) {
+    auto& ui = c.ui;
+    if (ui.page != PageId::Roll || !(ui.held_pads & 0xffffu) || !c.track().used()) return false;
+    if (ui.sheet_open || ui.erase || ui.pad_bank || ui.mute || ui.seq_held || ui.ask != UiState::Ask::None || ui.copying != UiState::Copying::Off) return false;
+    const auto& t = c.track();
+    if (roll_lane(t) >= 0) return false; // 16 Levels on a kit: the pads are pitches of one pad
+    auto& p = c.pattern();
+    if (ui.roll_pad_wrote >= 0 && (ui.held_pads >> ui.roll_pad_wrote & 1)) { // the press was to choose, not to write
+        for (size_t n = p.lower(ui.roll_wrote.tick); n < p.events.size() && p.events[n].tick == ui.roll_wrote.tick; ++n)
+            if (p.events[n].key == ui.roll_wrote.key && p.events[n].pitch == ui.roll_wrote.pitch) { p.events.erase(p.events.begin() + long(n)); break; }
+        c.sync_pattern(ui.track, t.pattern);
+    }
+    ui.roll_pad_wrote = -1;
+    std::vector<int> keys;
+    for (unsigned pad = 0; pad < 16; ++pad)
+        if (ui.held_pads >> pad & 1) { int key = pad_key(c.project, t, pad); if (key >= 0) keys.push_back(key); }
+    if (keys.empty()) return false;
+    ui.shift_used = true; // its release keeps the marks
+    ui.held_note = -1;    // the cards act on the marks, not a lock
+    unsigned slice = 0;
+    if (int at = roll_focus(p, ui); keys.size() == 1 && at >= 0 && p.events[size_t(at)].key == keys[0]) slice = p.events[size_t(at)].slice;
+    auto r = roll_mark_keys(p, ui, t.pattern, keys, slice);
+    if (!r.notes) { c.notice(ui::Icon::Ban, keys.size() == 1 ? key_label(t, keys[0]) + ": no notes" : std::string("No notes")); return true; }
+    std::string what = keys.size() == 1 ? key_label(t, keys[0]) : std::to_string(keys.size()) + " pads";
+    if (r.slice) what += slice == slice_random ? std::string(" random slice") : " slice " + std::to_string(slice);
+    const std::string count = std::to_string(r.notes) + (r.notes == 1 ? " note" : " notes");
+    if (r.on) c.notice(ui::Icon::Note, what + ": " + count + (r.full ? " (128 max)" : ""));
+    else c.notice(ui::Icon::Note, what + ": off");
+    roll_select(p, ui, -1);
+    return true;
+}
+
 void roll_hear_marks(Context& c, bool settle) {
     const auto& p = c.pattern();
     const uint32_t q = p.q(), from = roll_cursor(p, c.ui) * q;
