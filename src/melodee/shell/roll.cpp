@@ -329,6 +329,43 @@ bool roll_marks_shift(Pattern& pattern, UiState& ui, int64_t ticks) {
     return true;
 }
 
+int roll_toggle_mark(const Pattern& pattern, UiState& ui, unsigned pattern_index, int lane) {
+    if (ui.roll_mark_track != ui.track || ui.roll_mark_pattern != pattern_index) ui.roll_marked = 0;
+    ui.roll_mark_track = ui.track; ui.roll_mark_pattern = uint16_t(pattern_index);
+    ui.roll_marking = false;
+    const int at = roll_focus(pattern, ui, lane);
+    if (at < 0) return 0;
+    const auto& e = pattern.events[size_t(at)];
+    for (unsigned m = 0; m < ui.roll_marked; ++m)
+        if (same(e, ui.roll_marks[m])) {
+            for (unsigned k = m + 1; k < ui.roll_marked; ++k) ui.roll_marks[k - 1] = ui.roll_marks[k];
+            --ui.roll_marked;
+            return -1;
+        }
+    if (ui.roll_marked >= UiState::roll_marks_max) return 0;
+    ui.roll_marks[ui.roll_marked++] = mark_of(e);
+    return 1;
+}
+
+RollShiftTap roll_shift_tap(UiState& ui, unsigned pattern_index, uint32_t now) {
+    if (ui.roll_select) { ui.roll_select = false; ui.roll_tap_armed = false; return RollShiftTap::SelectOff; }
+    if (ui.roll_tap_armed && now - ui.roll_tap_at <= roll_double_tap_ms) {
+        ui.roll_tap_armed = false;
+        if (ui.roll_saved_marked) { // the first tap's clear taken back
+            ui.roll_marks = ui.roll_saved; ui.roll_marked = ui.roll_saved_marked;
+            ui.roll_mark_track = ui.roll_saved_track; ui.roll_mark_pattern = ui.roll_saved_pattern;
+        }
+        ui.roll_marking = false;
+        ui.roll_select = true;
+        return RollShiftTap::SelectOn;
+    }
+    ui.roll_tap_armed = true; ui.roll_tap_at = now;
+    ui.roll_saved = ui.roll_marks; ui.roll_saved_marked = ui.roll_marked;
+    ui.roll_saved_track = ui.roll_mark_track; ui.roll_saved_pattern = ui.roll_mark_pattern;
+    if (roll_selected(ui, pattern_index)) { roll_unmark(ui); return RollShiftTap::Cleared; }
+    return RollShiftTap::None;
+}
+
 RollPadMarks roll_mark_keys(const Pattern& pattern, UiState& ui, unsigned pattern_index, const std::vector<int>& keys, unsigned slice) {
     if (ui.roll_mark_track != ui.track || ui.roll_mark_pattern != pattern_index) ui.roll_marked = 0;
     ui.roll_mark_track = ui.track; ui.roll_mark_pattern = uint16_t(pattern_index);

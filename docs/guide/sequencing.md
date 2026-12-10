@@ -349,6 +349,13 @@ controls act on all the marked notes:
   to paste them there.
 - Tap **SHIFT** to clear the marks.
 
+**SELECT**: to mark notes that are not next to each other, tap **SHIFT**
+twice quickly. The header shows **SELECT**, and the marks you had stay.
+The encoder and **−** / **+** move the cursor and leave the marked notes
+where they are; push the encoder to mark the note under the cursor, or to
+unmark it. Tap **SHIFT** once to leave **SELECT**: the marked notes then
+take the controls as above.
+
 The printed buttons act on the marked notes, or else on the note under the
 cursor. They work on Step Edit too:
 

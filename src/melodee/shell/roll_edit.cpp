@@ -84,7 +84,7 @@ bool roll_selection_wheel(Context& c, int way) {
     if (selected(c) && ui.erase) return roll_marks_quantize(c, way); // Erase + wheel: toward the grid
     // Copied (Shift + Erase): the wheel walks the cursor to where Push pastes, and the marked notes stay (issue 137).
     if (selected(c) && ui.copying == UiState::Copying::Notes && !ui.shift) return false;
-    if (selected(c)) {
+    if (selected(c) && !ui.roll_select) { // SELECT: the encoder walks, the marks stay
         if (ui.shift) ui.shift_used = true;
         c.touch_scope(pattern_scope(c.project, ui), marks_gesture | (ui.shift ? 1u : 0u));
         const int max_key = c.track().engine == EngineKind::Sampler ? int(sampler_last_key) : 127;
@@ -110,7 +110,28 @@ void roll_shift_up(Context& c) {
         else c.notice(ui::Icon::Note, std::to_string(n) + (n == 1 ? " note selected" : " notes selected"));
         return;
     }
-    if (!ui.shift_used && selected(c)) { roll_unmark(ui); c.notice(ui::Icon::Note, "Selection off"); } // a Shift tap
+    if (ui.shift_used) return;
+    switch (roll_shift_tap(ui, c.track().pattern, c.now)) { // a Shift tap; two: SELECT
+    case RollShiftTap::Cleared: c.notice(ui::Icon::Note, "Selection off"); break;
+    case RollShiftTap::SelectOn: c.notice(ui::Icon::Note, "SELECT: Push marks notes"); break;
+    case RollShiftTap::SelectOff: {
+        unsigned n = selected(c) ? unsigned(roll_marked_events(c.pattern(), ui).size()) : 0;
+        c.notice(ui::Icon::Note, n ? std::to_string(n) + (n == 1 ? " note selected" : " notes selected") : std::string("Select off"));
+        break;
+    }
+    case RollShiftTap::None: break;
+    }
+}
+
+bool roll_pick(Context& c) {
+    auto& ui = c.ui;
+    if (ui.page != PageId::Roll || !ui.roll_select) return false;
+    const int lane = roll_lane(c.track());
+    int done = roll_toggle_mark(c.pattern(), ui, c.track().pattern, lane);
+    if (!done) { c.notice(ui::Icon::Ban, roll_focus(c.pattern(), ui, lane) < 0 ? "No note here" : "128 notes max"); return true; }
+    unsigned n = unsigned(roll_marked_events(c.pattern(), ui).size());
+    c.notice(ui::Icon::Note, std::string(done > 0 ? "Marked" : "Unmarked") + ": " + std::to_string(n) + " SEL");
+    return true;
 }
 
 bool roll_shift_down(Context& c) {

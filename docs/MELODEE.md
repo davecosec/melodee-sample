@@ -881,7 +881,12 @@ hold to steer, Shift + Seq to zoom in**.
   unmarks them, and the note the press wrote at the cursor goes back out.
   A chopped pad whose note in focus plays a slice marks that slice's
   notes first, then (again) all its notes, then none. Not with 16 Levels
-  on a kit (its pads are pitches). On Roll and Step Edit the printed buttons act on the
+  on a kit (its pads are pitches). Two Shift taps within 400 ms turn
+  SELECT on (header SELECT; the marks the first tap cleared come back):
+  the wheel and −/+ walk as with no marks, Push marks or unmarks the note
+  in focus (No note here; 128 notes max), Shift + wheel still marks along
+  the walk. A Shift tap leaves SELECT with the marks kept; so does leaving
+  Roll. On Roll and Step Edit the printed buttons act on the
   marked notes, else the note in hand: Chop splits each note at the grid
   line nearest its middle, Shift + Chop holds each note until the next
   starts (legato; on a kit, until that pad's next hit), Shift + Loop reverses

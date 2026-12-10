@@ -7370,6 +7370,22 @@ void roll_marks() {
         r = roll_mark_keys(k, m, 4, {40, 36}, 1);     // two pads: no slice of its own
         CHECK(r.on && !r.slice && r.notes == 6);
         CHECK(roll_mark_keys(k, m, 4, {50}).notes == 0); // a pad with no notes: nothing
+        // SELECT: two Shift taps within roll_double_tap_ms turn it on with the marks the first tap cleared; Push marks
+        // or unmarks the note in focus; a tap leaves it, the marks kept. A slow second tap is a tap of its own.
+        const unsigned marked = m.roll_marked;
+        CHECK(marked == 6);
+        CHECK(roll_shift_tap(m, 4, 1000) == RollShiftTap::Cleared && m.roll_marked == 0);
+        CHECK(roll_shift_tap(m, 4, 1300) == RollShiftTap::SelectOn && m.roll_select && m.roll_marked == marked);
+        m.roll_key = 42; roll_put_tick(k, m, 2 * s);   // A07 on step 2, not marked
+        CHECK(roll_toggle_mark(k, m, 4) == 1 && m.roll_marked == marked + 1);
+        CHECK(roll_toggle_mark(k, m, 4) == -1 && m.roll_marked == marked);
+        m.roll_key = 36; roll_put_tick(k, m, 4 * s);   // A01 on step 4, marked
+        CHECK(roll_toggle_mark(k, m, 4) == -1 && m.roll_marked == marked - 1);
+        m.roll_key = 50;
+        CHECK(roll_toggle_mark(k, m, 4) == 0);         // no note there
+        CHECK(roll_shift_tap(m, 4, 5000) == RollShiftTap::SelectOff && !m.roll_select && m.roll_marked == marked - 1);
+        CHECK(roll_shift_tap(m, 4, 9000) == RollShiftTap::Cleared && m.roll_marked == 0);
+        CHECK(roll_shift_tap(m, 4, 9000 + roll_double_tap_ms + 1) == RollShiftTap::None && !m.roll_select); // too slow
     }
     // Mute: all on, then all off.
     CHECK(roll_marks_mute(p, ui));

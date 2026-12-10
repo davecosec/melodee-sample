@@ -2,6 +2,12 @@
 
 Changes in Melodee for the Akai MPC Sample. Install and update steps, and the notes of earlier versions, are on the [releases page](https://github.com/keremimo/melodee-sample/releases).
 
+## Unreleased
+
+### Changed
+
+- **SELECT on Roll: mark notes one at a time.** Tap **SHIFT** twice quickly to turn **SELECT** on (the header shows **SELECT**). The encoder and **−** / **+** then move the cursor while the marked notes stay where they are, and a push of the encoder marks or unmarks the note under the cursor, so you can mark notes that are not next to each other. Tap **SHIFT** once to leave **SELECT**; the marked notes then move, nudge, mute, copy and erase together as before. Notes you had marked stay marked when **SELECT** starts.
+
 ## 0.14.1 (2026-12-10)
 
 ### Changed

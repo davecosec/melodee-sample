@@ -319,6 +319,14 @@ struct UiState {
     // and takes that note back out (issue 110).
     int8_t roll_pad_wrote = -1;
     RollMark roll_wrote {};
+    // SELECT on Roll (a double Shift tap): the encoder walks while the marks stay, Push marks or unmarks the note in
+    // focus; a Shift tap leaves it. The first tap of a double tap clears the marks: they are kept here to come back.
+    bool roll_select = false;
+    bool roll_tap_armed = false;
+    uint32_t roll_tap_at = 0;
+    std::array<RollMark, roll_marks_max> roll_saved {};
+    uint8_t roll_saved_marked = 0, roll_saved_track = 0;
+    uint16_t roll_saved_pattern = 0;
     // Loop tapped on Roll, Steps or Step Edit (shell/note_jobs.h): the track's pattern plays only these ticks while
     // the editor stays open on it.
     bool edit_loop = false;

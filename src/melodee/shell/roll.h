@@ -125,6 +125,14 @@ struct RollPadMarks {
     bool slice = false; // a slice's notes only
     bool full = false;  // some not marked: roll_marks_max reached
 };
+// SELECT's Push: the note in focus marked, or unmarked when it is; 1 marked, -1 unmarked, 0 none there (or
+// roll_marks_max reached). Marks of another pattern are dropped first.
+int roll_toggle_mark(const Pattern& pattern, UiState& ui, unsigned pattern_index, int lane = -1);
+// A Shift tap on Roll at `now` (ms): in SELECT it leaves SELECT (the marks stay); a second tap within
+// roll_double_tap_ms turns SELECT on with the marks the first tap cleared; else it clears the marks.
+constexpr uint32_t roll_double_tap_ms = 400;
+enum class RollShiftTap { None, Cleared, SelectOn, SelectOff };
+RollShiftTap roll_shift_tap(UiState& ui, unsigned pattern_index, uint32_t now);
 RollPadMarks roll_mark_keys(const Pattern& pattern, UiState& ui, unsigned pattern_index, const std::vector<int>& keys, unsigned slice = 0);
 // The marked notes out of the pattern, in order; and the marks onto a list of notes (their new place).
 std::vector<Event> roll_take_marked(Pattern& pattern, const UiState& ui);
@@ -162,6 +170,8 @@ void roll_shift_up(Context& c);
 // Shift pressed with pads held on Roll (issue 110): their notes marked (or unmarked; a chopped pad: the slice in focus
 // first, roll_mark_keys), and a note the held pad's press just wrote taken back out. False when it is not that.
 bool roll_shift_down(Context& c);
+// SELECT's Push: the note in focus marked or unmarked; false when SELECT is off (Push's own job).
+bool roll_pick(Context& c);
 bool roll_selection_mute(Context& c);
 bool roll_selection_repeat(Context& c);
 // Settings > SEQ > Note preview: the marked notes in the cursor's step heard once (none there: the first marked);

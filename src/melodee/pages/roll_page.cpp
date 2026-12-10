@@ -96,6 +96,7 @@ void draw(Paint& p, const Snapshot& s) {
             }
         } else h.left.push_back(pill("BAR " + juce::String(cursor * q / bar + 1) + " / " + juce::String((pattern.length + bar - 1) / bar)));
     }
+    if (ui.roll_select) h.left.push_back(pill("SELECT", c)); // a double Shift tap: Push marks notes
     if (marks) { // how many are marked; grey while Shift still marks
         unsigned n = unsigned(roll_marked_events(pattern, ui).size());
         if (n) h.left.push_back(ui.roll_marking ? pill(juce::String(n) + " SEL") : pill(juce::String(n) + " SEL", c));
@@ -320,6 +321,7 @@ void do_row(Context& c) {
 
 void push(Context& c) {
     if (c.ui.sheet_open) { do_row(c); return; }
+    if (roll_pick(c)) return;  // SELECT: Push marks or unmarks the note in focus
     if (roll_paste(c)) return; // Shift + Erase copied the marked notes: here they go
     if (roll_focus(c.pattern(), c.ui, roll_lane(c.track())) < 0) { c.notice(ui::Icon::Ban, "No note here"); return; }
     c.ui.sheet_open = true;
@@ -337,7 +339,7 @@ void soft(Context& c, int key) {
 
 void pitch(Context& c, int way) {
     if (c.ui.sheet_open) { wheel(c, way); return; }
-    if (roll_marks_octave(c, way)) return; // the marked notes an octave
+    if (!c.ui.roll_select && roll_marks_octave(c, way)) return; // the marked notes an octave (SELECT: −/+ walk)
     roll_pitch(c.pattern(), c.ui, way, roll_lane(c.track()));
 }
 } // namespace
