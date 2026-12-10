@@ -143,6 +143,7 @@ void clear_track(Context& c, unsigned t) {
     edit.track_before = std::make_unique<TrackState>(track_state(c, t));
     auto next = std::make_unique<TrackState>();
     next->track.mix = c.project.tracks[t].mix; // the strip stays, and its colour (issue 69)
+    next->track.mix.mute = next->track.mix.solo = false; // not its mute or solo: an empty track has no MUTE to undo them (issue 161)
     next->track.colour = c.project.tracks[t].colour;
     for (unsigned n = 0; n < pattern_count; ++n) next->patterns[n].length = c.project.bar_ticks(n);
     restore_track(c, t, *next);
