@@ -4,6 +4,10 @@ Changes in Melodee for the Akai MPC Sample. Install and update steps, and the no
 
 ## Unreleased
 
+### Changed
+
+- **NUDGE moves all the marked notes on Roll.** With notes marked (**SHIFT** + wheel), **SHIFT** + **K1** (**NUDGE**) moves every marked note by the same number of ticks, off the grid, on kits and on synths. Before, it moved only the note in focus. The card shows how far the note in focus sits from its grid line, or the first marked note when the focus is not marked. When a note would leave the pattern or land on a note of its row, nothing moves and the screen says **No room to move**.
+
 ### Fixed
 
 - **STEMS left out buses and submixes that only pads feed** (#163). A bus got its file only when a track's own send went into it, and a submix only when a whole track played into it. A kit pad's send to a bus and a pad's **OUTPUT** to a submix now count too, so the bus's and the submix's files are written.

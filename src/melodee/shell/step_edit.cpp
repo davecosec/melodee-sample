@@ -380,6 +380,18 @@ void entry_move(Context& c, int way) {
 
 void set_event_nudge(Context& c, int offset) {
     auto& pattern = c.pattern();
+    if (c.ui.page == PageId::Roll && roll_selected(c.ui, c.track().pattern)) { // the marked notes, by the lead's ticks
+        const int lane = roll_lane(c.track()), lead = roll_marks_lead(pattern, c.ui, lane);
+        if (lead < 0) return;
+        const auto& e = pattern.events[size_t(lead)];
+        const int64_t to = std::clamp<int64_t>(int64_t(nudge_base(pattern, e)) + offset, 0, int64_t(pattern.length) - 1);
+        if (to == int64_t(e.tick)) return;
+        if (!roll_marks_shift(pattern, c.ui, to - int64_t(e.tick))) { c.notice(ui::Icon::Ban, "No room to move"); return; }
+        c.sync_pattern(c.ui.track, c.track().pattern);
+        roll_follow(pattern, c.ui, lane);
+        roll_select(pattern, c.ui, lane);
+        return;
+    }
     if (c.ui.page == PageId::Roll) roll_select(pattern, c.ui, roll_lane(c.track())); // the note in focus
     int at = selected_event(pattern, c.ui);
     if (at < 0) return;

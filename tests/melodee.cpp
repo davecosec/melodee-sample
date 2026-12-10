@@ -7313,6 +7313,33 @@ void roll_marks() {
     CHECK(roll_marks_pitch(p, ui, 1, -1, 127));
     { auto m = roll_marked_events(p, ui); CHECK(m.size() == 3); int sum = 0; for (auto n : m) sum += p.events[n].key; CHECK(sum == 61 + 65 + 58); }
     CHECK(!roll_marks_pitch(p, ui, 200, -1, 127));
+    // Shift + K1 NUDGE with notes marked: all of them the same ticks, the cursor along; none when one would leave
+    // the pattern or land on a note of its key and pitch.
+    {
+        auto m = roll_marked_events(p, ui);
+        const uint32_t first = p.events[m.front()].tick;
+        const int32_t cursor = int32_t(roll_tick(p, ui));
+        CHECK(roll_marks_shift(p, ui, 7) && ui.roll_at == cursor + 7);
+        m = roll_marked_events(p, ui);
+        CHECK(m.size() == 3 && p.events[m.front()].tick == first + 7 && p.events.size() == 5);
+        CHECK(roll_marks_shift(p, ui, -7) && p.events[roll_marked_events(p, ui).front()].tick == first);
+        CHECK(!roll_marks_shift(p, ui, -int64_t(first) - 1));    // before the pattern's start: nothing moves
+        Event block = p.events[roll_marked_events(p, ui).front()]; block.tick += 3; CHECK(p.add(block)); // unmarked
+        CHECK(!roll_marks_shift(p, ui, 3));                       // onto it: nothing moves
+        CHECK(roll_marks_shift(p, ui, 2));
+        CHECK(p.events.size() == 6 && roll_marked_events(p, ui).size() == 3);
+        CHECK(roll_marks_shift(p, ui, -2));
+        for (size_t n = 0; n < p.events.size(); ++n)
+            if (p.events[n].tick == block.tick && p.events[n].key == block.key) { p.events.erase(p.events.begin() + long(n)); break; }
+        // The NUDGE card reads the note in focus when it is marked, else the first marked note.
+        Project project;
+        project.tracks[3].pattern = 2;
+        UiState look = ui; look.page = PageId::Roll; look.roll_key = 0; // the cursor on no note
+        const int lead = roll_marks_lead(p, look);
+        CHECK(lead == int(roll_marked_events(p, look).front()));
+        auto card = shift_bindings(project, look, p)[0];
+        CHECK(card.kind == Binding::Kind::EventNudge && card.value == int(p.events[size_t(lead)].tick) - int(nudge_base(p, p.events[size_t(lead)])));
+    }
     // Mute: all on, then all off.
     CHECK(roll_marks_mute(p, ui));
     for (auto n : roll_marked_events(p, ui)) CHECK(p.events[n].flags & step_mute);

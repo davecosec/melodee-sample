@@ -1089,6 +1089,10 @@ std::array<Binding, 3> shift_bindings(const Project& project, const UiState& ui,
             if (notes.size() >= 2) ramp = Binding {Kind::MarksRamp, 0, -100, 100, ramp_of(notes)};
         }
         const Binding zoom = roll_zoom_card(project, ui, pattern); // Shift + K3 ZOOM, with a note in focus or not
+        if (!ui.trig_cards && roll_selected(ui, track.pattern)) { // marked notes: NUDGE moves them all, read off the lead
+            int lead = roll_marks_lead(pattern, ui, roll_lane(track));
+            if (lead >= 0) return {nudge_card(pattern, pattern.events[size_t(lead)]), ramp, zoom};
+        }
         if (at < 0) return {Binding {}, ramp, zoom};
         const auto& e = pattern.events[size_t(at)];
         if (!ui.trig_cards) return {nudge_card(pattern, e), ramp, zoom};

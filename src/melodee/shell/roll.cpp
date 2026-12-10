@@ -312,6 +312,30 @@ bool roll_marks_move(Pattern& pattern, UiState& ui, int way) {
     return true;
 }
 
+bool roll_marks_shift(Pattern& pattern, UiState& ui, int64_t ticks) {
+    if (!ticks) return false;
+    const int64_t length = pattern.length, cursor = roll_tick(pattern, ui);
+    auto moved = take_marked(pattern, ui);
+    if (moved.empty()) return false;
+    for (const auto& e : moved) {
+        Event to = e;
+        const int64_t tick = int64_t(e.tick) + ticks;
+        if (tick >= 0 && tick < length) to.tick = uint32_t(tick);
+        if (tick < 0 || tick >= length || taken(pattern, to)) { for (const auto& back : moved) pattern.add(back); return false; }
+    }
+    for (auto& e : moved) { e.tick = uint32_t(int64_t(e.tick) + ticks); pattern.add(e); }
+    remark(ui, moved);
+    roll_put_tick(pattern, ui, uint32_t(std::clamp<int64_t>(cursor + ticks, 0, length - 1)));
+    return true;
+}
+
+int roll_marks_lead(const Pattern& pattern, const UiState& ui, int lane) {
+    const int at = roll_focus(pattern, ui, lane);
+    if (at >= 0 && roll_is_marked(pattern, ui, size_t(at))) return at;
+    auto marked = roll_marked_events(pattern, ui);
+    return marked.empty() ? -1 : int(marked.front());
+}
+
 bool roll_marks_pitch(Pattern& pattern, UiState& ui, int way, int lane, int max_key, int hop) {
     if (!way) return false;
     auto moved = take_marked(pattern, ui);

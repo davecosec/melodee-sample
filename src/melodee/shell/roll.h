@@ -110,6 +110,11 @@ bool roll_marks_move(Pattern& pattern, UiState& ui, int way);
 // The marked notes `way` rows up (down), hopping over notes in their way; false when one would leave the rows
 // (0..max_key, or with a lane -48..48 semitones). The cursor's pitch goes with them.
 bool roll_marks_pitch(Pattern& pattern, UiState& ui, int way, int lane, int max_key, int hop = 1); // hop 12: by octaves
+// Shift + K1 NUDGE with notes marked: the marked notes `ticks` later (earlier), all or none; false when one would
+// leave the pattern or land on a note of its key and pitch. The cursor goes with them.
+bool roll_marks_shift(Pattern& pattern, UiState& ui, int64_t ticks);
+// The marked note NUDGE reads: the note in focus when it is marked, else the first marked; -1 with none marked.
+int roll_marks_lead(const Pattern& pattern, const UiState& ui, int lane = -1);
 // The marked notes out of the pattern, in order; and the marks onto a list of notes (their new place).
 std::vector<Event> roll_take_marked(Pattern& pattern, const UiState& ui);
 void roll_remark(UiState& ui, const std::vector<Event>& events);
