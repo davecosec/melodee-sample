@@ -1459,16 +1459,12 @@ const Preview previews[] {
      }},
     {"loopershift", [](Shell&, Snapshot& s) { looper_scene(s); s.ui.shift = true; }},
     {"looperoff", [](Shell&, Snapshot& s) { s.ui.page = PageId::Looper; }},
-    {"loopermidi", [](Shell&, Snapshot& s) { // Shift + B3: the pedal CCs, the loop select row in hand
-         looper_scene(s); s.ui.page = PageId::LooperMidi; s.ui.looper_midi_cursor = 2;
+    {"loopermidi", [](Shell&, Snapshot& s) { // Shift + B3: one table, the ALL pedal's tap in hand
+         looper_scene(s); s.ui.page = PageId::LooperMidi; s.ui.looper_midi_cursor = 4;
          s.ui.settings.midi.remote_channel = 1;
-         s.ui.settings.midi.loop_cc = 70; s.ui.settings.midi.loop_channel = 1;
-         s.ui.settings.midi.punch_cc = 71; s.ui.settings.midi.punch_channel = 2;
-         s.ui.settings.midi.loop_play_cc = 72; s.ui.settings.midi.play_channel = 3;
-         s.ui.settings.midi.loop_stop_cc = 73; s.ui.settings.midi.stop_channel = 4;
-         s.ui.settings.midi.overdub_cc = 74; s.ui.settings.midi.overdub_channel = 5;
-         s.ui.settings.midi.undo_cc = 75; s.ui.settings.midi.undo_channel = 6;
-         s.ui.settings.midi.save_cc = 76; s.ui.settings.midi.save_channel = 7;
+         s.ui.settings.midi.unit_pedal = LoopPedal {80, 1, LoopPedalSelect, LoopPedalArm, LoopPedalRecord, LoopPedalStop};
+         s.ui.settings.midi.loop_pedals[1] = LoopPedal {81, 1, LoopPedalRecord, LoopPedalStop, LoopPedalArm, LoopPedalNone};
+         s.ui.settings.midi.loop_pedals[2] = LoopPedal {82, 2, LoopPedalSelect, LoopPedalRecord, LoopPedalStop, LoopPedalNone};
      }},
     {"looperempty", [](Shell&, Snapshot& s) { // just turned on: one loop playing, three empty
          looper_scene(s);
@@ -3039,6 +3035,22 @@ const Preview previews[] {
      }},
     {"midireset", [](Shell&, Snapshot& s) { // SYSTEM's RESET (step 8: no longer MIDI Config's): asks first, B1 CANCEL, B3 RESET
          s.ui.page = PageId::System; s.ui.system_cursor = 7; s.ui.ask = UiState::Ask::ResetSettings;
+     }},
+    {"midiinput", [](Shell&, Snapshot& s) { // MIDI input test: a pedal's notes and CCs, a program and clock, newest first
+         s.ui.page = PageId::MidiInputTest; s.ui.track = 2; s.ui.midi_in_at = s.now;
+         auto& ui = s.ui;
+         auto heard = [&](unsigned n, uint32_t ago, const char* port, std::initializer_list<uint8_t> bytes, uint16_t total) {
+             auto& h = ui.midi_heard[n];
+             h.at = s.now - ago; h.port.fill(0); std::snprintf(h.port.data(), h.port.size(), "%s", port);
+             h.size = uint8_t(std::min<size_t>(bytes.size(), h.bytes.size())); h.total_size = total;
+             std::copy(bytes.begin(), bytes.end(), h.bytes.begin());
+         };
+         heard(0, 2300, "Jacks", {0xf0, 0x7e, 0x7f, 0x06, 0x01, 0xf7}, 6); // a SysEx dump
+         heard(1, 1500, "USB-C", {0xc2, 0x03}, 2);                              // program 4 on channel 3
+         heard(2, 700, "Jacks", {0xb1, 0x40, 0x7f}, 3);                          // sustain pedal down
+         heard(3, 400, "Jacks", {0x91, 0x3c, 0x64}, 3);                          // C4 on channel 2
+         heard(4, 90, "Jacks", {0x81, 0x3c, 0x00}, 3);                           // and off
+         ui.midi_heard_next = 5; ui.midi_heard_count = 5; ui.midi_clock_count = 96; ui.midi_active_count = 3;
      }},
     // MIDI tracks (docs/MIDI_TRACKS.md, phase M1).
     {"miditrack", [](Shell&, Snapshot& s) { // Edit on a MIDI track: DEVICE, USB-C on channel 10, the channel just turned

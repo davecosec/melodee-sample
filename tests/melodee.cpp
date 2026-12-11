@@ -5127,13 +5127,14 @@ void midi_and_sync() {
               set.midi.undo_action == PedalTap && set.midi.save_action == PedalTap && set.midi.clear_all_action == PedalTap &&
               set.midi.unit_pedal.cc == 0 && set.midi.unit_pedal.tap == LoopPedalNone &&
               set.midi.loop_pedals[0].cc == 64 && set.midi.loop_pedals[0].channel == 1 &&
-              set.midi.loop_pedals[0].tap == LoopPedalStart && set.midi.loop_pedals[0].double_tap == LoopPedalOverdub &&
-              set.midi.loop_pedals[0].hold == LoopPedalStop && set.midi.loop_pedals[0].tap_then_hold == LoopPedalClear &&
+              set.midi.loop_pedals[0].tap == LoopPedalRecord && set.midi.loop_pedals[0].double_tap == LoopPedalStop &&
+              set.midi.loop_pedals[0].hold == LoopPedalArm && set.midi.loop_pedals[0].tap_then_hold == LoopPedalNone &&
               set.midi.loop_pedals[1].cc == 0 && set.midi.loop_pedals[1].tap == LoopPedalNone &&
               std::string(loop_target_name(0)) == "One loop" && std::string(loop_target_name(1)) == "All loops" &&
               std::string(pedal_action_name(PedalTap)) == "One tap" && std::string(pedal_action_name(PedalDoubleTap)) == "Double tap" &&
               std::string(pedal_action_name(PedalHold)) == "Hold" && std::string(pedal_action_name(PedalTapThenHold)) == "Tap then hold" &&
-              std::string(looper_pedal_job_name(LoopPedalStart)) == "Start" && std::string(looper_pedal_job_name(LoopPedalClear)) == "Clear");
+              std::string(looper_pedal_job_name(LoopPedalSelect)) == "Select" && std::string(looper_pedal_job_name(LoopPedalArm)) == "Arm" &&
+              std::string(looper_pedal_job_name(LoopPedalRecord)) == "Record" && std::string(looper_pedal_job_name(LoopPedalStop)) == "Stop");
         set.midi.port = MidiPort::Usb; set.midi.in_channel = 10; set.midi.out_channel = 16; set.midi.pad_out = PadMidiOut::Empty;
         set.midi.sync_in = MidiSync::Clock; set.midi.sync_out = MidiSync::Mtc; set.midi.thru = true; set.midi.program_change = program_plugin;
         set.midi.cv_out = true; set.midi.cv_base = 4; set.midi.cv_division = 24; set.midi.pad_in = false;
@@ -5147,11 +5148,11 @@ void midi_and_sync() {
         set.midi.play_action = PedalHold; set.midi.stop_action = PedalDoubleTap; set.midi.overdub_action = PedalTap;
         set.midi.undo_action = PedalTapThenHold; set.midi.save_action = PedalDoubleTap; set.midi.clear_all_action = PedalHold;
         set.midi.looper_midi = false;
-        set.midi.unit_pedal.cc = 80; set.midi.unit_pedal.channel = 3; set.midi.unit_pedal.tap = LoopPedalStart;
-        set.midi.unit_pedal.double_tap = LoopPedalStop; set.midi.unit_pedal.tap_then_hold = LoopPedalNext;
+        set.midi.unit_pedal.cc = 80; set.midi.unit_pedal.channel = 3; set.midi.unit_pedal.tap = LoopPedalRecord;
+        set.midi.unit_pedal.double_tap = LoopPedalStop; set.midi.unit_pedal.tap_then_hold = LoopPedalSelect;
         set.midi.loop_pedals[0].cc = 90; set.midi.loop_pedals[0].channel = 2;
-        set.midi.loop_pedals[0].tap = LoopPedalPunch; set.midi.loop_pedals[0].double_tap = LoopPedalStop;
-        set.midi.loop_pedals[0].hold = LoopPedalUndo; set.midi.loop_pedals[0].tap_then_hold = LoopPedalNext;
+        set.midi.loop_pedals[0].tap = LoopPedalArm; set.midi.loop_pedals[0].double_tap = LoopPedalStop;
+        set.midi.loop_pedals[0].hold = LoopPedalRecord; set.midi.loop_pedals[0].tap_then_hold = LoopPedalSelect;
         Settings back; back.read(set.text());
         CHECK(back.midi == set.midi && back.midi.cv_ppqn() == 96);
         Settings older; older.read("pad_response=2\nscreen=80\n");
@@ -5185,104 +5186,34 @@ void midi_and_sync() {
         midi_row_step(set, track, RemoteChannelRow, 1); CHECK(set.midi.remote_channel == 1);
         for (int n = 0; n < 200; ++n) midi_row_step(set, track, TrackCcRow, -1);
         CHECK(midi_row_value(set, track, TrackCcRow) == "Off");
-        // Looper pedals: Off until learned, a channel and a CC row each, the master switch before them and the
-        // one/all target after them.
+        // Looper pedals: the master switch, the Remote channel, then one table: ALL and L1-L4 with CC, channel
+        // and four jobs. Only the CC cells learn.
         CHECK(std::string(midi_row_name(LooperMidiRow)) == "Looper MIDI" && midi_row_value(set, track, LooperMidiRow) == "On");
-        CHECK(std::string(midi_row_name(LoopCcRow)) == "Remote loop CC" && midi_row_value(set, track, LoopCcRow) == "Off");
-        CHECK(std::string(midi_row_name(LoopChannelRow)) == "Remote loop channel" &&
-              midi_row_value(set, track, LoopChannelRow) == "Remote");
-        CHECK(std::string(midi_row_name(LoopActionRow)) == "Remote loop action" &&
-              midi_row_value(set, track, LoopActionRow) == "One tap");
-        CHECK(std::string(midi_row_name(NextCcRow)) == "Remote next loop CC" &&
-              midi_row_value(set, track, NextCcRow) == "Off");
-        CHECK(std::string(midi_row_name(NextChannelRow)) == "Remote next loop channel" &&
-              midi_row_value(set, track, NextChannelRow) == "Remote");
-        CHECK(std::string(midi_row_name(NextActionRow)) == "Remote next loop action" &&
-              midi_row_value(set, track, NextActionRow) == "One tap");
-        CHECK(std::string(midi_row_name(PunchCcRow)) == "Remote punch CC" && midi_row_value(set, track, PunchCcRow) == "Off");
-        CHECK(std::string(midi_row_name(PunchActionRow)) == "Remote punch action" &&
-              midi_row_value(set, track, PunchActionRow) == "One tap");
-        CHECK(std::string(midi_row_name(PunchChannelRow)) == "Remote punch channel" &&
-              midi_row_value(set, track, PunchChannelRow) == "Remote");
-        CHECK(std::string(midi_row_name(LoopPlayCcRow)) == "Remote loop play CC" &&
-              midi_row_value(set, track, LoopPlayCcRow) == "Off");
-        CHECK(std::string(midi_row_name(LoopPlayChannelRow)) == "Remote loop play channel" &&
-              midi_row_value(set, track, LoopPlayChannelRow) == "Remote");
-        CHECK(std::string(midi_row_name(LoopStopCcRow)) == "Remote loop stop CC" &&
-              midi_row_value(set, track, LoopStopCcRow) == "Off");
-        CHECK(std::string(midi_row_name(LoopStopChannelRow)) == "Remote loop stop channel" &&
-              midi_row_value(set, track, LoopStopChannelRow) == "Remote");
-        CHECK(std::string(midi_row_name(OverdubCcRow)) == "Remote overdub CC" && midi_row_value(set, track, OverdubCcRow) == "Off");
-        CHECK(std::string(midi_row_name(UndoCcRow)) == "Remote undo CC" && midi_row_value(set, track, UndoCcRow) == "Off");
-        CHECK(std::string(midi_row_name(SaveCcRow)) == "Remote save CC" && midi_row_value(set, track, SaveCcRow) == "Off");
         CHECK(std::string(midi_row_name(UnitCcRow)) == "Unit pedal CC" && midi_row_value(set, track, UnitCcRow) == "Off");
         CHECK(std::string(midi_row_name(UnitChannelRow)) == "Unit pedal channel" &&
               midi_row_value(set, track, UnitChannelRow) == "Remote");
         CHECK(std::string(midi_row_name(UnitTapRow)) == "Unit tap" && midi_row_value(set, track, UnitTapRow) == "Off");
-        CHECK(std::string(midi_row_name(UnitTapHoldRow)) == "Unit tap then hold" &&
-              midi_row_value(set, track, UnitTapHoldRow) == "Off");
-        CHECK(std::string(midi_row_name(ClearAllCcRow)) == "Remote clear all CC" &&
-              midi_row_value(set, track, ClearAllCcRow) == "Off");
-        CHECK(std::string(midi_row_name(ClearAllChannelRow)) == "Remote clear all channel" &&
-              midi_row_value(set, track, ClearAllChannelRow) == "Remote");
-        CHECK(std::string(midi_row_name(ClearAllActionRow)) == "Remote clear all action" &&
-              midi_row_value(set, track, ClearAllActionRow) == "One tap");
-        CHECK(std::string(midi_row_name(LoopTargetRow)) == "Remote loop target" && midi_row_value(set, track, LoopTargetRow) == "All loops");
-        CHECK(midi_row_choices(LoopCcRow) == 128 && midi_row_choices(LoopChannelRow) == 17 &&
-              midi_row_choices(NextCcRow) == 128 && midi_row_choices(NextChannelRow) == 17 &&
-              midi_row_choices(LoopPlayCcRow) == 128 && midi_row_choices(LoopStopChannelRow) == 17 &&
-              midi_row_choices(LoopActionRow) == PedalActionCount && midi_row_choices(NextActionRow) == PedalActionCount &&
-              midi_row_choices(UnitCcRow) == 128 && midi_row_choices(UnitChannelRow) == 17 &&
-              midi_row_choices(UnitTapRow) == LooperPedalJobCount && midi_row_choices(ClearAllCcRow) == 128 &&
-              midi_row_choices(ClearAllChannelRow) == 17 && midi_row_choices(ClearAllActionRow) == PedalActionCount &&
-              midi_row_choices(LooperMidiRow) == 2 && midi_row_choices(LoopTargetRow) == 2);
-        CHECK(midi_row_learns(LoopCcRow) && midi_row_learns(NextCcRow) && midi_row_learns(PunchCcRow) &&
-              midi_row_learns(LoopPlayCcRow) && midi_row_learns(LoopStopCcRow) && midi_row_learns(OverdubCcRow) &&
-              midi_row_learns(UndoCcRow) && midi_row_learns(SaveCcRow) && midi_row_learns(UnitCcRow) &&
-              midi_row_learns(ClearAllCcRow) && !midi_row_learns(LoopChannelRow) &&
-              !midi_row_learns(LoopActionRow) && !midi_row_learns(LoopTargetRow) && !midi_row_learns(UnitTapRow));
+        CHECK(std::string(midi_row_name(Loop1CcRow)) == "L1 pedal CC" && midi_row_value(set, track, Loop1CcRow) == "64");
+        CHECK(std::string(midi_row_name(Loop1TapRow)) == "L1 tap" && midi_row_value(set, track, Loop1TapRow) == "Record");
+        CHECK(midi_row_choices(UnitCcRow) == 128 && midi_row_choices(UnitChannelRow) == 17 &&
+              midi_row_choices(UnitTapRow) == LooperPedalJobCount && midi_row_choices(Loop1CcRow) == 128 &&
+              midi_row_choices(Loop1TapRow) == LooperPedalJobCount && midi_row_choices(LooperMidiRow) == 2);
+        CHECK(midi_row_learns(UnitCcRow) && midi_row_learns(Loop1CcRow) && midi_row_learns(Loop4CcRow) &&
+              !midi_row_learns(UnitTapRow) && !midi_row_learns(Loop1TapRow) && !midi_row_learns(RemoteChannelRow) &&
+              !midi_row_learns(LooperMidiRow));
         midi_row_step(set, track, LooperMidiRow, 1); CHECK(!set.midi.looper_midi && midi_row_value(set, track, LooperMidiRow) == "Off");
         midi_row_step(set, track, LooperMidiRow, -1); CHECK(set.midi.looper_midi && midi_row_choice(set, track, LooperMidiRow) == 1);
-        midi_row_step(set, track, LoopCcRow, 1); CHECK(set.midi.loop_cc == 1 && midi_row_value(set, track, LoopCcRow) == "1");
-        midi_row_set(set, track, LoopCcRow, 70); CHECK(set.midi.loop_cc == 70 && midi_row_choice(set, track, LoopCcRow) == 70);
-        midi_row_set(set, track, LoopChannelRow, 3); CHECK(set.midi.loop_channel == 3 && midi_row_value(set, track, LoopChannelRow) == "3");
-        midi_row_set(set, track, LoopChannelRow, 0); CHECK(set.midi.loop_channel == 0 && midi_row_value(set, track, LoopChannelRow) == "Remote");
-        midi_row_set(set, track, LoopActionRow, PedalDoubleTap); CHECK(set.midi.loop_action == PedalDoubleTap &&
-              midi_row_value(set, track, LoopActionRow) == "Double tap");
-        midi_row_step(set, track, LoopActionRow, 1); CHECK(set.midi.loop_action == PedalHold && midi_row_value(set, track, LoopActionRow) == "Hold");
-        midi_row_step(set, track, LoopActionRow, 1); CHECK(set.midi.loop_action == PedalTapThenHold &&
-              midi_row_value(set, track, LoopActionRow) == "Tap then hold");
-        midi_row_step(set, track, LoopActionRow, 1); CHECK(set.midi.loop_action == PedalTap && midi_row_value(set, track, LoopActionRow) == "One tap");
-        CHECK(midi_row_value(set, track, Loop1CcRow) == "64" && midi_row_value(set, track, Loop1ChannelRow) == "1" &&
-              midi_row_value(set, track, Loop1TapRow) == "Start" && midi_row_value(set, track, Loop1DoubleRow) == "Overdub" &&
-              midi_row_value(set, track, Loop1HoldRow) == "Stop" && midi_row_value(set, track, Loop1TapHoldRow) == "Clear" &&
-              midi_row_choices(Loop1TapRow) == LooperPedalJobCount &&
-              midi_row_value(set, track, Loop2CcRow) == "Off" && midi_row_value(set, track, Loop2TapRow) == "Off");
         midi_row_set(set, track, UnitCcRow, 90); CHECK(set.midi.unit_pedal.cc == 90 && midi_row_value(set, track, UnitCcRow) == "90");
         midi_row_set(set, track, UnitChannelRow, 2); CHECK(set.midi.unit_pedal.channel == 2 && midi_row_value(set, track, UnitChannelRow) == "2");
-        midi_row_set(set, track, UnitTapRow, LoopPedalStart); CHECK(set.midi.unit_pedal.tap == LoopPedalStart &&
-              midi_row_value(set, track, UnitTapRow) == "Start");
-        midi_row_set(set, track, ClearAllCcRow, 91); CHECK(set.midi.clear_all_cc == 91 && midi_row_value(set, track, ClearAllCcRow) == "91");
-        midi_row_set(set, track, ClearAllChannelRow, 3); CHECK(set.midi.clear_all_channel == 3 &&
-              midi_row_value(set, track, ClearAllChannelRow) == "3");
-        midi_row_set(set, track, ClearAllActionRow, PedalHold); CHECK(set.midi.clear_all_action == PedalHold &&
-              midi_row_value(set, track, ClearAllActionRow) == "Hold");
+        midi_row_set(set, track, UnitTapRow, LoopPedalRecord); CHECK(set.midi.unit_pedal.tap == LoopPedalRecord &&
+              midi_row_value(set, track, UnitTapRow) == "Record");
+        midi_row_step(set, track, UnitTapRow, 1); CHECK(set.midi.unit_pedal.tap == LoopPedalStop &&
+              midi_row_value(set, track, UnitTapRow) == "Stop");
         midi_row_set(set, track, Loop1CcRow, 90); CHECK(set.midi.loop_pedals[0].cc == 90 && midi_row_value(set, track, Loop1CcRow) == "90");
         midi_row_set(set, track, Loop1ChannelRow, 2); CHECK(set.midi.loop_pedals[0].channel == 2 && midi_row_value(set, track, Loop1ChannelRow) == "2");
-        midi_row_set(set, track, Loop1TapRow, LoopPedalPunch); CHECK(set.midi.loop_pedals[0].tap == LoopPedalPunch &&
-              midi_row_value(set, track, Loop1TapRow) == "Punch");
-        midi_row_step(set, track, Loop1TapRow, 1); CHECK(set.midi.loop_pedals[0].tap == LoopPedalPlay && midi_row_value(set, track, Loop1TapRow) == "Play");
+        midi_row_set(set, track, Loop1TapRow, LoopPedalSelect); CHECK(set.midi.loop_pedals[0].tap == LoopPedalSelect &&
+              midi_row_value(set, track, Loop1TapRow) == "Select");
         midi_row_set(set, track, Loop1TapRow, LoopPedalNone);
-        midi_row_set(set, track, NextCcRow, 77); CHECK(set.midi.next_cc == 77 && midi_row_choice(set, track, NextCcRow) == 77);
-        midi_row_set(set, track, LoopPlayCcRow, 80); CHECK(set.midi.loop_play_cc == 80 && midi_row_choice(set, track, LoopPlayCcRow) == 80);
-        midi_row_set(set, track, LoopStopCcRow, 81); CHECK(set.midi.loop_stop_cc == 81 && midi_row_choice(set, track, LoopStopCcRow) == 81);
-        midi_row_set(set, track, LoopStopChannelRow, 4); CHECK(set.midi.stop_channel == 4 && midi_row_value(set, track, LoopStopChannelRow) == "4");
-        midi_row_step(set, track, LoopTargetRow, 1); CHECK(set.midi.loop_target == 0 && midi_row_value(set, track, LoopTargetRow) == "One loop");
-        midi_row_step(set, track, LoopTargetRow, 1); CHECK(set.midi.loop_target == 1 && midi_row_value(set, track, LoopTargetRow) == "All loops");
-        midi_row_set(set, track, LoopTargetRow, 0); CHECK(set.midi.loop_target == 0 && midi_row_choice(set, track, LoopTargetRow) == 0);
-        midi_row_set(set, track, LoopTargetRow, 1); CHECK(set.midi.loop_target == 1 && midi_row_choice(set, track, LoopTargetRow) == 1);
-        midi_row_set(set, track, LoopTargetRow, 0); set.midi.loop_cc = 0;
-        set.midi.remote_channel = 0; set.midi.track_cc = 102;
         midi_row_step(set, track, PadOutRow, -1); CHECK(set.midi.pad_out == PadMidiOut::Empty);
         midi_row_step(set, track, SyncOutRow, 1); CHECK(midi_row_value(set, track, SyncOutRow) == "MIDI Clock");
         midi_row_step(set, track, FaderTakeoverRow, 1); CHECK(set.fader_takeover == Takeover::Scaled);
@@ -5483,55 +5414,32 @@ void midi_and_sync() {
         CHECK(remote_cc(remote, 16, 64, 0).kind == RemoteJob::Kind::Ignored && remote_cc(remote, 16, 64, 63).kind == RemoteJob::Kind::Ignored);
         CHECK(remote_cc(remote, 16, 65, 127).kind == RemoteJob::Kind::Record && remote_cc(remote, 16, 65, 0).kind == RemoteJob::Kind::Ignored);
         CHECK(remote_cc(remote, 15, 64, 127).kind == RemoteJob::Kind::None); // another channel: the tracks' sustain pedal
-        // The Looper's pedals: a loop CC picks by value 1-4 or moves on when pressed; the rest are presses.
-        CHECK(remote.loop_cc == 0 && remote.punch_cc == 0 && remote.overdub_cc == 0 && remote.undo_cc == 0 && remote.save_cc == 0);
-        remote.loop_cc = 70; remote.punch_cc = 71; remote.overdub_cc = 72; remote.undo_cc = 73; remote.save_cc = 74;
-        CHECK(remote_cc(remote, 16, 70, 127).kind == RemoteJob::Kind::LoopNext);
-        job = remote_cc(remote, 16, 70, 2);
-        CHECK(job.kind == RemoteJob::Kind::Loop && job.index == 1);
-        CHECK(remote_cc(remote, 16, 70, 4).index == 3);
-        CHECK(remote_cc(remote, 16, 70, 0).kind == RemoteJob::Kind::Ignored && remote_cc(remote, 16, 70, 5).kind == RemoteJob::Kind::Ignored);
-        CHECK(remote_cc(remote, 16, 71, 127).kind == RemoteJob::Kind::Punch && remote_cc(remote, 16, 71, 0).kind == RemoteJob::Kind::Ignored);
-        CHECK(remote_cc(remote, 16, 72, 127).kind == RemoteJob::Kind::Overdub);
-        CHECK(remote_cc(remote, 16, 73, 127).kind == RemoteJob::Kind::HistoryUndo);
-        CHECK(remote_cc(remote, 16, 74, 127).kind == RemoteJob::Kind::Save);
-        // L1 starts filled: CC 64 on channel 1, tap Start, double tap Overdub, hold Stop, tap then hold Clear.
-        CHECK(remote_cc(remote, 1, 64, 127).kind == RemoteJob::Kind::LoopStart);
+        // The Looper's pedals: the unit pedal (ALL) first, then L1-L4; ALL wins on a shared CC and channel.
+        remote.unit_pedal = LoopPedal {80, 1, LoopPedalSelect, LoopPedalArm, LoopPedalRecord, LoopPedalStop};
+        CHECK(remote_cc(remote, 1, 80, 127).kind == RemoteJob::Kind::LoopSelect);
+        CHECK(remote_cc(remote, 1, 80, 127).action == PedalTap);
+        CHECK(remote_cc(remote, 1, 80, 0).kind == RemoteJob::Kind::Ignored);
+        CHECK(remote_cc(remote, 1, 80, 63).kind == RemoteJob::Kind::Ignored);
+        remote.loop_pedals[0] = LoopPedal {80, 1, LoopPedalRecord, LoopPedalStop, LoopPedalArm, LoopPedalNone};
+        const PedalJobs all = looper_pedal_jobs(remote, 1, 80);
+        CHECK(all.count == 4 && all.jobs[0].kind == RemoteJob::Kind::LoopSelect && all.jobs[1].kind == RemoteJob::Kind::LoopArm &&
+              all.jobs[2].kind == RemoteJob::Kind::LoopRecord && all.jobs[3].kind == RemoteJob::Kind::LoopStop &&
+              all.jobs[0].loop == -1 && all.jobs[3].loop == -1);
+        remote.unit_pedal = LoopPedal {};
+        // L1 starts filled: CC 64 on channel 1, tap Record, double tap Stop, hold Arm, tap then hold Off.
+        CHECK(remote_cc(remote, 1, 64, 127).kind == RemoteJob::Kind::LoopRecord);
         const PedalJobs l1 = looper_pedal_jobs(remote, 1, 64);
-        CHECK(l1.count == 4 && l1.jobs[0].kind == RemoteJob::Kind::LoopStart &&
-              l1.jobs[1].kind == RemoteJob::Kind::Overdub && l1.jobs[2].kind == RemoteJob::Kind::LoopStop &&
-              l1.jobs[3].kind == RemoteJob::Kind::LoopClear && l1.jobs[0].loop == 0 && l1.jobs[3].loop == 0);
-        CHECK(remote_cc(remote, 15, 71, 127).kind == RemoteJob::Kind::None);
-        // Play and stop are pedals of their own; a row's channel 0 is the Remote channel, its own channel otherwise.
-        CHECK(remote.loop_play_cc == 0 && remote.loop_stop_cc == 0);
-        remote.loop_play_cc = 75; remote.loop_stop_cc = 76;
-        CHECK(remote_cc(remote, 16, 75, 127).kind == RemoteJob::Kind::LoopPlay);
-        CHECK(remote_cc(remote, 16, 75, 0).kind == RemoteJob::Kind::Ignored);
-        CHECK(remote_cc(remote, 16, 76, 127).kind == RemoteJob::Kind::LoopStop);
-        CHECK(remote_cc(remote, 16, 76, 63).kind == RemoteJob::Kind::Ignored);
-        remote.play_channel = 2; remote.stop_channel = 3; remote.punch_channel = 4;
-        CHECK(remote_cc(remote, 2, 75, 127).kind == RemoteJob::Kind::LoopPlay);
-        CHECK(remote_cc(remote, 16, 75, 127).kind == RemoteJob::Kind::None); // this row is on ch 2 now
-        CHECK(remote_cc(remote, 3, 76, 127).kind == RemoteJob::Kind::LoopStop);
-        CHECK(remote_cc(remote, 4, 71, 127).kind == RemoteJob::Kind::Punch);
-        CHECK(remote_cc(remote, 16, 71, 127).kind == RemoteJob::Kind::None); // punch moved to ch 4
-        remote.punch_channel = 0;
-        CHECK(remote_cc(remote, 16, 71, 127).kind == RemoteJob::Kind::Punch); // 0: the Remote channel again
-        // A next-loop row of its own, a gesture on each row, and a pedal that carries several rows.
-        remote.next_cc = 77; remote.next_channel = 5; remote.next_action = PedalDoubleTap;
-        CHECK(remote_cc(remote, 5, 77, 127).kind == RemoteJob::Kind::LoopNext && remote_cc(remote, 5, 77, 127).action == PedalDoubleTap);
-        remote.loop_action = PedalTapThenHold; remote.punch_action = PedalDoubleTap;
-        CHECK(remote_cc(remote, 16, 70, 127).action == PedalTapThenHold && remote_cc(remote, 16, 71, 127).action == PedalDoubleTap);
-        remote.punch_cc = 70; remote.punch_channel = 2; remote.loop_channel = 2; remote.play_channel = 2; remote.stop_channel = 2;
-        remote.loop_play_cc = 0; remote.loop_stop_cc = 0; remote.play_action = PedalHold; remote.stop_action = PedalTapThenHold;
-        const PedalJobs jobs = looper_pedal_jobs(remote, 2, 70);
-        CHECK(jobs.count == 2 && jobs.jobs[0].kind == RemoteJob::Kind::LoopNext && jobs.jobs[0].action == PedalTapThenHold &&
-              jobs.jobs[1].kind == RemoteJob::Kind::Punch && jobs.jobs[1].action == PedalDoubleTap);
-        remote.loop_channel = 0; remote.play_channel = 0; remote.loop_play_cc = 75; remote.stop_channel = 0; remote.loop_stop_cc = 76;
-        remote.punch_channel = 0;
+        CHECK(l1.count == 3 && l1.jobs[0].kind == RemoteJob::Kind::LoopRecord && l1.jobs[0].action == PedalTap &&
+              l1.jobs[1].kind == RemoteJob::Kind::LoopStop && l1.jobs[1].action == PedalDoubleTap &&
+              l1.jobs[2].kind == RemoteJob::Kind::LoopArm && l1.jobs[2].action == PedalHold && l1.jobs[0].loop == 0);
+        // A channel of its own, and a loop pedal on the Remote channel.
+        remote.loop_pedals[0].channel = 2;
+        CHECK(remote_cc(remote, 2, 64, 127).kind == RemoteJob::Kind::LoopRecord);
+        CHECK(remote_cc(remote, 1, 64, 127).kind == RemoteJob::Kind::None);
+        remote.loop_pedals[0].channel = 0;
+        CHECK(remote_cc(remote, 16, 64, 127).kind == RemoteJob::Kind::LoopRecord); // 0: the Remote channel
         remote.looper_midi = false;
-        CHECK(remote_cc(remote, 16, 70, 127).kind == RemoteJob::Kind::None);
-        CHECK(remote_cc(remote, 16, 71, 127).kind == RemoteJob::Kind::None);
+        CHECK(remote_cc(remote, 16, 64, 127).kind == RemoteJob::Kind::None);
         remote.looper_midi = true;
         remote.track_cc = 0;
         CHECK(remote_cc(remote, 16, 0, 3).kind == RemoteJob::Kind::None); // a CC row Off
@@ -6752,7 +6660,7 @@ void midi_tracks() {
         Settings set; Track track;
         CHECK(std::string(midi_row_name(PanicRow)) == "MIDI panic" && PanicRow + 1 == ResetRow);
         // Step 8: the page lists neither the takeover rows (Settings > KNOBS) nor Reset (Settings > SYSTEM); the rows stay.
-        CHECK(midi_rows_shown == 25 && midi_shown_row(midi_rows_shown - 1) == PanicRow && midi_shown_row(0) == MidiPortRow);
+        CHECK(midi_rows_shown == 26 && midi_shown_row(midi_rows_shown - 1) == PanicRow && midi_shown_row(0) == MidiPortRow);
         for (unsigned row : {unsigned(KnobTakeoverRow), unsigned(KnobFxTakeoverRow), unsigned(FaderTakeoverRow), unsigned(ResetRow)}) CHECK(!midi_row_shown(row));
         for (unsigned n = 0; n < midi_rows_shown; ++n) CHECK(midi_row_shown(midi_shown_row(n)) && midi_shown_index(midi_shown_row(n)) == n);
         CHECK(midi_shown_index(FaderTakeoverRow) == midi_shown_index(CvDivisionRow)); // a row not listed: the one before it
@@ -10748,64 +10656,42 @@ void looper_chord_and_sheet() {
     lp.page = PageId::Roll;
     CHECK(repeat_keys(*project, lp));
 
-    // Looper MIDI (Shift + B3 on the Looper): the master switch, the Remote channel, each pedal's channel and CC,
-    // and the one/all target, K1 on the row under the wheel; only the CC rows learn, and B3 clears one.
+    // Looper MIDI (Shift + B3 on the Looper): two header cells, then ALL and L1-L4; only the CC cells learn.
     CHECK(looper_midi_row(0) == LooperMidiRow && looper_midi_row(1) == RemoteChannelRow &&
-          looper_midi_row(2) == LoopTargetRow && looper_midi_row(3) == UnitCcRow &&
-          looper_midi_row(4) == UnitChannelRow && looper_midi_row(5) == UnitTapRow &&
-          looper_midi_row(8) == UnitTapHoldRow && looper_midi_row(9) == Loop1CcRow &&
-          looper_midi_row(14) == Loop1TapHoldRow && looper_midi_row(15) == Loop2CcRow &&
-          looper_midi_row(32) == Loop4TapHoldRow && looper_midi_row(33) == NextCcRow &&
-          looper_midi_row(36) == PunchCcRow && looper_midi_row(39) == LoopPlayCcRow &&
-          looper_midi_row(42) == LoopStopCcRow && looper_midi_row(45) == OverdubCcRow &&
-          looper_midi_row(48) == UndoCcRow && looper_midi_row(51) == SaveCcRow &&
-          looper_midi_row(54) == ClearAllCcRow && looper_midi_row(56) == ClearAllActionRow &&
-          looper_midi_row(57) == LooperMidiRow);
-    CHECK(looper_midi_is_cc(NextCcRow) && looper_midi_is_cc(PunchCcRow) &&
-          looper_midi_is_cc(LoopPlayCcRow) && looper_midi_is_cc(LoopStopCcRow) && looper_midi_is_cc(OverdubCcRow) &&
-          looper_midi_is_cc(UndoCcRow) && looper_midi_is_cc(SaveCcRow) && looper_midi_is_cc(UnitCcRow) &&
-          looper_midi_is_cc(ClearAllCcRow) && looper_midi_is_cc(Loop1CcRow) &&
-          looper_midi_is_cc(Loop4CcRow) && !looper_midi_is_cc(LoopChannelRow) && !looper_midi_is_cc(LoopActionRow) &&
-          !looper_midi_is_cc(UnitTapRow) && !looper_midi_is_cc(Loop1TapRow) && !looper_midi_is_cc(RemoteChannelRow) &&
-          !looper_midi_is_cc(LooperMidiRow));
-    UiState lm; lm.page = PageId::LooperMidi; lm.looper_midi_cursor = 2;
-    lm.settings.midi.remote_channel = 1; lm.settings.midi.loop_target = 1;
+          looper_midi_row(2) == UnitCcRow && looper_midi_row(3) == UnitChannelRow && looper_midi_row(4) == UnitTapRow &&
+          looper_midi_row(7) == UnitTapHoldRow && looper_midi_row(8) == Loop1CcRow &&
+          looper_midi_row(13) == Loop1TapHoldRow && looper_midi_row(14) == Loop2CcRow &&
+          looper_midi_row(31) == Loop4TapHoldRow);
+    CHECK(looper_midi_is_cc(UnitCcRow) && looper_midi_is_cc(Loop1CcRow) && looper_midi_is_cc(Loop4CcRow) &&
+          !looper_midi_is_cc(UnitChannelRow) && !looper_midi_is_cc(UnitTapRow) && !looper_midi_is_cc(Loop1TapRow) &&
+          !looper_midi_is_cc(RemoteChannelRow) && !looper_midi_is_cc(LooperMidiRow));
+    UiState lm; lm.page = PageId::LooperMidi; lm.looper_midi_cursor = 0;
     auto looper_midi_cards = page_bindings(*project, lm, pattern);
-    CHECK(looper_midi_cards[0].kind == Binding::Kind::MidiRow && looper_midi_cards[0].id == LoopTargetRow &&
-          looper_midi_cards[0].value == 1 && looper_midi_cards[0].max == 1);
-    lm.looper_midi_cursor = 3;
+    CHECK(looper_midi_cards[0].kind == Binding::Kind::MidiRow && looper_midi_cards[0].id == LooperMidiRow &&
+          looper_midi_cards[0].max == 1);
+    lm.looper_midi_cursor = 2;
     looper_midi_cards = page_bindings(*project, lm, pattern);
     CHECK(looper_midi_cards[0].kind == Binding::Kind::MidiRow && looper_midi_cards[0].id == UnitCcRow &&
           looper_midi_cards[0].value == 0 && looper_midi_cards[0].max == 127);
-    lm.looper_midi_cursor = 4;
+    lm.looper_midi_cursor = 3;
     looper_midi_cards = page_bindings(*project, lm, pattern);
     CHECK(looper_midi_cards[0].kind == Binding::Kind::MidiRow && looper_midi_cards[0].id == UnitChannelRow &&
           looper_midi_cards[0].value == 0 && looper_midi_cards[0].max == 16);
-    lm.looper_midi_cursor = 5;
+    lm.looper_midi_cursor = 4;
     looper_midi_cards = page_bindings(*project, lm, pattern);
     CHECK(looper_midi_cards[0].kind == Binding::Kind::MidiRow && looper_midi_cards[0].id == UnitTapRow &&
           looper_midi_cards[0].value == LoopPedalNone && looper_midi_cards[0].max == LooperPedalJobCount - 1);
-    lm.looper_midi_cursor = 0;
-    looper_midi_cards = page_bindings(*project, lm, pattern);
-    CHECK(looper_midi_cards[0].kind == Binding::Kind::MidiRow && looper_midi_cards[0].id == LooperMidiRow &&
-          looper_midi_cards[0].max == 1);
-    lm.looper_midi_cursor = 9;
+    lm.looper_midi_cursor = 8;
     looper_midi_cards = page_bindings(*project, lm, pattern);
     CHECK(looper_midi_cards[0].kind == Binding::Kind::MidiRow && looper_midi_cards[0].id == Loop1CcRow &&
           looper_midi_cards[0].value == 64 && looper_midi_cards[0].max == 127);
-    lm.looper_midi_cursor = 11;
+    lm.looper_midi_cursor = 10;
     looper_midi_cards = page_bindings(*project, lm, pattern);
     CHECK(looper_midi_cards[0].kind == Binding::Kind::MidiRow && looper_midi_cards[0].id == Loop1TapRow &&
-          looper_midi_cards[0].value == LoopPedalStart && looper_midi_cards[0].max == LooperPedalJobCount - 1);
-    lm.looper_midi_cursor = 54;
-    looper_midi_cards = page_bindings(*project, lm, pattern);
-    CHECK(looper_midi_cards[0].kind == Binding::Kind::MidiRow && looper_midi_cards[0].id == ClearAllCcRow &&
-          looper_midi_cards[0].max == 127);
-    CHECK(midi_row_learns(LoopCcRow) && midi_row_learns(NextCcRow) && midi_row_learns(PunchCcRow) &&
-          midi_row_learns(LoopPlayCcRow) && midi_row_learns(LoopStopCcRow) && midi_row_learns(UnitCcRow) &&
-          midi_row_learns(ClearAllCcRow) && midi_row_learns(Loop1CcRow) &&
-          midi_row_learns(Loop4CcRow) && !midi_row_learns(Loop1TapRow) && !midi_row_learns(UnitTapRow) &&
-          !midi_row_learns(LoopTargetRow) && !midi_row_learns(LoopChannelRow) && !midi_row_learns(LoopActionRow));
+          looper_midi_cards[0].value == LoopPedalRecord && looper_midi_cards[0].max == LooperPedalJobCount - 1);
+    CHECK(midi_row_learns(UnitCcRow) && midi_row_learns(Loop1CcRow) && midi_row_learns(Loop4CcRow) &&
+          !midi_row_learns(Loop1TapRow) && !midi_row_learns(UnitTapRow) && !midi_row_learns(RemoteChannelRow) &&
+          !midi_row_learns(LooperMidiRow));
 }
 
 // Roadmap P1: what a pattern's notes play, beyond once on their tick. The note-on frames and velocities a track sends

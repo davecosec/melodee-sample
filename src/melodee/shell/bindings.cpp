@@ -1559,10 +1559,10 @@ std::array<Binding, 3> base_bindings(const Project& project, const UiState& ui, 
         unsigned row = ui.settings_cursor, at = ui.settings_wait_row == int(row) ? ui.settings_wait_value : ui.settings.choice(row);
         return {Binding {Kind::SettingRow, int16_t(row), 0, int(ui.settings.choices(row)) - 1, int(at)}, Binding {}, Binding {}};
     }
-    case PageId::MidiConfig: { // K1 the row under the cursor; MIDI Panic and Reset have none (Push)
+    case PageId::MidiConfig: { // K1 the visible row under the cursor; MIDI Panic and Reset have none (Push)
         if (stock_midi_config()) return {}; // the stock app's: Push and the wheel
-        unsigned row = ui.midi_cursor, count = midi_row_choices(row);
-        if (!count) return {};
+        unsigned row = midi_config_row(ui.midi_cursor), count = midi_row_choices(row);
+        if (!count || row == MidiTestRow || row == LooperMidiRow) return {};
         return {Binding {Kind::MidiRow, int16_t(row), 0, int(count) - 1, int(midi_row_choice(ui.settings, track, row))}, Binding {}, Binding {}};
     }
     case PageId::System: return {};
@@ -1575,6 +1575,7 @@ std::array<Binding, 3> base_bindings(const Project& project, const UiState& ui, 
         if (!count) return {};
         return {Binding {Kind::MidiRow, int16_t(row), 0, int(count) - 1, int(midi_row_choice(ui.settings, track, row))}, Binding {}, Binding {}};
     }
+    case PageId::MidiInputTest: return {}; // a monitor: the pots have nothing to set here
     case PageId::About: return {};
     case PageId::Mixer: return mixer_cards(project, ui, false);
     default: return favourite_bindings(track);

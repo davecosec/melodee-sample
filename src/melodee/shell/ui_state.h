@@ -42,6 +42,7 @@ enum class PageId : uint8_t { Stage, Keys, Sounds, Edit, Roll, Motion, Patterns,
                             Workflow,                          // the patterns' workflow settings in one list (shell/workflow.h)
                             UsbDevice,                         // SYSTEM, DEVICES, Push: the USB audio device on the port (USB host)
                             LooperMidi,                        // the Looper's pedal CCs (Shift + B3 on the Looper)
+                            MidiInputTest,                     // what every MIDI input sends (MIDI Config's MIDI input test)
                             Count };
 
 // Takeover (shell/takeover.h): a pot or the fader drives its value once it has
@@ -282,6 +283,25 @@ struct UiState {
     uint8_t midi_learn_row = 0;               // and the Remote CC row Push is learning, until midi_learn_until (ms; 0 none)
     uint32_t midi_learn_until = 0;
     uint32_t midi_in_at = 0, midi_out_at = 0; // ms: MIDI last came in, went out (the page's lights)
+    // MIDI input test (MIDI Config's row): every message an input port sends, kept before it is routed anywhere,
+    // newest at midi_heard_next - 1. The ring holds the latest few; the totals hold all of them. Clock and active
+    // sensing are counted, not kept (they would fill the ring). The port is as the port names itself: Jacks, USB-C,
+    // or a USB device's name.
+    struct MidiHeard {
+        uint32_t at = 0;                 // ms
+        uint16_t total_size = 0;         // the message's whole size (SysEx can be longer than bytes)
+        uint8_t size = 0;                // bytes kept here (SysEx's head)
+        std::array<uint8_t, 12> bytes {};
+        std::array<char, 24> port {};
+    };
+    static constexpr unsigned midi_heard_capacity = 32;
+    std::array<MidiHeard, midi_heard_capacity> midi_heard {};
+    uint8_t midi_heard_next = 0;          // where the next one goes
+    uint32_t midi_heard_count = 0;        // messages kept, all of them
+    uint32_t midi_clock_count = 0, midi_clock_at = 0; // clock pulses (24 a quarter), and when the last came
+    uint32_t midi_active_count = 0;       // active sensing (0xFE)
+    uint8_t midi_test_scroll = 0;         // the test's view: how far back from the newest
+    bool midi_test_hold = false;          // HOLD: keep what the test has while the input goes on
     std::array<uint32_t, track_count> track_out_at {}; // ms: a MIDI track last sent on its own port (Edit's DEVICE picture)
     // midi-track A (round 2): the last notes MIDI tracks sent, for their DEVICE picture: the track, key and velocity,
     // when it went out and when it was let go (0: still held), ms. A ring, newest at sent_next - 1.
@@ -295,6 +315,9 @@ struct UiState {
     // taken by the ADC's route elsewhere (IN USE), a bit a track.
     std::array<std::array<char, 32>, 6> usb_devices {};
     uint8_t usb_device_count = 0;
+    // The MIDI inputs open now, for the input test: the jacks, USB-C, or a USB device's name.
+    std::array<std::array<char, 24>, 6> midi_inputs {};
+    uint8_t midi_input_count = 0;
     std::array<std::array<char, 32>, 16> sysex_names {};
     uint8_t sysex_count = 0;
     bool sysex_listed = false;

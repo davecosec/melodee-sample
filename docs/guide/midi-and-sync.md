@@ -13,6 +13,7 @@ as MIDI passes.
 | Row | Setting |
 | --- | --- |
 | MIDI port | External (the MIDI jacks) or USB |
+| MIDI input test | Push, or **B2** anywhere on the page: every message any input port sends, before Melodee routes it. See [Check what the controller sends](#check-what-the-controller-sends). |
 | MIDI in channel | All or 1–16. Notes on this channel play the selected track. |
 | MIDI out channel | The channel for pads and patterns |
 | Track channel | Off or 1–16: the selected track's own channel. It plays that track whichever track is selected, and the track's notes go out on it. |
@@ -30,23 +31,7 @@ as MIDI passes.
 | Remote sequence CC | Launches a sequence. Value 0 is the first sequence. Default CC 104. |
 | Remote play CC | Off or a CC: a press plays, and stops while playing. See [Example 7](#example-7-start-and-stop-with-a-foot-pedal). |
 | Remote record CC | Off or a CC: a press does what **SEQ RECORD** does |
-| Looper MIDI | On or off: whether the Looper pedal rows are heard |
-| Remote loop CC | Off or a CC: value 1–4 selects L1–L4; a press (64 or more) moves on, as its action says |
-| Remote next loop CC | Off or a CC: a press moves the selected loop on, whatever its value |
-| Remote punch CC | Off or a CC: a press does the Looper’s **Push** job (record, close, overdub ⇄ play) |
-| Remote loop play CC | Off or a CC: a press plays a stopped loop on the next boundary, and takes back a queued stop |
-| Remote loop stop CC | Off or a CC: a press stops a playing loop on the next boundary; a recording take closes on its whole bars and then stops |
-| Remote overdub CC | Off or a CC: a press punches in or out, only while a loop is playing |
-| Remote undo CC | Off or a CC: **Undo/Redo** for the project, as **SHIFT** + **− / +** (not the Looper’s overdub-only undo) |
-| Remote save CC | Off or a CC: a press saves the project and its loop files |
-| Remote clear all CC | Off or a CC: clears L1–L4 |
-| Remote loop/next loop/punch/play/stop/overdub/undo/save/clear all channel | **Remote** or 1–16: the channel each pedal row is heard on. **Remote** uses **Remote channel**, so each pedal can arrive on a channel of its own. |
-| Remote … gesture (each pedal row) | **One tap**, **Double tap**, **Hold** or **Tap then hold**: how that row hears its CC. A CC may sit on several rows with different gestures, so one pedal can do several jobs. |
-| Remote loop target | **One loop** or **All loops**: what punch, play, stop, overdub and clear act on. **All loops** is the default, so the Looper works as one unit. |
-| Unit pedal CC / channel | One pedal for the Looper as a unit, blank until assigned. Off, or a CC on **Remote** (the Remote channel) or 1–16. |
-| Unit tap / double tap / hold / tap then hold | Off, Start, Punch, Play, Stop, Overdub, Undo, Save, Next loop or Clear: what that gesture does to the Looper as a unit. |
-| L1–L4 pedal CC / channel | A pedal of one loop’s own: Off, or a CC on **Remote** (the Remote channel) or 1–16. **L1** starts at CC 64 on channel 1; L2–L4 start blank. |
-| L1–L4 tap / double tap / hold / tap then hold | Off, Start, Punch, Play, Stop, Overdub, Undo, Save, Next loop or Clear: what that gesture does to that loop. **L1** starts Start / Overdub / Stop / Clear. |
+| Looper MIDI | Push: opens the Looper MIDI pedal table (ALL and L1–L4). The table's CCs, channels and jobs live there, not here. |
 | Remote preset CC | Off or a CC: a knob that steps the selected track's presets. See [Example 6](#example-6-step-presets-with-a-knob). |
 | Remote preset knob | How that knob sends: Absolute, Binary offset, 2's complement, Signed bit or Signed bit 2 |
 | CV/sync out | On or off: clock pulses on the sync output. **CV/sync base** (1–8) and **CV/sync division** (1–24) set how many a quarter note. |
@@ -90,6 +75,39 @@ settings** in Settings, **SYSTEM**.
   (pads, keys, MIDI in, the fader, knobs) goes out at once. Patterns, the
   arpeggiator and the clocks go out as their sound is heard, so outside
   gear plays in time with Melodee's own tracks.
+
+## Check what the controller sends
+
+When a controller does nothing, open **MIDI Config** and push **MIDI input
+test**. The page listens to every input, whatever **MIDI port** is set to,
+and lists the newest messages at the top: the port they came from (**Jacks**,
+**USB-C** or a USB device's name), the message (**Ch1 CC 64 = 127**, a note,
+a program change, SysEx), and how long ago it came. Clock pulses and active
+sensing are counted in the top line instead of filling the list.
+
+- **Nothing heard yet**: no MIDI is reaching Melodee. The **Inputs** line
+  names the ports Melodee has: **Jacks**, **USB-C** or a USB device. If your
+  controller is not there, the MPC has not found it; check the cable, the
+  controller's own MIDI transmit setting and its channel, and that it is
+  plugged into the **MIDI In** jack (or a computer on USB-C), not the MIDI
+  Out jack.
+- **Messages here, but nothing plays**: the messages arrive. Compare their
+  channel and CC numbers with **MIDI in channel**, **Track channel**,
+  **Remote channel** and the Remote CC rows. **CLEAR** empties the list;
+  **HOLD** keeps it as it is while MIDI goes on; the wheel goes back through
+  the last messages; **B1** goes back.
+
+The MPC's USB-C port is for a computer; a normal USB controller cannot plug
+into it. Use the controller's MIDI Out into the MPC's **MIDI In** jack with a
+5-pin to 3.5 mm adapter, and set **MIDI port** to **External**. Or plug both
+the controller and the MPC into a computer and route the controller to the
+MPC's MIDI port there.
+
+A controller with its own USB host mode (the Sonicake Pocket Control has a
+**HOST** switch) can try a USB-C cable to the MPC with host mode on; the
+**Inputs** line shows whether the MPC found it. On a Pocket Control, also set
+its **MIDI OUT/EXP** jack to MIDI output rather than an expression pedal, and
+give its footswitches CC messages in Custom mode.
 
 ## Using a MIDI controller
 
@@ -286,53 +304,36 @@ tracks, so use a pedal other than the sustain pedal, or another channel.
 ### Example 8: control the Looper with foot pedals
 
 **Looper MIDI** starts ready for one pedal: **L1** is CC 64 on channel 1, tap
-**Start**, double tap **Overdub**, hold **Stop**, tap then hold **Clear**. Play
-that pedal and the Looper records an empty L1, plays a stopped one, overdubs
-only while it plays, stops it, or clears it. L2–L4, the **Unit** pedal and the
-advanced rows start blank, because a take records one loop at a time.
+**Record**, double tap **Stop**, hold **Arm**, tap then hold **Off**. One pedal
+records an empty L1, closes the take, plays a stopped loop, overdubs while it
+plays, stops it, or arms it. L2–L4 and **ALL** start blank, because a take
+records one loop at a time.
 
-Learn a CC the same way as **Remote play CC**: open **MIDI** (**SHIFT** + **Pad
-8**) or **Looper MIDI** (**SHIFT** + **B3** on the Looper), turn to a CC cell,
-press **Push**, then play the pedal with the gesture you want: one tap, two
-taps, one press held, or a tap then a press held. The cell takes the pedal’s CC
-and channel (an advanced row takes that gesture too; a pedal's gesture cells
-are set by hand). A channel is **Remote** (the Remote channel) or 1–16 of its
-own, so pedals on different channels do different jobs; use CC numbers that are
-not already the track, pattern, sequence or transport CCs.
+The table has two kinds of row: **ALL** acts on every loop, and **L1–L4** act on
+their own loop. If a CC is defined on **ALL**, it wins over a matching L1–L4 CC
+and channel, so the same pedal does not fire twice.
 
-| Row | What it does |
-| --- | --- |
-| **Loop next** | Moves the selected loop on |
-| **Punch** | The Looper’s **Push** job: record/start, close the take, then overdub ⇄ play |
-| **Play** | Plays a stopped loop on the next boundary; a stop already queued is taken back |
-| **Stop** | Stops a playing loop on the next boundary; a recording take closes on its whole bars and then stops |
-| **Overdub** | Punches in or out, but only on a loop that is already playing |
-| **Undo/Redo** | The project’s history, as **SHIFT** + **− / +**; not the Looper’s overdub-only undo |
-| **Save** | Saves the project and its loop files |
-| **Clear all** | Clears L1–L4, separate from a loop’s own **Clear** |
+The jobs are **Off**, **Select**, **Arm**, **Record** and **Stop**:
 
-Give the same CC and channel to several rows with different gestures and one
-pedal carries a whole footboard: **Punch** on **One tap**, **Stop** on **Double
-tap**, **Undo/Redo** on **Hold**, and **Next loop** on **Tap then hold**, all on
-MIDI channel 1.
+- **Select** moves the selected loop on (ALL) or picks that loop (L1–L4).
+- **Arm** arms an empty loop; it records at the next boundary. Press again to
+  let it go.
+- **Record** records an empty loop, closes a take, punches in or out, or plays
+  a stopped loop.
+- **Stop** closes a recording take and stops, or stops a playing loop at the
+  next boundary.
 
-For one pedal a loop, use **L1–L4 pedal CC** and channel, then give that loop’s
-**tap**, **double tap**, **hold** and **tap then hold** cells a job. Four pedals
-can work L1–L4 one each, on one channel with four CCs or on four channels with
-the same CC. The Unit pedal and the per-loop pedals both work at once, so tap
-the Unit pedal to run the Looper as a unit, or the L1 pedal to work L1 alone.
+Learn a CC: open **Looper MIDI** (**SHIFT** + **B3** on the Looper), turn to a
+CC cell, press **Push**, then press the pedal once. The cell takes the pedal's
+CC and channel at once; the gesture is the cell you are editing (TAP, DOUBLE,
+HOLD or TAP+HOLD), so a double tap is not needed. A channel is **Remote** (the
+Remote channel) or 1–16 of its own. Use CC numbers that are not already the
+track, pattern, sequence or transport CCs.
 
-**Looper MIDI** turns every pedal row off without losing its settings.
-
-**Remote loop target** chooses what **punch**, **play**, **stop**, **overdub**
-and **clear** act on: **One loop** (the selected one) or **All loops** (L1–L4,
-the default). Loop selection still works with **All loops**, but the jobs go to
-every loop; each loop keeps its own length, so a 4-bar loop can repeat twice
-under an 8-bar loop.
-
-The Looper must be on (**B3 TURN ON**, or **SHIFT** + **LOOP** held). The
-pedal rows are on **Looper MIDI** and **MIDI Config**, so they work from any
-page, including the Looper’s own.
+Give one pedal different gestures for different jobs, or give four pedals
+L1–L4. Undo, Save and Clear stay on the Looper page. The Looper must be on
+(**B3 TURN ON**, or **SHIFT** + **LOOP** held). The pedal rows work from any
+page, including the Looper's own.
 
 ### Send program changes
 

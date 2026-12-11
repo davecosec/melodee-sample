@@ -49,6 +49,7 @@ public:
     unsigned tempo_in() const { return tempo_seen.load(std::memory_order_relaxed); }
 
 private:
+    void test_input(Context& c, const MidiPortInfo& port, const MidiPacket& packet); // the input test's ring, before routing
     void configure(Context& c, bool force = false);    // MIDI Config and the tracks' channels to the engine, when they change
     void deliver(Context& c, MidiOutput& out, const MidiOutEvent& e);
     void follow_mtc(Context& c, const MtcReader::Event& e); // what time code did: start, place, keep on time, stop
@@ -61,7 +62,7 @@ private:
     // A CC, bend or pressure (`bytes`) echoed on `tracks` (MIDI tracks); a CC a slot sends turns that slot (heard, and
     // recorded under Seq Record on the selected track), as the bend does BEND.
     void echo_raw(Context& c, const uint8_t* bytes, unsigned size, uint16_t tracks, uint64_t ns);
-    void do_remote(Context& c, const RemoteJob& job); // MIDI Config's Remote rows: a track, a pattern or a scene
+    void do_remote(Context& c, const RemoteJob& job); // Remote rows: a track, a pattern or a scene; the Looper's pedals
     void remote_knob(Context& c, unsigned channel, unsigned cc, unsigned value); // the preset CC, or a CC Learn takes
     // A Looper pedal's CC, read by its row's action (One tap, Double tap, Hold, Tap then hold). The state is per
     // channel and CC, so rows sharing a pedal hear one press together.
@@ -76,17 +77,8 @@ private:
     void pedal_cc(Context& c, unsigned channel, unsigned cc, unsigned value, uint64_t ns); // press/release of a Looper CC
     void pedal_tick(Context& c, uint64_t ns); // the hold and double-tap windows passing
     void pedal_fire(Context& c, unsigned channel, unsigned cc, unsigned actions);
-    // Learn on a Looper CC row, backwards too: the pedal's channel and CC, and the gesture performed (tap, double,
-    // hold or tap then hold) become that row's action.
-    struct LearnPedal {
-        uint32_t session = 0;
-        unsigned channel = 0, cc = 0;
-        uint64_t down_ns = 0, release_ns = 0;
-        bool down = false, fired = false, tap_waiting = false, after_tap = false;
-    } learn_pedal;
-    void pedal_learn_cc(Context& c, unsigned channel, unsigned cc, unsigned value, uint64_t ns);
-    void pedal_learn_tick(Context& c, uint64_t ns);
-    void pedal_learned(Context& c, unsigned channel, unsigned cc, PedalAction action);
+    // Learn on a Looper pedal's CC cell: the pedal's channel and CC, taken on the first press.
+    void pedal_learn_cc(Context& c, unsigned channel, unsigned cc, unsigned value);
     LearnTake learn;                     // Learn on a Remote CC row: the control being moved, then quiet while it moves on
     int preset_last = -1;                // the preset CC's last value (Absolute: where the knob was; -1 none yet)
     // Roadmap P4 (M4): the SysEx going out now (Context::sysex_queue's first): its track, bytes, how far, the next piece.

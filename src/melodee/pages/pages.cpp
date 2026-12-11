@@ -61,6 +61,7 @@ const PageSpec& melodee_page_spec(PageId page) {
     case PageId::Plugins: return plugins_page;
     case PageId::PluginPresets: return plugin_presets_page;
     case PageId::MidiConfig: return midi_config_page;
+    case PageId::MidiInputTest: return midi_input_page;
     case PageId::CardAccess: return card_access_page;
     case PageId::Looper: return looper_page;
     case PageId::LooperMidi: return looper_midi_page;

@@ -40,3 +40,5 @@ dist/
 
 # The quickstart's screenshots (rendered by --melodee-preview)
 !/docs/images/quickstart/*.png
+
+*.core

@@ -159,46 +159,38 @@ loop, pad 1 bottom left:
 
 Mute mode on the Looper: a column's pads mute its loop track, Shift solos.
 
-**MIDI pedals** (2026-12-04; simplified to one pedal on L1 2026-12-08): MIDI
-Config learns the Looper CCs from any port, acted on the MIDI thread
+**MIDI pedals** (2026-12-04; simplified to one table 2026-12-11): the Looper
+MIDI page learns the Looper CCs from any port, acted on the MIDI thread
 (`shell/midi_io.cpp`, `shell/looper_jobs.cpp`). A pedal's four gestures are
 **tap**, **double tap**, **hold** and **tap then hold**, and a gesture does one
-job: **Start** (record an empty loop, play a stopped one, otherwise nothing),
-**Overdub** (punch in/out only while a loop plays), **Stop** (stop on the next
-boundary; a recording take closes on its whole bars and then stops), **Clear** (clear that
-loop), **Punch** (the Push cycle), **Play**, **Undo/Redo** (the project's
-history, exactly as Shift + Minus / Plus, not the Looper's overdub-only undo),
-**Save**, **Next loop**, or Off.
+job: **Select** (move to the next loop, or pick that loop), **Arm** (arm an
+empty loop; it records at the next boundary, and a second press lets it go),
+**Record** (record an empty loop, close a take, punch in or out, or play a stopped
+loop), **Stop** (close a recording take and stop, or stop a playing loop at the
+next boundary), or Off.
 
-Only **L1** starts filled: CC 64 on channel 1, with tap **Start**, double tap
-**Overdub**, hold **Stop** and tap then hold **Clear**. L2–L4, the **Unit** pedal
-and the advanced single-job rows start blank, because one take records one loop
-at a time; pedals can be assigned or spread later. The **Unit** pedal and L1–L4
-each have a CC, a channel and four gesture jobs. The advanced rows — **Loop
-next**, **Punch**, **Play**, **Stop**, **Overdub**, **Undo/Redo**, **Save** and
-**Clear all** — are one CC, channel and gesture each. A channel of **Remote**
-uses MIDI Config's Remote channel; 1–16 puts that pedal on a channel of its own,
-so several pedals can arrive on one jack on different channels. A CC may sit on
-several rows with different gestures, so one pedal can carry several jobs.
-**Looper MIDI** turns them all off. **Remote loop target** makes punch, play,
-stop, overdub and clear act on the selected loop or on all four; **All loops**
-is the default, so the Looper works as one unit. One tap alone acts at once, as
-a footswitch always has; a row with another gesture waits until it is clear.
-Source is not a pedal row: each loop still picks its own with K1 SOURCE or
-`melodee-looper source`, so one loop can take the input, another a track,
-another Mix or a hardware input.
+The table has **ALL** and **L1–L4**: ALL acts on every loop, a loop's own pedal
+acts on that loop. Only **L1** starts filled: CC 64 on channel 1, tap
+**Record**, double tap **Stop**, hold **Arm**, tap then hold **Off**. L2–L4 and
+**ALL** start blank, because one take records one loop at a time; pedals can be
+assigned or spread later. A channel of **Remote** uses MIDI Config's Remote
+channel; 1–16 puts that pedal on a channel of its own, so several pedals can
+arrive on one jack on different channels. A CC may sit on several cells with
+different gestures, so one pedal can carry several jobs. If a CC is defined on
+**ALL**, it wins over a matching L1–L4 CC and channel. **Looper MIDI** turns
+them all off. Undo, Save and Clear stay on the Looper page. Source is not a
+pedal row: each loop still picks its own with K1 SOURCE or `melodee-looper
+source`, so one loop can take the input, another a track, another Mix or a
+hardware input.
 
 **Shift + B3 MIDI** on the Looper (the sheet closed) opens **Looper MIDI**
-(`pages/looper_midi_page.cpp`) as a table: **LOOPER MIDI**, **MIDI ON**, the
-Remote channel and **ALL LOOPS** in the header; then **PEDAL / CC / CH / TAP /
-DOUBLE / HOLD / TAP+HOLD** for Unit and L1–L4; then **ADVANCED / CC / CH /
-GESTURE** for the single-job rows. The section header appears once, so no row
-is named “Remote …” again. The wheel walks the cells, K1 sets the cell under it
-(its card), Minus / Plus step it, Push or B2 LEARN learns a CC from the pedal
-played, with the gesture it was played with (tap, double tap, hold or tap then
-hold) becoming that row's action, and B3 CLEAR CC sets that CC back to Off. Push
-on **Looper MIDI** turns every pedal row off or on. B1 returns to the Looper.
-The same settings are on MIDI Config.
+(`pages/looper_midi_page.cpp`) as one table: **LOOPER MIDI** and **MIDI ON**,
+with the Remote channel in the header; then **PEDAL / CC / CH / TAP / DOUBLE /
+HOLD / TAP+HOLD** for ALL and L1–L4. The wheel walks the cells, K1 sets the cell
+under it (its card), Minus / Plus step it, Push or B2 LEARN learns a CC on its
+first press, and B3 CLEAR CC sets that CC back to Off. Push on **Looper MIDI**
+turns every pedal row off or on. B1 returns to the Looper. MIDI Config shows
+only this page, not the pedal rows.
 
 Loops keep their own lengths: a take records its set length, and a 4-bar
 loop repeats twice under an 8-bar one rather than being extended. To make a

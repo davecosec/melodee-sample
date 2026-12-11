@@ -42,7 +42,7 @@ extern const PageSpec stage_page, keys_page, sounds_page, edit_page, roll_page, 
     pad_edit_page, play_edit_page, envelope_page, filter_page, follow_page, cloud_page, layers_page, mod_page, scenes_page,
     punch_page, settings_page, system_page, pad_fx_page, time_correct_page, step_edit_page,
     pad_mix_page, pad_filter_page, filter_env_page, knob_fx_page, compressor_page, flex_beat_page,
-    fader_page, midi_config_page, card_access_page, looper_page, looper_midi_page, plugins_page,
+    fader_page, midi_config_page, midi_input_page, card_access_page, looper_page, looper_midi_page, plugins_page,
     plugin_presets_page, print_page, auto_sample_page, stems_page,
     mixer_page, overview_page, workflow_page, usb_device_page;
 // A step button of the bar in view (step 0-15), as Step Edit's STEPS pads: a note put on its press, cleared by

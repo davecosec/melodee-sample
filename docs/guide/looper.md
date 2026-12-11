@@ -58,23 +58,23 @@ The pads control the loops too, one column per loop:
 Hold **LOOP** on any other page: the pads are this grid until you let go.
 
 A MIDI foot pedal can do the same jobs from any page. **SHIFT** + **B3** on
-the Looper opens **Looper MIDI** as a table. The header has **Looper MIDI** (on
-or off), the Remote channel and **Remote loop target** (the selected loop or all
-four; **All loops** as one unit is the default). The pedal table —
-**PEDAL / CC / CH / TAP / DOUBLE / HOLD / TAP+HOLD** — covers the **Unit** pedal
-and L1–L4. The advanced table — **ADVANCED / CC / CH / GESTURE** — covers
-**Loop next**, **Punch**, **Play**, **Stop**, **Overdub**, **Undo/Redo**,
-**Save** and **Clear all**. Only **L1** starts filled: **CC 64**, **CH 1**,
-tap **Start**, double tap **Overdub**, hold **Stop**, tap then hold **Clear**.
-L2–L4, Unit and the advanced rows start blank, ready to assign. A channel is
-**Remote** (the Remote channel) or 1–16 of its own, so pedals on different
+the Looper opens **Looper MIDI** as one table. The header has **Looper MIDI** (on
+or off) and the Remote channel. The table —
+**PEDAL / CC / CH / TAP / DOUBLE / HOLD / TAP+HOLD** — covers **ALL** and L1–L4.
+**ALL** acts on every loop; L1–L4 act on their own loop. Only **L1** starts
+filled: **CC 64**, **CH 1**, tap **Record**, double tap **Stop**, hold **Arm**,
+tap then hold **Off**. L2–L4 and **ALL** start blank, ready to assign. A channel
+is **Remote** (the Remote channel) or 1–16 of its own, so pedals on different
 channels do different jobs. The wheel walks the cells, **K1** sets the cell under
-it, **− / +** step it, **Push** (or **B2 LEARN**) learns a CC from the pedal
-played — with the gesture it was played with — and **B3 CLEAR CC** turns that
-CC back off. **Start** records an empty loop or plays a stopped one; **Clear**
-clears that loop only; **Undo/Redo** is the project's history, as **SHIFT** +
-**− / +**; **Clear all** clears L1–L4. The same settings are on **MIDI Config**
-(**SHIFT** + **Pad 8**). See
+it, **− / +** step it, **Push** (or **B2 LEARN**) learns a CC on its first press,
+and **B3 CLEAR CC** turns that CC back off. The jobs are **Off**, **Select**,
+**Arm**, **Record** and **Stop**. **Select** moves the selected loop on (ALL) or
+picks that loop (L1–L4). **Arm** arms an empty loop; it records at the next
+boundary, and a second press lets it go. **Record** records an empty loop,
+closes a take, punches in or out, or plays a stopped loop. **Stop** closes a
+recording take and stops, or stops a playing loop at the next boundary. Undo,
+Save and Clear stay on the Looper page. If a CC is defined on **ALL**, it wins
+over a matching L1–L4 CC. See
 [Example 8](midi-and-sync.md#example-8-control-the-looper-with-foot-pedals).
 
 **B3** (**MORE**) opens the loop's sheet. **B1** (**BACK**) closes it.

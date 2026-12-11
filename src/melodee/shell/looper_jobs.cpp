@@ -93,44 +93,37 @@ void set_looper(Context& c, bool on) {
     c.notice(ui::Icon::Loop, on ? "Looper on" : "Looper off");
 }
 
-// The loops a pedal's job acts on: `loop` for a loop's own pedal, else the selected loop or all four
-// (MidiConfig::loop_target).
-static unsigned pedal_target(Context& c, unsigned n, int loop) {
+// The loops a pedal's job acts on: `loop` for a loop's own pedal, else every loop for the unit pedal (ALL).
+static unsigned pedal_target(unsigned n, int loop) {
     if (loop >= 0) return unsigned(loop) % loop_tracks;
-    return c.ui.settings.midi.loop_target ? n % loop_tracks : unsigned(c.ui.loop) % loop_tracks;
+    return n % loop_tracks;
 }
-static unsigned pedal_count(const Context& c, int loop) {
-    return loop >= 0 ? 1u : c.ui.settings.midi.loop_target ? loop_tracks : 1u;
-}
+static unsigned pedal_count(int loop) { return loop >= 0 ? 1u : loop_tracks; }
 
-// The same ask on one loop or every loop; `playing` skips loops that are not playing or overdubbing.
-static bool pedal_do(Context& c, Do what, bool playing, int loop) {
+// Arm: an empty loop records at the next boundary (the engine's Armed state); an armed one is let go. A take
+// already recording, playing, overdubbing or stopped is left alone.
+static bool pedal_arm(Context& c, int loop) {
     bool done = false;
-    for (unsigned n = 0; n < pedal_count(c, loop); ++n) {
-        const unsigned at = pedal_target(c, n, loop);
-        if (playing) {
-            auto state = c.host.looper().view(at).state;
-            if (state != Looper::State::Playing && state != Looper::State::Overdub) continue;
+    for (unsigned n = 0; n < pedal_count(loop); ++n) {
+        const unsigned at = pedal_target(n, loop);
+        auto v = c.host.looper().view(at);
+        if (v.state == Looper::State::Empty || v.state == Looper::State::Armed) {
+            looper_do(c, Do::Primary, at);
+            done = true;
         }
-        looper_do(c, what, at);
-        done = true;
     }
     return done;
 }
 
-// Play: a stopped loop goes on the next boundary; a stop already queued is taken back. Never stops what plays.
-static bool pedal_play(Context& c, int loop) {
+// Record: the engine's Push on any state but Armed. Empty arms and records at the boundary; Recording closes the
+// take; Playing punches in; Overdub goes back to play; Stopped plays at the next boundary.
+static bool pedal_record(Context& c, int loop) {
     bool done = false;
-    for (unsigned n = 0; n < pedal_count(c, loop); ++n) {
-        const unsigned at = pedal_target(c, n, loop);
-        auto v = c.host.looper().view(at);
-        if (v.state == Looper::State::Stopped && v.pending != Looper::Pending::Play) {
-            looper_do(c, Do::Toggle, at);
-            done = true;
-        } else if ((v.state == Looper::State::Playing || v.state == Looper::State::Overdub) && v.pending == Looper::Pending::Stop) {
-            looper_do(c, Do::Toggle, at); // the stop waiting is called back
-            done = true;
-        }
+    for (unsigned n = 0; n < pedal_count(loop); ++n) {
+        const unsigned at = pedal_target(n, loop);
+        if (c.host.looper().view(at).state == Looper::State::Armed) continue; // do not disarm
+        looper_do(c, Do::Primary, at);
+        done = true;
     }
     return done;
 }
@@ -139,8 +132,8 @@ static bool pedal_play(Context& c, int loop) {
 // whatever the Looper's Then says. A stop already queued is kept. An armed loop is let go.
 static bool pedal_stop(Context& c, int loop) {
     bool done = false;
-    for (unsigned n = 0; n < pedal_count(c, loop); ++n) {
-        const unsigned at = pedal_target(c, n, loop);
+    for (unsigned n = 0; n < pedal_count(loop); ++n) {
+        const unsigned at = pedal_target(n, loop);
         auto v = c.host.looper().view(at);
         if (v.pending == Looper::Pending::Stop) continue;
         if (v.state == Looper::State::Recording) {
@@ -155,64 +148,31 @@ static bool pedal_stop(Context& c, int loop) {
     return done;
 }
 
-// Start: an empty loop records; a stopped one plays on the next boundary; anything else is left as it is.
-static bool pedal_start(Context& c, int loop) {
-    bool done = false;
-    for (unsigned n = 0; n < pedal_count(c, loop); ++n) {
-        const unsigned at = pedal_target(c, n, loop);
-        auto v = c.host.looper().view(at);
-        if (v.state == Looper::State::Empty) {
-            looper_do(c, Do::Primary, at);
-            done = true;
-        } else if (v.state == Looper::State::Stopped) {
-            if (v.pending != Looper::Pending::Play) looper_do(c, Do::Toggle, at);
-            done = true;
-        }
-    }
-    return done;
-}
-
 void looper_pedal(Context& c, PedalJob job, int loop) {
-    if (job != PedalJob::Next && job != PedalJob::Save && !c.project.looper.on) {
+    if (!c.project.looper.on) {
         c.notice("Looper off: B3 turns it on");
         return;
     }
-    const bool all = loop < 0 && c.ui.settings.midi.loop_target;
+    const bool all = loop < 0;
     auto nothing = [&](const char* what) {
         if (all) return std::string("Loops: nothing ") + what;
         return loop_name(loop >= 0 ? loop : c.ui.loop) + ": nothing " + what;
     };
     switch (job) {
-    case PedalJob::Next:
-        c.ui.loop = uint8_t((unsigned(c.ui.loop) + 1) % loop_tracks);
-        c.notice("Loop " + std::to_string(unsigned(c.ui.loop) + 1));
+    case PedalJob::Select: {
+        const unsigned at = loop < 0 ? (unsigned(c.ui.loop) + 1) % loop_tracks : unsigned(loop) % loop_tracks;
+        c.ui.loop = uint8_t(at);
+        c.notice("Loop " + std::to_string(at + 1));
         break;
-    case PedalJob::Start:
-        if (!pedal_start(c, loop)) c.notice(nothing("empty or stopped"));
+    }
+    case PedalJob::Arm:
+        if (!pedal_arm(c, loop)) c.notice(nothing("to arm"));
         break;
-    case PedalJob::Punch: pedal_do(c, Do::Primary, false, loop); break;
-    case PedalJob::Play:
-        if (!pedal_play(c, loop)) c.notice(nothing("stopped"));
+    case PedalJob::Record:
+        if (!pedal_record(c, loop)) c.notice(nothing("armed"));
         break;
     case PedalJob::Stop:
         if (!pedal_stop(c, loop)) c.notice(nothing("playing"));
-        break;
-    case PedalJob::Overdub:
-        if (!pedal_do(c, Do::Primary, true, loop)) c.notice(nothing("playing"));
-        break;
-    case PedalJob::Clear:
-        if (pedal_do(c, Do::Clear, false, loop))
-            c.notice(loop >= 0 ? loop_name(unsigned(loop)) + " cleared" : all ? "Loops cleared" : loop_name(c.ui.loop) + " cleared");
-        break;
-    case PedalJob::ClearAll:
-        for (unsigned n = 0; n < loop_tracks; ++n) looper_do(c, Do::Clear, n);
-        c.notice("Loops cleared");
-        break;
-    case PedalJob::Undo: pedal_do(c, Do::Undo, false, loop); break;
-    case PedalJob::Save:
-        if (!c.store) { c.notice("Save: no card"); break; }
-        c.save_project();
-        c.notice("Saving project");
         break;
     }
 }
