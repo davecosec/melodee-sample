@@ -436,7 +436,7 @@ while Shift is held.
 | Shift + Plus or Minus (Play, kit) | No job (Control Live: four pads) | The kit's pads in view four pads up or down; with 16 Pitches, the left 16 a whole bank (A-H); the bank they start in kept with the kit | done |
 | Plus or Minus (Session) | No job (Control Live: the session ring a scene) | The bank of four tracks | done |
 | Plus or Minus (Chop) | No job | Slices 33-128, 32 a press | done |
-| Left or Right (Play) | The clip's previous or next bar (or page of steps) | The pattern's bar (today the page, which moves to Shift + turn) | done |
+| Left or Right (Play) | The clip's previous or next bar (or page of steps) | The pattern's previous or next page of sixteen steps (its bar), saying it ("Page 2/4"); at the first or last page nothing. Play's rail shows the pages (a box a page, the one in view filled, the playhead's ticked under; past six, "2/12") (Kerem, 2026-12-11) | done |
 | Shift + Left or Right | No job (Control Live: 16 bars) | 16 bars | done |
 | Loop held + Left | No job | Half Seq: the pattern's first half; in Loop Mode too | done |
 | Loop held + Right | No job | Double Seq, as Shift + Step 15: twice as long, the notes repeated; in Loop Mode too | done |
@@ -565,6 +565,7 @@ Not checked by the tests: they follow from the screens.
 | Looper, Rec | (Recording) | Red while a loop records or overdubs, blinking while one is armed | done |
 | Knob LEDs | Red with automation; with Mute held, red active, white off, dark none; green for a macro; all pulse while browsing effects | Lit for the knobs the screen uses; motion's colours with the sequencer | done |
 | White buttons | Lit where they do something | The same | done |
+| Left and Right, Play | Lit where they do something | Dim while there is a page of sixteen steps before (Left) or after (Right) the one in view, dark at the first or last page; in Loop Mode and on the other screens lit where they do something | done |
 | Shift | Lit while held | Bright while held, blinking while locked (a double press) | done |
 | Pads, Song | (No song view) | The bank's four lanes over eight bars: a clip's first bar bright in its track's colour, the rest dim, a muted clip grey, the cursor white, the playhead's bar green | done |
 | Steps, Song | (No song view) | Sixteen bars: the loop's bright, the lane's clips dim, the cursor white, the playhead green | done |

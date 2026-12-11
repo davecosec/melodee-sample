@@ -25,6 +25,7 @@
 #include "melodee/shell/shell.h"
 #include "melodee/shell/session_grid.h"
 #include "melodee/shell/shift_pads.h"
+#include "melodee/shell/spare_bar.h"
 #include "melodee/shell/step_edit.h"
 #include "melodee/shell/track_colours.h"
 #include "melodee/shell/track_copy.h"
@@ -591,7 +592,15 @@ bool MoveLayer::key_job(Job job, const Use& u, const Where& w, uint32_t now) {
     case J::PatternPage: look(now, [&](Context& c) { session_page_step(c, u.control == Control::Left ? -1 : 1); }); return true;
     case J::Bar: case J::Bar16: {
         const int way = u.control == Control::Left ? -1 : 1;
-        look(now, [&](Context& c) { step_move(c, way * int(bar_steps) * (job == J::Bar16 ? 16 : 1)); });
+        look(now, [&](Context& c) {
+            // The page of sixteen steps in view: said when it changes ("Page 2/4"), nothing at an end.
+            const unsigned before = edit_caret(c.ui, c.pattern()) / bar_steps;
+            step_move(c, way * int(bar_steps) * (job == J::Bar16 ? 16 : 1));
+            const auto& p = c.pattern();
+            const unsigned page = edit_caret(c.ui, p) / bar_steps, pages = (p.steps() + bar_steps - 1) / bar_steps;
+            if (page != before)
+                c.notice(way < 0 ? ui::Icon::ChevronLeft : ui::Icon::ChevronRight, "Page " + std::to_string(page + 1) + "/" + std::to_string(pages));
+        });
         return true;
     }
     default: return false;

@@ -344,8 +344,17 @@ void buttons(const LightScene& s, MoveLights& out) {
     out.button(MB::Delete, s.held & held::del ? sh::white_bright : has_job(s, Control::Delete) ? sh::white_dim : 0);
     out.button(MB::Undo, has_job(s, Control::Undo) && c.edits.size() ? sh::white_dim : 0);
     out.button(MB::Back, has_job(s, Control::Back) ? sh::white_dim : 0);
-    out.button(MB::Left, has_job(s, Control::Left) ? sh::white_dim : 0);
-    out.button(MB::Right, has_job(s, Control::Right) ? sh::white_dim : 0);
+    // Left / Right on Play itself (no page over it, nothing but Shift held): lit while there is a page of sixteen
+    // steps before or after the one in view, dark at the ends, as the steps show it.
+    bool left = has_job(s, Control::Left), right = has_job(s, Control::Right);
+    if (s.where.screen == Screen::Play && ui.page == PageId::Stage && !(s.held & ~held::shift) && s.held_track < 0) {
+        const auto& p = c.patterns.at[t][track.pattern % pattern_count];
+        const unsigned pages = (p.steps() + bar_steps - 1) / bar_steps, page = edit_caret(ui, p) / bar_steps;
+        left = left && page > 0;
+        right = right && page + 1 < pages;
+    }
+    out.button(MB::Left, left ? sh::white_dim : 0);
+    out.button(MB::Right, right ? sh::white_dim : 0);
     out.button(MB::Up, has_job(s, Control::Plus) ? sh::white_dim : 0);
     out.button(MB::Down, has_job(s, Control::Minus) ? sh::white_dim : 0);
     for (unsigned n = 0; n < move_surface::knobs; ++n) out.knob(n, sh::off); // the knobs' rings: none lit yet

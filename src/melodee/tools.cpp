@@ -3762,6 +3762,16 @@ struct MovePreview {
     const char* base;
     void (*set)(Shell&, Snapshot&);
 };
+// The selected pattern `pages` pages of sixteen steps long, page `in_view` on the steps, playing in page `playing`.
+void step_pages(Snapshot& s, unsigned pages, unsigned in_view, unsigned playing) {
+    const unsigned t = s.ui.track % track_count;
+    s.pattern.length = pages * bar_steps * s.pattern.q();
+    s.ui.step_cursor = int16_t(in_view * bar_steps + 3);
+    s.playing = true;
+    s.playing_patterns[t] = uint8_t(s.project.tracks[t].pattern);
+    s.positions[t] = int((playing * bar_steps + 5) * s.pattern.q());
+    s.position = unsigned(s.positions[t]);
+}
 const MovePreview move_previews[] {
     {"move-knob", "stage", [](Shell&, Snapshot& s) { s.ui.turning = 0; s.ui.turned_at = s.now - 100; }},
     {"move-knob-shift", "stagekitmix", [](Shell&, Snapshot& s) { s.ui.turning = 1; s.ui.last_pot_shift = true; s.ui.turned_at = s.now - 100; }},
@@ -3790,6 +3800,12 @@ const MovePreview move_previews[] {
     {"move-step-held", "stage", [](Shell&, Snapshot& s) { s.ui.held_step = 4; s.ui.held_step_button = true; }},
     {"move-step-trig", "stage", [](Shell&, Snapshot& s) { s.ui.held_step = 4; s.ui.held_step_button = true; s.ui.held_trig = true; }},
     {"move-device-fx", "stagekitmix", [](Shell&, Snapshot& s) { s.ui.device_focus = 2; }},
+    // Play with a pattern of more than one page of sixteen steps: the pages in the rail, the one in view filled, the
+    // playhead's ticked. Four pages on page 2 playing page 3; a kit's on its last; twelve as "5/12"; a knob turned.
+    {"move-step-page", "stage", [](Shell&, Snapshot& s) { step_pages(s, 4, 1, 2); }},
+    {"move-step-page-kit", "stagekitmix", [](Shell&, Snapshot& s) { step_pages(s, 3, 2, 0); }},
+    {"move-step-page-long", "stage", [](Shell&, Snapshot& s) { step_pages(s, 12, 4, 7); }},
+    {"move-step-page-knob", "stage", [](Shell&, Snapshot& s) { step_pages(s, 4, 1, 1); s.ui.turning = 0; s.ui.turned_at = s.now - 100; }},
     // The Set Overview: the project open picked, a folder, an empty pad, Delete asking.
     {"move-overview", "projectlist", [](Shell&, Snapshot& s) {
          s.ui.page = PageId::Overview;
@@ -5336,6 +5352,50 @@ unsigned move_seq_jobs() {
     check(pattern().length == two_bars && pattern().events[1].tick == 4 * pattern().q(), "Shift + Loop held + Right: Double Speed, half the length");
     undo();
     check(pattern().length == two_bars * 2, "Double Speed is one undo step");
+    // Play's pages of sixteen steps (Kerem, 2026-12-11: which 16 am I on?). A one-bar pattern doubled by Loop held +
+    // Right, a note only in bar 2: on page 1 Left dark, Right lit; Right says "Page 2/2", the steps show bar 2 and a
+    // step puts its note there; then Left lit, Right dark; Left back to page 1.
+    kit_setup();
+    key(M::Loop, true); press(M::Left); key(M::Loop, false);
+    shell.console(now, [](Context& c) { c.ui.step_cursor = 0; });
+    const uint32_t one_bar = pattern().length;
+    key(M::Loop, true); press(M::Right); key(M::Loop, false);
+    check(pattern().length == 2 * one_bar && pattern().steps() == 2 * bar_steps, "a one-bar pattern doubled: two pages");
+    shell.console(now, [](Context& c) {
+        auto& p = c.pattern();
+        Event e; e.tick = (bar_steps + 12) * p.q(); e.length = p.q(); e.key = uint8_t(sampler_first_note); p.add(e);
+        c.sync_pattern(c.ui.track, c.track().pattern);
+    });
+    auto lights = [&] { MoveLights lit; layer.lights(lit, now); return lit; };
+    {
+        const MoveLights lit = lights();
+        check(lit.button_at(M::Left) == 0 && lit.button_at(M::Right) != 0, "page 1 of 2: Left dark, Right lit");
+        check(lit.step_at(12) != lit.step_at(0), "page 1: no note on step 13");
+    }
+    now += 400; press(M::Right);
+    check(ui().step_cursor / int(bar_steps) == 1 && shown() == "Page 2/2", "Right: page 2, said \"Page 2/2\"");
+    {
+        const MoveLights lit = lights();
+        check(lit.step_at(12) == lit.step_at(0) && lit.step_at(12) != lit.step_at(1), "page 2: the steps show bar 2 (its note on step 13)");
+        check(lit.button_at(M::Left) != 0 && lit.button_at(M::Right) == 0, "page 2 of 2: Left lit, Right dark");
+    }
+    {
+        const size_t before = pattern().events.size();
+        tap_step(8);
+        const auto ev = pattern().events;
+        check(ev.size() == before + 1 && std::any_of(ev.begin(), ev.end(), [&](const Event& e) { return e.tick == (bar_steps + 8) * pattern().q(); })
+                  && std::none_of(ev.begin(), ev.end(), [&](const Event& e) { return e.tick == 8 * pattern().q(); }),
+              "a step on page 2: its note in bar 2");
+    }
+    const std::string said = shown();
+    now += 400; press(M::Right);
+    check(ui().step_cursor / int(bar_steps) == 1 && shown() == said, "Right on the last page: stays, nothing said");
+    now += 400; press(M::Left);
+    {
+        const MoveLights lit = lights();
+        check(ui().step_cursor / int(bar_steps) == 0 && shown() == "Page 1/2" && lit.button_at(M::Left) == 0 && lit.button_at(M::Right) != 0,
+              "Left: back to page 1, said, Left dark again");
+    }
     // Loop held + Plus tapped: a semitone up; held: an octave down; one undo step each.
     kit_setup();
     key(M::Loop, true); press(M::Up); key(M::Loop, false);

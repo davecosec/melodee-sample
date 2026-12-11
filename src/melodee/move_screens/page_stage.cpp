@@ -4,7 +4,8 @@
 // as the wheel walks them (the track, ARP and CHORD, its sound, a kit pad's effects, the track's, the plus), the one
 // in focus inverted. Under them the page in view: a kit pad's sample as its waveform, its region lit (melodee-move's
 // "Play, a kit track"); a sound's name large on PRESET; else the page's name over its knob cells. The rail: the
-// engine, the track, and the kit's pad or the page's place in its cycle. An empty track: its types, then sources.
+// engine, the track, the pattern's pages of sixteen steps (more than one), and the kit's pad or the page's place in
+// its cycle. An empty track: its types, then sources.
 #include "melodee/move_screens/common.h"
 #include "melodee/move_screens/pages.h"
 #include "melodee/engine/effect_info.h"
@@ -15,6 +16,7 @@
 #include "melodee/shell/features.h"
 #include "melodee/shell/new_track.h"
 #include "melodee/shell/sound_list.h"
+#include "melodee/shell/spare_bar.h"
 #include "melodee/shell/stage_map.h"
 #include <algorithm>
 #include <cstdio>
@@ -127,6 +129,29 @@ void preset(Screen& s, const Snapshot& snap, int y) {
     if (!place.empty()) s.label(body_x + 1, y + 26, body_w - 1, place);
 }
 
+// The pattern's pages of sixteen steps in the rail, under the track's number, when it has more than one: a box a
+// page, the one the steps show filled, a tick under the playhead's; more than the rail holds, "2/12".
+void page_strip(Screen& s, const Snapshot& snap) {
+    const auto& p = snap.pattern;
+    const unsigned pages = (p.steps() + bar_steps - 1) / bar_steps;
+    if (pages < 2) return;
+    const unsigned t = snap.ui.track % track_count, page = edit_caret(snap.ui, p) / bar_steps;
+    const int playing = snap.playing && snap.positions[t] >= 0 && snap.playing_patterns[t] == snap.track().pattern
+                      ? int(unsigned(snap.positions[t]) / (std::max(1u, p.q()) * bar_steps)) : -1;
+    constexpr int y = 43, h = 6, most = 6;
+    if (pages > unsigned(most)) {
+        s.label(0, y, rail_w, number(int(page) + 1) + "/" + number(int(pages)), Align::Centre, false);
+        return;
+    }
+    const int n = int(pages), bw = std::min(5, (rail_w - (n - 1)) / n), x0 = (rail_w - (n * bw + n - 1)) / 2;
+    for (int b = 0; b < n; ++b) {
+        const int x = x0 + b * (bw + 1);
+        if (b == int(page)) s.fill(x, y, bw, h, false);
+        else s.frame(x, y, bw, h, false);
+        if (b == playing) s.hline(x, y + h + 1, bw, false);
+    }
+}
+
 void new_track(Screen& s, const Snapshot& snap) {
     rail(s, "NEW", number(snap.ui.track % track_count + 1), "TRK");
     std::vector<Row> rows;
@@ -167,7 +192,8 @@ void draw_stage(Screen& s, const Snapshot& snap) {
     const unsigned count = stage_count(groups, at.group);
     const std::string bottom = kit ? pad_label(t.last_pad) : count > 1 ? number(int(at.sub) + 1) + "/" + number(int(count)) : "";
     rail(s, engine_tag(snap.project, t), number(snap.ui.track % track_count + 1), bottom);
-    if (knob_view(s, snap, bottom)) return;
+    if (knob_view(s, snap, bottom)) { page_strip(s, snap); return; }
+    page_strip(s, snap);
     device_strip(s, snap);
     const bool frozen = snap.freeze[snap.ui.track % track_count].frozen() && page.picture != StagePicture::Sends && page.picture != StagePicture::Colours;
     if (frozen) {
