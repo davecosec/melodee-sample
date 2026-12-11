@@ -6,6 +6,7 @@
 #include "melodee/pages/page.h"
 #include "melodee/shell/context.h"
 #include "melodee/shell/features.h"
+#include "melodee/shell/mute_mode.h"
 #include "melodee/plugin/plugin_rack.h"
 #include "melodee/shell/screen_view.h"
 #include "melodee/shell/stage_map.h"
@@ -186,6 +187,15 @@ void device_bypass(Context& c) {
     case Kind::Arp: c.set_arp(!t.arp); c.dirty = true; break;
     case Kind::Chord: t.chord = !t.chord; c.dirty = true; break;
     case Kind::Sound:
+        if (t.engine == EngineKind::Sampler) { // a kit's pad in focus: muted or back, as Mute held + the pad
+            const unsigned kit = t.last_pad % sampler_pads;
+            if (!t.pads[kit].used()) break;
+            const bool off = !t.pad_muted(kit);
+            set_pad_mute(c, c.ui.track, kit, off);
+            char label[4]; pad_label(kit, label);
+            c.notice(ui::Icon::Speaker, std::string(label) + (off ? " muted" : " on"));
+            break;
+        }
         if (t.engine == EngineKind::Plugin && c.plugins && t.plugin < max_plugins) {
             const bool off = !c.plugins->unheard(t.plugin);
             c.plugins->set_unheard(t.plugin, off);

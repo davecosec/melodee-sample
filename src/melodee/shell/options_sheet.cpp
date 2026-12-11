@@ -5,6 +5,8 @@
 #include "melodee/engine/punch.h"
 #include "melodee/pages/pages.h"
 #include "melodee/shell/context.h"
+#include "melodee/shell/sample_library.h"
+#include "melodee/shell/sample_lists.h"
 #include "melodee/shell/sample_mode.h"
 #include <algorithm>
 
@@ -14,7 +16,7 @@ OptionRows option_rows(const Project& project, const UiState& ui) {
     OptionRows out;
     auto add = [&](std::string name) { if (out.count < options_most) out.names[out.count++] = std::move(name); };
     switch (ui.options) {
-    case UiState::Options::Browser: add("SAVE SAMPLE"); add("SAVE BANK"); add("SAVE KIT"); break;
+    case UiState::Options::Browser: add("STAR / UNSTAR"); add("SAVE SAMPLE"); add("SAVE BANK"); add("SAVE KIT"); break; // a slow Shift + push stars
     case UiState::Options::Punch:
         add("LATCH");
         add(project.punch_target ? "TO TRACK" : "TO MASTER");
@@ -48,8 +50,16 @@ void options_push(Context& c) {
     switch (which) {
     case UiState::Options::Browser:
         done();
-        if (row == 0) c.save_sample();
-        else if (row == 1) c.save_bank();
+        if (row == 0) { // the file under the cursor starred, or no longer (the Samples page's Shift + B3)
+            if (!c.library) return;
+            const auto files = c.library->files();
+            const bool file = ui.files_cursor < files.size() && !files[ui.files_cursor].folder && !files[ui.files_cursor].list
+                              && !files[ui.files_cursor].expansion && !part_of_file(files[ui.files_cursor].path);
+            if (file) c.library->star(files[ui.files_cursor].path);
+            else c.notice(ui::Icon::Ban, "Files only");
+        }
+        else if (row == 1) c.save_sample();
+        else if (row == 2) c.save_bank();
         else c.save_kit();
         return;
     case UiState::Options::Punch: { // settings: each push the next value, the sheet stays

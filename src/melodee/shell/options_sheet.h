@@ -10,7 +10,7 @@
 // push, melodee/move/): a short list of jobs the page has on its keys already. The wheel walks it, Push does the row
 // (most close it; Pad FX's settings step on and stay), B1 closes it. MIDI thread, under the shell's lock.
 //
-//   Browser  SAVE SAMPLE, SAVE BANK (the bank in view), SAVE KIT (the whole kit, a project of its own in Kits)
+//   Browser  STAR / UNSTAR (the file under the cursor), SAVE SAMPLE, SAVE BANK (the bank in view), SAVE KIT (the whole kit)
 //   Punch    LATCH, the target (MASTER or TRACK), QUANTIZE, SNAP, TAIL
 //   Slice    EXTRACT, SPLIT, MERGE, REMOVE ALL CUTS
 //   Sample   CHOP, REVERSE, TRIM, NORMALIZE, SAVE

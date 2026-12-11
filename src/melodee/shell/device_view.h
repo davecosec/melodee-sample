@@ -34,7 +34,7 @@ void device_copy(Context& c);              // Copy + the push: kept, or (one kep
 // PLUGIN track's sound, or on a plug-in effect of the track, whose plug-in draws its own screen opens it (Stage's
 // PANEL; the effect's full page on the track's chain, Back at its top returning here). False: the item has none.
 bool device_enter(Context& c);
-void device_bypass(Context& c);            // Mute + the push: ARP or CHORD off and on, an effect bypassed, a plug-in sound unheard
+void device_bypass(Context& c);            // Mute + the push: ARP or CHORD off and on, an effect bypassed, a plug-in sound unheard, a kit's pad muted
 // Shift + the push (Schwung's Shift + click on a box): the sound or the effect in focus swapped, through the plug-in
 // picker (a plug-in picked over one in use asks REPLACE first, shell/plugin_jobs.cpp); a kit's sound: its samples.
 void device_swap(Context& c);

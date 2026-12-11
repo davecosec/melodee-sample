@@ -209,8 +209,11 @@ public:
     // Shift's second jobs.
     void double_length();     // Shift + Pad 3 (Double Seq): the pattern twice as long, played twice
     void half_length();       // Shift + Pad 2 (Half Seq): the first half only
-    void half_speed();        // Shift + Pad 6: every note twice as far apart (what falls past the end goes)
-    void double_speed();      // Shift + Pad 7: every note half as far apart
+    // Shift + Pad 6 / 7: every note twice as far apart (what falls past the end goes), or half as far. `resize` (the
+    // Move's Shift + Loop held + Left / Right): the length goes with them, twice as long (none lost; not past the
+    // longest a pattern may be) or half.
+    void half_speed(bool resize = false);
+    void double_speed(bool resize = false);
     void time_correct();      // Time Correct's B3: the chosen notes onto Q, swung and shifted; one undo
     void toggle_reverse();    // Shift + Loop: the last pad's reverse (on Chop, the slice in hand's)
     // Sample Mode jobs on the last pad hit (parity phase 4, shell/sample_mode.cpp).
@@ -1084,7 +1087,7 @@ private:
     std::vector<std::string> usb_card_names;
     std::atomic<uint8_t> usb_card_wanted {0};
     void double_notes();
-    void scale_notes(bool slower);
+    void scale_notes(bool slower, bool resize = false);
     unsigned held_pads() const { unsigned n = 0; for (auto& pad : pad_keys) n += pad[0] >= 0; return n; }
     std::array<uint32_t, 4> taps {};
     unsigned tap_count = 0;

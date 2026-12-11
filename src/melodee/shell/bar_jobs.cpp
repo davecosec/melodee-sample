@@ -51,6 +51,25 @@ void bar_transpose(Context& c, unsigned bar, int semitones) {
     });
 }
 
+void pattern_transpose(Context& c, int semitones) {
+    const bool kit = c.track().engine == EngineKind::Sampler;
+    const unsigned t = c.ui.track, p = c.track().pattern;
+    c.edit_pattern(t, p, "Transpose", [&] {
+        auto& pattern = c.pattern();
+        bool any = false;
+        for (auto& e : pattern.events) {
+            if (kit) e.pitch = int8_t(std::clamp(int(e.pitch) + semitones, -64, 63));
+            else e.key = uint8_t(std::clamp(int(e.key) + semitones, 0, 127));
+            any = true;
+        }
+        if (!any) return;
+        std::stable_sort(pattern.events.begin(), pattern.events.end(), [](const Event& a, const Event& b) {
+            return a.tick != b.tick ? a.tick < b.tick : a.key < b.key;
+        });
+        c.sync_pattern(t, p);
+    });
+}
+
 void bar_nudge(Context& c, unsigned bar, int ticks) {
     const int length = std::max<int>(int(c.pattern().length), 1);
     each_note(c, bar, "Nudge bar", [&](Event& e) { e.tick = uint32_t(((int(e.tick) + ticks) % length + length) % length); });

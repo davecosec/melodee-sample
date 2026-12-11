@@ -2959,21 +2959,29 @@ void Context::half_length() {
     notice(ui::Icon::Pattern, "Half Seq");
 }
 
-void Context::half_speed() {
-    edit_pattern(ui.track, track().pattern, "Half Speed", [&] { scale_notes(true); });
+void Context::half_speed(bool resize) {
+    if (resize && pattern().length * 2 > project.max_length(track().pattern)) { notice(ui::Icon::Pattern, std::to_string(max_bars) + " bars max"); return; }
+    edit_pattern(ui.track, track().pattern, "Half Speed", [&] { scale_notes(true, resize); });
     notice(ui::Icon::Pattern, "Half Speed");
 }
 
-void Context::double_speed() {
-    edit_pattern(ui.track, track().pattern, "Double Speed", [&] { scale_notes(false); });
+void Context::double_speed(bool resize) {
+    edit_pattern(ui.track, track().pattern, "Double Speed", [&] { scale_notes(false, resize); });
     notice(ui::Icon::Pattern, "Double Speed");
 }
 
 // Every note (and its motion) twice as far from the start and twice as long,
 // or half; the pattern keeps its length, and what falls past its end goes.
-void Context::scale_notes(bool slower) {
+// `resize`: the length twice (first, so nothing falls past it) or half (after).
+void Context::scale_notes(bool slower, bool resize) {
     auto& p = pattern();
+    if (resize) {
+        stop_growing(ui.track, track().pattern);
+        p.free = false; // a length set by hand
+        if (slower) { p.cut(p.length); p.length *= 2; } // nothing hidden past the end comes back
+    }
     scale_pattern(p, slower); // its motion with the notes
+    if (resize && !slower) half_pattern(p);
     sync_pattern(ui.track, track().pattern);
 }
 
