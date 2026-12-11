@@ -6659,11 +6659,16 @@ void midi_tracks() {
     {
         Settings set; Track track;
         CHECK(std::string(midi_row_name(PanicRow)) == "MIDI panic" && PanicRow + 1 == ResetRow);
-        // Step 8: the page lists neither the takeover rows (Settings > KNOBS) nor Reset (Settings > SYSTEM); the rows stay.
-        CHECK(midi_rows_shown == 26 && midi_shown_row(midi_rows_shown - 1) == PanicRow && midi_shown_row(0) == MidiPortRow);
-        for (unsigned row : {unsigned(KnobTakeoverRow), unsigned(KnobFxTakeoverRow), unsigned(FaderTakeoverRow), unsigned(ResetRow)}) CHECK(!midi_row_shown(row));
-        for (unsigned n = 0; n < midi_rows_shown; ++n) CHECK(midi_row_shown(midi_shown_row(n)) && midi_shown_index(midi_shown_row(n)) == n);
-        CHECK(midi_shown_index(FaderTakeoverRow) == midi_shown_index(CvDivisionRow)); // a row not listed: the one before it
+        // Step 8: the explicit list leaves out the takeover rows (Settings > KNOBS), Reset (Settings > SYSTEM) and the
+        // old Looper CC rows (the Looper's own page); MIDI test and Looper MIDI are listed.
+        CHECK(midi_config_row_count() == 27 && midi_config_row(midi_config_row_count() - 1) == PanicRow && midi_config_row(0) == MidiPortRow);
+        CHECK(midi_config_row(1) == MidiTestRow);
+        for (unsigned row : {unsigned(KnobTakeoverRow), unsigned(KnobFxTakeoverRow), unsigned(FaderTakeoverRow), unsigned(ResetRow),
+                             unsigned(LoopCcRow), unsigned(PunchCcRow), unsigned(UnitCcRow), unsigned(Loop1CcRow)}) {
+            bool listed = false;
+            for (unsigned n = 0; n < midi_config_row_count(); ++n) listed = listed || midi_config_row(n) == row;
+            CHECK(!listed);
+        }
         MidiConfig before = set.midi;
         midi_row_step(set, track, PanicRow, 1);
         CHECK(set.midi == before && midi_row_value(set, track, PanicRow).empty());
