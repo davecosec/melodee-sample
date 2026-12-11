@@ -311,7 +311,7 @@ bool MoveLayer::wheel_job(Job job, const Use& u, const Where& w, uint32_t now) {
         if (!shift_down) button(int(B::Shift), false, now);
         return true;
     case J::ChopAmount: pot(2, true, u.delta, false, now); return true;
-    case J::ToPads: tap_unshifted(int(B::TopRight), now); return true; // TO PADS
+    case J::ToPads: look(now, [](Context& c) { chop_to_pads_sheet(c); }); return true; // TO PADS' sheet (B3 tapped lays them at once)
     case J::KnobFxAll:
         if (!shift_down) button(int(B::Shift), true, now);
         tap(int(B::TopMiddle), now);
@@ -345,7 +345,12 @@ bool MoveLayer::key_job(Job job, const Use& u, const Where& w, uint32_t now) {
     switch (job) {
     case J::PlayStop: case J::PlaySong: {
         bool playing = false;
-        look(now, [&](Context& c) { playing = c.host.playing(); });
+        look(now, [&](Context& c) {
+            playing = c.host.playing();
+            // A clip placed leaves the cursor at its end (pages/song_page.cpp): at or past the song's end, Play
+            // plays the song from its first bar, as a song played to its end goes on from there.
+            if (!playing && job == J::PlaySong && c.ui.song_cursor >= std::max(c.project.song.length(), 1u)) { c.ui.song_cursor = 0; c.ui.song_view = 0; }
+        });
         tap_unshifted(int(playing ? B::Stop : B::Play), now);
         return true;
     }
