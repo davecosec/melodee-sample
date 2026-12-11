@@ -34,21 +34,9 @@ enum MidiRow : uint8_t {
     MidiRows
 };
 
-// The rows MIDI Config lists (step 8): the takeover rows live in Settings > KNOBS alone, Reset factory settings in
-// Settings > SYSTEM. The enum keeps them, for the settings they set and the stock profile's own MIDI Config.
-inline bool midi_row_shown(unsigned row) { return row < MidiRows && !(row >= KnobTakeoverRow && row <= FaderTakeoverRow) && row != ResetRow; }
-constexpr unsigned midi_rows_shown = MidiRows - 4;
-// The listed row `n` places down, and a row's place in the list (a row not listed: the one listed before it).
-inline unsigned midi_shown_row(unsigned n) {
-    for (unsigned row = 0, k = 0; row < MidiRows; ++row)
-        if (midi_row_shown(row) && k++ == n) return row;
-    return PanicRow;
-}
-inline unsigned midi_shown_index(unsigned row) {
-    unsigned k = 0;
-    for (unsigned r = 0; r < MidiRows && r <= row; ++r) k += midi_row_shown(r);
-    return k ? k - 1 : 0;
-}
+// The rows MIDI Config lists are midi_config_rows.cpp's: the takeover rows live in Settings > KNOBS alone, Reset
+// factory settings in Settings > SYSTEM, and the old Looper CC rows are in the Looper's own page. The enum keeps them,
+// for the settings they set and the stock profile's own MIDI Config.
 // A pedal's rows: six a pedal (CC, channel, then the job of tap, double tap, hold and tap then hold).
 inline bool unit_pedal_row(unsigned row) { return row >= UnitCcRow && row <= UnitTapHoldRow; }
 inline bool loop_pedal_row(unsigned row) { return row >= Loop1CcRow && row <= Loop4TapHoldRow; }
