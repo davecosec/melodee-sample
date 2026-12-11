@@ -5208,6 +5208,17 @@ unsigned move_navigation() {
     check(ui().page == PageId::Overview, "Shift + Step 1: the Overview");
     check(store->overview_in_use(), "the Overview opened: in use");
     shell.console(now, [](Context& c) { c.store = nullptr; });
+    { // Only the Overview's own requests mark it in use: a claimed pad, a copy onto a pad; a plain copy, a rename or a
+      // removal (the MPC's Project list) do not.
+        auto plain = std::make_unique<ProjectStore>();
+        plain->duplicate("/nowhere/A.mldp"); plain->rename("/nowhere/A.mldp", "B"); plain->remove("/nowhere/B.mldp");
+        check(!plain->overview_in_use(), "a copy, a rename, a removal: the Overview not in use");
+        plain->claim_pad("/nowhere/A.mldp", 2);
+        check(plain->overview_in_use(), "a pad claimed: in use");
+        auto copied = std::make_unique<ProjectStore>();
+        copied->duplicate("/nowhere/A.mldp", 3);
+        check(copied->overview_in_use(), "a copy onto a pad: in use");
+    }
     shifted([&] { tap_step(0); });
     check(ui().page != PageId::Overview, "Shift + Step 1 again: closed");
     shifted([&] { tap_step(0); });
