@@ -96,6 +96,10 @@ private:
     void publish_direct(const Context& c, const bindings::Where& w);
     void edit(uint32_t now, const std::function<void(Context&)>& job);
     void look(uint32_t now, const std::function<void(Context&)>& job); // the same, nothing kept for undo
+    // The same as one undo step of the selected track's pattern (shell/undo_scope.h pattern_scope()), whatever page is
+    // in view: a held step's edits; inside a step's hold (step_hold below) part of it.
+    void edit_steps(uint32_t now, const std::function<void(Context&)>& job);
+    static constexpr unsigned step_hold = 0x100; // Context::hold's pad for a Move step held (+ the step): one undo step
 
     Shell& shell;
     bindings::Gestures gestures;

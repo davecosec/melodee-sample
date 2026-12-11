@@ -98,6 +98,8 @@ constexpr uint16_t none = 0, shift = 1 << 0, track = 1 << 1, step = 1 << 2, pad 
     X(ToggleStep) X(ClearStep) X(StepVelocity) X(StepLength) X(StepLengthTo) X(TransposeStep) X(TransposeStepOctave) \
     X(NudgeStep) X(NudgeStepFine) X(NudgeStepWhole) X(StepMotion) X(SelectBar) X(LoopRange) X(OneBarLoop) \
     X(BarLength) X(BarVelocity) X(TransposeBar) X(NudgeBar) X(CopyStep) X(CopyBar) X(ClearBar) X(PlayFromPart) \
+    X(TransposeBarOctave) X(NudgeBarFine) X(NudgeBarWhole) X(EraseStep) X(HalfLength) X(DoubleLength) X(HalfSpeed) \
+    X(DoubleSpeed) X(TransposePattern) X(TransposePatternOctave) X(RepeatRate) X(ClosePadGap) X(SplitSlice) \
     X(TypeDigit) X(PickTrack) \
     X(Projects) X(Setup) X(Workflow) X(Mixer) X(Tempo) X(Metronome) X(Groove) X(SixteenPitches) X(KeysAndScales) \
     X(FullVelocity) X(Repeat) X(Looper) X(Song) X(NewPattern) X(DoubleLoop) X(Quantize) \

@@ -200,7 +200,11 @@ void test_decisions() {
     const Job jobs[16] {Job::Projects, Job::Setup, Job::Workflow, Job::Mixer, Job::Tempo, Job::Metronome, Job::Groove, Job::SixteenPitches,
                         Job::KeysAndScales, Job::FullVelocity, Job::Repeat, Job::Looper, Job::Song, Job::NewPattern, Job::DoubleLoop, Job::Quantize};
     // Shift + Step 16 quantizes on a tap: held, a pad picks the one lane (the Move's 1.4.0).
-    for (int n = 0; n < 16; ++n) CHECK(resolve(kit, use_of(Control::Step, n == 15 ? Gesture::Tap : Gesture::Press, held::shift, n)) == jobs[n]);
+    // Shift + Step 11 too: held, the wheel turns the rate (Repeat's and the arp's, one rate).
+    for (int n = 0; n < 16; ++n) CHECK(resolve(kit, use_of(Control::Step, n == 15 || n == 10 ? Gesture::Tap : Gesture::Press, held::shift, n)) == jobs[n]);
+    CHECK(resolve(kit, use_of(Control::Step, Gesture::Press, held::shift, 10)) == Job::Nothing);
+    CHECK(resolve(kit, use_of(Control::WheelTurn, Gesture::Turn, held::shift | held::step, 0, 10)) == Job::RepeatRate);
+    CHECK(resolve(kit, use_of(Control::WheelTurn, Gesture::Turn, held::shift | held::step, 0, 9)) == Job::Nothing);
     CHECK(resolve(kit, use_of(Control::Play, Gesture::Press, held::shift)) == Job::Restart);
     CHECK(resolve(kit, use_of(Control::Play)) == Job::PlayStop);
     // Shift held: nothing on the screen but the steps (the Shift card was dropped).
@@ -230,6 +234,34 @@ void test_decisions() {
     CHECK(resolve({Screen::ToPads, Track::Kit}, use_of(Control::Pad)) == Job::PlaySlice);
     CHECK(resolve({Screen::Chop, Track::Kit}, use_of(Control::WheelTurn, Gesture::Turn)) == Job::ChopAmount);
     CHECK(resolve({Screen::Chop, Track::Kit}, use_of(Control::Back)) == Job::LeaveChop);
+    // Loop held is the whole pattern (2026-12-11), on Play and in Loop Mode: Left halves, Right doubles, Shift + Left /
+    // Right the speed, Plus / Minus transposes (tapped a semitone, held an octave); Plus alone pressed does nothing then.
+    const Where loop {Screen::Loop, Track::Kit};
+    for (const Where& w : {kit, synth, loop}) {
+        CHECK(resolve(w, use_of(Control::Left, Gesture::Press, held::loop)) == Job::HalfLength);
+        CHECK(resolve(w, use_of(Control::Right, Gesture::Press, held::loop)) == Job::DoubleLength);
+        CHECK(resolve(w, use_of(Control::Left, Gesture::Press, held::shift | held::loop)) == Job::HalfSpeed);
+        CHECK(resolve(w, use_of(Control::Right, Gesture::Press, held::shift | held::loop)) == Job::DoubleSpeed);
+        CHECK(resolve(w, use_of(Control::Plus, Gesture::Tap, held::loop)) == Job::TransposePattern);
+        CHECK(resolve(w, use_of(Control::Minus, Gesture::Hold, held::loop)) == Job::TransposePatternOctave);
+        CHECK(resolve(w, use_of(Control::Plus, Gesture::Press, held::loop)) == Job::Nothing);
+    }
+    // Loop Mode's bar held: long Plus / Minus an octave, long Left / Right a whole step, Shift + Left / Right finely;
+    // never Play's step jobs.
+    CHECK(resolve(loop, use_of(Control::Plus, Gesture::Hold, held::step, 0, 2)) == Job::TransposeBarOctave);
+    CHECK(resolve(loop, use_of(Control::Left, Gesture::Hold, held::step, 0, 2)) == Job::NudgeBarWhole);
+    CHECK(resolve(loop, use_of(Control::Right, Gesture::Press, held::shift | held::step, 0, 2)) == Job::NudgeBarFine);
+    // Delete held + a step erases it; Copy held + Plus / Minus pages a kit's banks; Shift + Delete + a pad closes a gap.
+    CHECK(resolve(kit, use_of(Control::Step, Gesture::Press, held::del, 4)) == Job::EraseStep);
+    CHECK(resolve(loop, use_of(Control::Step, Gesture::Press, held::del, 4)) == Job::ClearBar);
+    CHECK(resolve(kit, use_of(Control::Plus, Gesture::Press, held::copy)) == Job::PadBank);
+    CHECK(resolve(kit, use_of(Control::Pad, Gesture::Press, held::shift | held::del, 3)) == Job::ClosePadGap);
+    CHECK(resolve(kit, use_of(Control::Pad, Gesture::Press, held::del, 3)) == Job::ClearPad);
+    // Chop: Shift + a pad splits its slice, quiet; a list's Shift + push is the list's, never Play's Shift + push.
+    CHECK(resolve({Screen::Chop, Track::Kit}, use_of(Control::Pad, Gesture::Press, held::shift, 20)) == Job::SplitSlice);
+    CHECK(!pad_sounds({Screen::Chop, Track::Kit}, held::shift, 20));
+    CHECK(resolve({Screen::List, Track::Kit}, use_of(Control::WheelPush, Gesture::Press, held::shift)) == Job::ListPush);
+    CHECK(resolve({Screen::List, Track::Synth}, use_of(Control::WheelPush, Gesture::Press, held::shift)) == Job::ListPush);
     // Shift + Step 16 held + a pad quantizes it; another step held, nothing.
     CHECK(resolve(kit, use_of(Control::Pad, Gesture::Press, held::shift | held::step, 3, 15)) == Job::QuantizePad);
     CHECK(resolve(kit, use_of(Control::Pad, Gesture::Press, held::shift | held::step, 3, 14)) == Job::Nothing);

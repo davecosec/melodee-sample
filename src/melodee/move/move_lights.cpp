@@ -63,7 +63,7 @@ bool shift_job_on(const LightScene& s, Job job) {
 // ---------------------------------------------------------------- pads
 
 // A kit's 32: two banks side by side (the bank in view on the left), each pad dim in its colour, bright while it
-// sounds or is held, the last one white, a muted one dark grey, an empty one off.
+// sounds, white while held, the last one bright in its colour, a muted one dark grey, an empty one off.
 MoveRgb kit_pad_light(const LightScene& s, unsigned physical, uint32_t sounding_pads) {
     const auto& c = s.c;
     const auto& t = c.project.tracks[c.ui.track % track_count];
@@ -76,7 +76,7 @@ MoveRgb kit_pad_light(const LightScene& s, unsigned physical, uint32_t sounding_
     if (held) return sh::white;
     const uint32_t own = sound.colour ? sound.colour : ui::track_shades[ui::track_slot(c.ui.track)][0];
     if (sounding_pads >> (shell % 32) & 1) return MoveRgb::of(own);
-    if (t.last_pad == kit) return sh::light_grey; // the one in hand: Stage's subject
+    if (t.last_pad == kit) return MoveRgb::of(own); // the one in hand (Stage's subject): bright in its colour
     return MoveRgb::of(own, sh::dim);
 }
 

@@ -94,6 +94,15 @@ bool MoveLayer::rest_job(Job job, const Use& u, const Where& w, uint32_t now) {
     // ------------------------------------------------ Chop
     case J::SlicePage: look(now, [&](Context& c) { step_slice_page(c, way); }); return true;
     case J::PlayFromPart: look(now, [&](Context& c) { c.chop_play_part(unsigned(u.index) % 16); }); return true;
+    case J::SplitSlice: // Shift + a pad: that slice (of the 32 in view) selected and split in two, quiet
+        edit(now, [&](Context& c) {
+            auto& ui = c.ui;
+            const unsigned slice = ui.chop_slice / slice_page_pads * slice_page_pads + kit_pad(uint8_t(u.index));
+            if (slice >= ui.slices.count) return;
+            ui.chop_slice = uint8_t(slice);
+            chop_split(c);
+        });
+        return true;
 
     // ------------------------------------------------ PRINT: the patterns' banks of 32 (two of the MPC's sixteen)
     case J::PrintBank:
@@ -159,9 +168,16 @@ bool MoveLayer::rest_job(Job job, const Use& u, const Where& w, uint32_t now) {
 
     // ------------------------------------------------ the Device View
     case J::Focus: look(now, [&](Context& c) { device_focus(c, u.delta); }); return true;
-    case J::Page: // Shift + the wheel: Stage's pages; on the Looper, LOOPS and MIX
+    case J::Page: // Shift + the wheel: Stage's pages; on the Looper, LOOPS and MIX; on a SEQ editor, the next editor
         look(now, [&](Context& c) {
+            static const PageId editors[] {PageId::StepEdit, PageId::Roll, PageId::Motion, PageId::ModPage};
+            int at = -1;
+            for (int n = 0; n < 4; ++n) if (c.ui.page == editors[n]) at = n;
             if (w.screen == Screen::Looper) c.ui.looper_view = u.delta > 0 ? 1 : 0;
+            else if (at >= 0) {
+                const int to = std::clamp(at + (u.delta > 0 ? 1 : u.delta < 0 ? -1 : 0), 0, 3);
+                if (to != at) c.open(editors[to]);
+            }
             else device_page(c, u.delta);
         });
         return true;

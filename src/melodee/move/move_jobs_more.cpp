@@ -3,6 +3,7 @@
 // The Move layer's jobs, second part (melodee/move/move_layer.h): a held step's edits, Session's patterns, the
 // Looper, Song and PRINT, on melodee-sample's shell as docs/MOVE_CONTROLS.md says them.
 #include "melodee/move/move_layer.h"
+#include "melodee/engine/arp.h"
 #include "melodee/engine/command.h"
 #include "melodee/pages/pages.h"
 #include "melodee/shell/bar_jobs.h"
@@ -11,11 +12,13 @@
 #include "melodee/shell/looper_jobs.h"
 #include "melodee/shell/mute_mode.h"
 #include "melodee/shell/note_copy.h"
+#include "melodee/shell/pad_bank.h"
 #include "melodee/shell/pads_in_view.h"
 #include "melodee/shell/shell.h"
 #include "melodee/shell/session_grid.h"
 #include "melodee/shell/step_lane.h"
 #include "melodee/model/sampler.h"
+#include "melodee/model/slice_banks.h"
 #include "melodee/model/scales.h"
 #include "runtime/app.h"
 #include <algorithm>
@@ -56,19 +59,24 @@ int looper_mpc_pad(int physical) {
 } // namespace
 
 bool MoveLayer::more_job(Job job, const Use& u, const Where& w, uint32_t now) {
+    auto unfill = [&] { // a Loop-held job: a Fill Loop held began ends
+        if (!filling) return;
+        filling = false;
+        look(now, [](Context& c) { c.fill(false); });
+    };
     switch (job) {
     // ------------------------------------------------ a held step
     case J::StepVelocity:
-        edit(now, [&](Context& c) { held_step_notes(c, [&](Event& e) { e.velocity = uint8_t(std::clamp(int(e.velocity) + u.delta, 1, 127)); }); });
+        edit_steps(now, [&](Context& c) { held_step_notes(c, [&](Event& e) { e.velocity = uint8_t(std::clamp(int(e.velocity) + u.delta, 1, 127)); }); });
         return true;
     case J::StepLength:
-        edit(now, [&](Context& c) {
+        edit_steps(now, [&](Context& c) {
             const int tenth = std::max<int>(int(c.pattern().q()) / 10, 1);
             held_step_notes(c, [&](Event& e) { e.length = uint32_t(std::max<int>(int(e.length) + u.delta * tenth, tenth)); });
         });
         return true;
     case J::StepLengthTo: // the held step's notes up to this step
-        edit(now, [&](Context& c) {
+        edit_steps(now, [&](Context& c) {
             if (c.ui.held_step < 0) return;
             const unsigned to = (unsigned(c.ui.held_step) / 16) * 16 + unsigned(u.index) % 16;
             if (to < unsigned(c.ui.held_step)) return;
@@ -78,7 +86,7 @@ bool MoveLayer::more_job(Job job, const Use& u, const Where& w, uint32_t now) {
         return true;
     case J::TransposeStep: case J::TransposeStepOctave: {
         const int by = (u.control == Control::Minus ? -1 : 1) * (job == J::TransposeStepOctave ? 12 : 1);
-        edit(now, [&](Context& c) {
+        edit_steps(now, [&](Context& c) {
             const bool kit = c.track().engine == EngineKind::Sampler;
             held_step_notes(c, [&](Event& e) {
                 if (kit) e.pitch = int8_t(std::clamp(int(e.pitch) + by, -64, 63));
@@ -89,7 +97,7 @@ bool MoveLayer::more_job(Job job, const Use& u, const Where& w, uint32_t now) {
     }
     case J::NudgeStep: case J::NudgeStepFine: case J::NudgeStepWhole: {
         const int way = u.control == Control::Left ? -1 : 1;
-        edit(now, [&](Context& c) {
+        edit_steps(now, [&](Context& c) {
             const int q = int(c.pattern().q());
             const int by = way * (job == J::NudgeStepWhole ? q : job == J::NudgeStepFine ? std::max(q / 100, 1) : std::max(q / 10, 1));
             const int length = int(c.pattern().length);
@@ -97,22 +105,25 @@ bool MoveLayer::more_job(Job job, const Use& u, const Where& w, uint32_t now) {
         });
         return true;
     }
-    case J::NoteOnStep: // step held + a kit pad: that pad's note on the step, or off
-        edit(now, [&](Context& c) {
-            if (c.ui.held_step < 0 || c.track().engine != EngineKind::Sampler) return;
+    case J::NoteOnStep: // step held + a pad: that pad's note (a kit's pad, a note track's note) on the step, or off
+        edit_steps(now, [&](Context& c) {
             auto& t = c.track();
-            const unsigned kit = view_kit_pad(t, c.ui, kit_pad(uint8_t(u.index)));
+            if (c.ui.held_step < 0 || !t.used()) return;
+            int key = -1;
+            if (t.engine == EngineKind::Sampler) key = int(sampler_first_note + view_kit_pad(t, c.ui, kit_pad(uint8_t(u.index))));
+            else key = shifted_pad_note(c.project, t, kit_pad(uint8_t(u.index)), c.ui.pad_shift).key;
+            if (key < 0 || key > 255) return;
             auto& p = c.pattern();
             const unsigned st = unsigned(c.ui.held_step);
-            if (step_velocity(p, st, int(kit))) clear_lane(p, st, int(kit));
-            else add_lane_note(p, st, uint8_t(kit), 100);
+            if (step_velocity(p, st, key)) clear_lane(p, st, key);
+            else if (!add_lane_note(p, st, uint8_t(key), 100)) { c.notice(ui::Icon::Pattern, "Pattern full"); return; }
             c.sync_pattern(c.ui.track, t.pattern);
             c.ui.held_edited = true;
         });
         return true;
     case J::CopyStep: // Copy held: the first step the source, the next the copy
         if (copy_step < 0) { copy_step = u.index; return true; }
-        edit(now, [&](Context& c) {
+        edit_steps(now, [&](Context& c) {
             const unsigned bar = (std::max<int>(c.ui.step_cursor, 0) / 16) * 16;
             auto& p = c.pattern();
             if (copy_step_notes(p, bar + unsigned(copy_step), bar + unsigned(u.index) % 16, steps_lane(c.track())))
@@ -135,15 +146,18 @@ bool MoveLayer::more_job(Job job, const Use& u, const Where& w, uint32_t now) {
         edit(now, [&](Context& c) { if (u.held_step >= 0) bar_loop(c, unsigned(u.held_step), unsigned(u.index)); });
         return true;
     case J::OneBarLoop: edit(now, [&](Context& c) { bar_loop(c, unsigned(u.index), unsigned(u.index)); }); return true;
-    case J::BarLength: case J::BarVelocity: case J::TransposeBar: case J::NudgeBar: {
+    case J::BarLength: case J::BarVelocity: case J::TransposeBar: case J::NudgeBar:
+    case J::TransposeBarOctave: case J::NudgeBarFine: case J::NudgeBarWhole: {
         const int held = u.held_step >= 0 ? u.held_step : -1;
         if (held < 0) return true;
         edit(now, [&](Context& c) {
             const unsigned bar = unsigned(held);
+            const int way = u.control == Control::Minus || u.control == Control::Left ? -1 : 1;
+            const int q = int(c.pattern().q());
             if (job == J::BarLength) bar_length(c, bar, u.delta);
             else if (job == J::BarVelocity) bar_velocity(c, bar, u.delta);
-            else if (job == J::TransposeBar) bar_transpose(c, bar, u.control == Control::Minus ? -1 : 1);
-            else bar_nudge(c, bar, (u.control == Control::Left ? -1 : 1) * std::max<int>(int(c.pattern().q()) / 10, 1));
+            else if (job == J::TransposeBar || job == J::TransposeBarOctave) bar_transpose(c, bar, way * (job == J::TransposeBarOctave ? 12 : 1));
+            else bar_nudge(c, bar, way * (job == J::NudgeBarWhole ? q : job == J::NudgeBarFine ? std::max(q / 100, 1) : std::max(q / 10, 1)));
         });
         return true;
     }
@@ -356,14 +370,54 @@ bool MoveLayer::more_job(Job job, const Use& u, const Where& w, uint32_t now) {
     case J::RecordPadUp: // a Sampling pad held past a tap: the take ends as it is let go
         if (!u.tap) look(now, [](Context& c) { if (c.ui.page == PageId::Record) c.send(Command {Command::Type::RecordStop}); });
         return true;
-    case J::RemoveCut: { // Delete + a Chop pad: its slice's cut out
+    case J::RemoveCut: { // Delete + a Chop pad: its slice's cut out, any of the 32 in view (the right bank's as chop_pad())
         const unsigned pad = kit_pad(uint8_t(u.index));
-        if (pad >= 16) return false;
-        button(int(B::Erase), true, now); mpc_pad(pad, true, 100, now); mpc_pad(pad, false, 0, now); button(int(B::Erase), false, now);
+        bool there = true;
+        look(now, [&](Context& c) {
+            auto& ui = c.ui;
+            const unsigned slice = ui.chop_slice / slice_page_pads * slice_page_pads + pad;
+            if (slice >= ui.slices.count) { there = pad < 16; return; }
+            if (slice_bank(slice) != slice_bank(ui.chop_slice)) ui.chop_slice = uint8_t(slice_bank(slice) * 16);
+        });
+        if (!there) return true;
+        button(int(B::Erase), true, now); mpc_pad(pad % 16, true, 100, now); mpc_pad(pad % 16, false, 0, now); button(int(B::Erase), false, now);
         return true;
     }
     case J::DeleteFile: tap_unshifted(int(B::Erase), now); return true; // asks, as the MPC's Erase on Samples
+    // ------------------------------------------------ Loop held: the whole pattern (it ends a Fill Loop held began)
+    case J::HalfLength: case J::DoubleLength: case J::HalfSpeed: case J::DoubleSpeed: case J::TransposePattern:
+    case J::TransposePatternOctave: {
+        unfill();
+        const int way = u.control == Control::Minus ? -1 : 1;
+        edit(now, [&](Context& c) {
+            switch (job) {
+            case J::HalfLength: c.half_length(); break;
+            case J::DoubleLength: c.double_length(); break;
+            case J::HalfSpeed: c.half_speed(true); break;
+            case J::DoubleSpeed: c.double_speed(true); break;
+            default: {
+                const int by = way * (job == J::TransposePatternOctave ? 12 : 1);
+                pattern_transpose(c, by);
+                c.notice(ui::Icon::Pattern, std::string("Transpose ") + (by > 0 ? "+" : "") + std::to_string(by));
+                break;
+            }
+            }
+        });
+        return true;
+    }
+    case J::RepeatRate: // Shift + Step 11 held + the wheel: Repeat's rate and the arp's, one rate
+        edit(now, [&](Context& c) {
+            auto& t = c.track();
+            const uint8_t rate = uint8_t(std::clamp(int(t.repeat_rate) + (u.delta > 0 ? 1 : u.delta < 0 ? -1 : 0), 0, int(arp_rates) - 1));
+            t.repeat_rate = t.arp_rate = rate;
+            c.send({Command::Type::Repeat, c.ui.track, 0, 2, int16_t(rate)});
+            c.send({Command::Type::Arp, c.ui.track, 0, 2, int16_t(rate)});
+            c.dirty = true;
+            c.notice(ui::Icon::Clock, std::string("Rate ") + arp_rate_name(rate));
+        });
+        return true;
     case J::LoopLength: case J::LoopLengthFine:
+        unfill();
         edit(now, [&](Context& c) {
             auto& p = c.pattern();
             const int unit = job == J::LoopLength ? int(c.project.bar_ticks()) : int(p.q());

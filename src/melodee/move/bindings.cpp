@@ -54,9 +54,11 @@ std::vector<Binding> make_table() {
         {"Copy held + Pad (Session)", S::Session, T::Any, H::copy, C::Pad, G::Press, J::CopyPattern, St::Done},
         {"Copy held + Pad (Overview)", S::Overview, T::Any, H::copy, C::Pad, G::Press, J::CopyProject, St::Done},
         {"Delete held + Pad (Play, kit)", S::Play, T::Kit, H::del, C::Pad, G::Press, J::ClearPad, St::Done},
+        {"Shift + Delete held + Pad (Play, kit)", S::Play, T::Kit, H::shift | H::del, C::Pad, G::Press, J::ClosePadGap, St::Done},
         {"Delete held + Pad (Session)", S::Session, T::Any, H::del, C::Pad, G::Press, J::DeletePattern, St::Done},
         {"Delete held + Pad (Overview)", S::Overview, T::Any, H::del, C::Pad, G::Press, J::DeleteProject, St::Done},
         {"Delete held + Pad (Chop)", S::Chop, T::Any, H::del, C::Pad, G::Press, J::RemoveCut, St::Done},
+        {"Shift + Pad (Chop)", S::Chop, T::Any, H::shift, C::Pad, G::Press, J::SplitSlice, St::Done},
         {"Mute held + Pad (Play, kit)", S::Play, T::Kit, H::mute, C::Pad, G::Press, J::MutePad, St::Done},
         {"Shift + Mute held + Pad (Play, kit)", S::Play, T::Kit, H::shift | H::mute, C::Pad, G::Press, J::SoloPad, St::Done},
         {"Pad (Knob FX, kit)", S::KnobFx, T::Kit, H::none, C::Pad, G::Press, J::KnobFxPad, St::Done},
@@ -70,6 +72,7 @@ std::vector<Binding> make_table() {
         // Steps
         {"Step (Play)", S::Play, T::Any, H::none, C::Step, G::Press, J::ToggleStep, St::Done}, // an empty step's note at once: held, its knobs lock it
         {"Step let go (Play)", S::Play, T::Any, H::none, C::Step, G::Release, J::ClearStep, St::Done}, // a tap on a step with notes clears them
+        {"Delete held + Step", S::Play, T::Any, H::del, C::Step, G::Press, J::EraseStep, St::Done},
         {"Step held + Volume knob", S::Play, T::Any, H::step, C::Volume, G::Turn, J::StepVelocity, St::Done},
         {"Step held + Wheel turn", S::Play, T::Any, H::step, C::WheelTurn, G::Turn, J::StepLength, St::Done},
         {"Step held + Step", S::Play, T::Any, H::step, C::Step, G::Press, J::StepLengthTo, St::Done},
@@ -94,6 +97,12 @@ std::vector<Binding> make_table() {
         {"Step held + Plus or Minus (Loop)", S::Loop, T::Any, H::step, C::Minus, G::Tap, J::TransposeBar, St::Done},
         {"Step held + Left or Right (Loop)", S::Loop, T::Any, H::step, C::Left, G::Tap, J::NudgeBar, St::Done},
         {"Step held + Left or Right (Loop)", S::Loop, T::Any, H::step, C::Right, G::Tap, J::NudgeBar, St::Done},
+        {"Step held + long Plus or Minus (Loop)", S::Loop, T::Any, H::step, C::Plus, G::Hold, J::TransposeBarOctave, St::Done},
+        {"Step held + long Plus or Minus (Loop)", S::Loop, T::Any, H::step, C::Minus, G::Hold, J::TransposeBarOctave, St::Done},
+        {"Shift + Step held + Left or Right (Loop)", S::Loop, T::Any, H::shift | H::step, C::Left, G::Press, J::NudgeBarFine, St::Done},
+        {"Shift + Step held + Left or Right (Loop)", S::Loop, T::Any, H::shift | H::step, C::Right, G::Press, J::NudgeBarFine, St::Done},
+        {"Step held + long Left or Right (Loop)", S::Loop, T::Any, H::step, C::Left, G::Hold, J::NudgeBarWhole, St::Done},
+        {"Step held + long Left or Right (Loop)", S::Loop, T::Any, H::step, C::Right, G::Hold, J::NudgeBarWhole, St::Done},
         {"Copy held + Step", S::Play, T::Any, H::copy, C::Step, G::Press, J::CopyStep, St::Done},
         {"Copy held + Step (Loop)", S::Loop, T::Any, H::copy, C::Step, G::Press, J::CopyBar, St::Done},
         {"Delete held + Step (Loop)", S::Loop, T::Any, H::del, C::Step, G::Press, J::ClearBar, St::Done},
@@ -119,7 +128,8 @@ std::vector<Binding> make_table() {
         {"Shift + Step 8", S::Any, T::Any, H::shift, C::Step, G::Press, J::SixteenPitches, St::Done, "", step(8)},
         {"Shift + Step 9", S::Any, T::Any, H::shift, C::Step, G::Press, J::KeysAndScales, St::Done, "", step(9)},
         {"Shift + Step 10", S::Any, T::Any, H::shift, C::Step, G::Press, J::FullVelocity, St::Done, "", step(10)},
-        {"Shift + Step 11", S::Any, T::Any, H::shift, C::Step, G::Press, J::Repeat, St::Done, "", step(11)},
+        {"Shift + Step 11", S::Any, T::Any, H::shift, C::Step, G::Tap, J::Repeat, St::Done, "", step(11)}, // a tap: held, the wheel the rate
+        {"Shift + Step 11 held + Wheel turn", S::Any, T::Any, H::shift | H::step, C::WheelTurn, G::Turn, J::RepeatRate, St::Done, "", 0, 10},
         {"Shift + Step 12", S::Any, T::Any, H::shift, C::Step, G::Press, J::Looper, St::Done, "", step(12)},
         {"Shift + Step 13", S::Any, T::Any, H::shift, C::Step, G::Press, J::Song, St::Done, song, step(13)},
         {"Shift + Step 14", S::Any, T::Any, H::shift, C::Step, G::Press, J::NewPattern, St::Done, "", step(14)},
@@ -182,6 +192,7 @@ std::vector<Binding> make_table() {
         {"Shift held (Browser)", S::Browser, T::Any, H::none, C::Shift, G::Hold, J::BrowserOptions, St::Done},
         {"Wheel turn (list)", S::List, T::Any, H::none, C::WheelTurn, G::Turn, J::ListTurn, St::Done},
         {"Shift + Wheel turn (list)", S::List, T::Any, H::shift, C::WheelTurn, G::Turn, J::ListTurnFine, St::Done},
+        {"Shift + Wheel push (list)", S::List, T::Any, H::shift, C::WheelPush, G::Press, J::ListPush, St::Done}, // never Play's below
         {"Wheel push (list)", S::List, T::Any, H::none, C::WheelPush, G::Press, J::ListPush, St::Done},
         {"Pad held + Wheel push (list)", S::List, T::Any, H::pad, C::WheelPush, G::Press, J::ListPush, St::Done},
         {"Wheel push (Tracks)", S::Tracks, T::Any, H::none, C::WheelPush, G::Press, J::ListPush, St::Done}, // a track's question: yes
@@ -258,6 +269,8 @@ std::vector<Binding> make_table() {
         {"Plus or Minus (Play, synth)", S::Play, T::Synth, H::none, C::Minus, G::Press, J::Octave, St::Done},
         {"Plus or Minus (Play, kit)", S::Play, T::Kit, H::none, C::Plus, G::Press, J::PadBank, St::Done},
         {"Plus or Minus (Play, kit)", S::Play, T::Kit, H::none, C::Minus, G::Press, J::PadBank, St::Done},
+        {"Copy held + Plus or Minus (Play, kit)", S::Play, T::Kit, H::copy, C::Plus, G::Press, J::PadBank, St::Done}, // the pad to copy kept
+        {"Copy held + Plus or Minus (Play, kit)", S::Play, T::Kit, H::copy, C::Minus, G::Press, J::PadBank, St::Done},
         {"Plus or Minus (16 Pitches)", S::Play, T::Pitches, H::none, C::Plus, G::Press, J::PitchesOctave, St::Done},
         {"Plus or Minus (16 Pitches)", S::Play, T::Pitches, H::none, C::Minus, G::Press, J::PitchesOctave, St::Done},
         {"Shift + Plus or Minus (Play, synth)", S::Play, T::Synth, H::shift, C::Plus, G::Press, J::ScaleStep, St::Done},
@@ -272,6 +285,15 @@ std::vector<Binding> make_table() {
         {"Left or Right (Play)", S::Play, T::Any, H::none, C::Right, G::Press, J::Bar, St::Done},
         {"Shift + Left or Right", S::Play, T::Any, H::shift, C::Left, G::Press, J::Bar16, St::Done},
         {"Shift + Left or Right", S::Play, T::Any, H::shift, C::Right, G::Press, J::Bar16, St::Done},
+        // Loop held: the whole pattern (Play and Loop Mode)
+        {"Loop held + Left", S::Play, T::Any, H::loop, C::Left, G::Press, J::HalfLength, St::Done},
+        {"Loop held + Right", S::Play, T::Any, H::loop, C::Right, G::Press, J::DoubleLength, St::Done},
+        {"Shift + Loop held + Left or Right", S::Play, T::Any, H::shift | H::loop, C::Left, G::Press, J::HalfSpeed, St::Done},
+        {"Shift + Loop held + Left or Right", S::Play, T::Any, H::shift | H::loop, C::Right, G::Press, J::DoubleSpeed, St::Done},
+        {"Loop held + Plus or Minus", S::Play, T::Any, H::loop, C::Plus, G::Tap, J::TransposePattern, St::Done},
+        {"Loop held + Plus or Minus", S::Play, T::Any, H::loop, C::Minus, G::Tap, J::TransposePattern, St::Done},
+        {"Loop held + long Plus or Minus", S::Play, T::Any, H::loop, C::Plus, G::Hold, J::TransposePatternOctave, St::Done},
+        {"Loop held + long Plus or Minus", S::Play, T::Any, H::loop, C::Minus, G::Hold, J::TransposePatternOctave, St::Done},
         {"Left or Right (Session)", S::Session, T::Any, H::none, C::Left, G::Press, J::PatternPage, St::Done},
         {"Left or Right (Session)", S::Session, T::Any, H::none, C::Right, G::Press, J::PatternPage, St::Done},
         {"Left or Right (Chop)", S::Chop, T::Any, H::none, C::Left, G::Press, J::SliceStep, St::Done},

@@ -6,6 +6,7 @@
 #include "melodee/shell/screen_view.h"
 #include "melodee/shell/shell.h"
 #include "melodee/shell/undo_scope.h"
+#include "melodee/engine/command.h"
 #include "runtime/app.h"
 #include "surface/pads.h"
 #include <algorithm>
@@ -72,6 +73,19 @@ void MoveLayer::edit(uint32_t now, const std::function<void(Context&)>& job) {
         PageEdit step(c, B::WheelPush, false);
         job(c);
         step.finish();
+    });
+}
+
+void MoveLayer::edit_steps(uint32_t now, const std::function<void(Context&)>& job) {
+    if (!deliver) return;
+    shell.console(now, [&](Context& c) {
+        const UndoScope scope = pattern_scope(c.project, c.ui);
+        if (c.held(scope) || c.ui.recording) { job(c); return; } // the held step's (or a take's) step takes it in
+        c.close_gesture();
+        auto step = c.scope_edit(scope, scope_name(c.project, c.ui, scope));
+        const unsigned pushes = c.edits.pushes;
+        job(c);
+        if (step && c.edits.pushes == pushes && !c.ui.recording && c.finish_scope(*step)) { c.edits.push(std::move(*step)); c.dirty = true; }
     });
 }
 
@@ -188,6 +202,8 @@ void MoveLayer::input(const MoveInput& e, uint32_t now) {
         look(now, [](Context& c) { c.back(); });
     }
     for (const auto& u : gestures.feed(e, at(now))) use(u, now);
+    // A step let go: its hold (one undo step from its press, edits meanwhile with it) kept, if it changed anything.
+    if (e.kind == MoveInput::Kind::Step && !e.down) look(now, [&](Context& c) { c.close_hold(step_hold + e.index); });
     // What the pads do now, for the audio thread's next press; and this control taken.
     if (deliver) shell.view([&](const Context& c) { publish_direct(c, where_in(c)); return 0; });
     processed_ns.store(e.timestamp_ns, std::memory_order_release);
@@ -222,11 +238,45 @@ void MoveLayer::tick(uint32_t now) {
     for (const auto& u : gestures.tick(at(now))) use(u, now);
 }
 
+// Note Repeat and the arp on the Move (2026-12-11): one rate, and never both on. Whatever a job did to the selected
+// track's (a knob on ARP, Shift + Step 11, a page's own key), the other follows: a rate set is both rates, one turned
+// on turns the other off.
+namespace {
+struct ArpRepeat { int track = -1; bool arp = false, repeat = false; uint8_t arp_rate = 0, repeat_rate = 0; };
+ArpRepeat arp_repeat(const Context& c) {
+    const auto& t = c.project.tracks[c.ui.track % track_count];
+    return {int(c.ui.track % track_count), t.arp, t.repeat, t.arp_rate, t.repeat_rate};
+}
+void one_arp(Context& c, const ArpRepeat& was) {
+    const ArpRepeat is = arp_repeat(c);
+    if (is.track != was.track) return;
+    auto& t = c.track();
+    const uint8_t n = uint8_t(is.track);
+    if (is.repeat_rate != was.repeat_rate && is.arp_rate == was.arp_rate) {
+        t.arp_rate = t.repeat_rate;
+        c.send({Command::Type::Arp, n, 0, 2, int16_t(t.arp_rate)});
+    } else if (is.arp_rate != was.arp_rate && is.repeat_rate == was.repeat_rate) {
+        t.repeat_rate = t.arp_rate;
+        c.send({Command::Type::Repeat, n, 0, 2, int16_t(t.repeat_rate)});
+    }
+    if (is.arp && is.repeat) {
+        if (!was.arp) c.set_repeat(n, false);
+        else c.set_arp(n, false);
+    }
+}
+} // namespace
+
 void MoveLayer::use(const Use& u, uint32_t now) {
     const Where w = where(now);
     const Job job = resolve(w, u);
     if (job == Job::Nothing) return;
-    if (run(job, u, w, now)) {
+    // A pad only plays: the rest may turn Repeat or the arp on or set a rate.
+    const bool arp_watch = deliver && u.control != Control::Pad && u.control != Control::PadPressure;
+    ArpRepeat was;
+    if (arp_watch) shell.view([&](const Context& c) { was = arp_repeat(c); return 0; });
+    const bool done = run(job, u, w, now);
+    if (arp_watch) look(now, [&](Context& c) { one_arp(c, was); });
+    if (done) {
         last_done.store(uint16_t(job), std::memory_order_relaxed);
         // A press whose job is done: its let-go is no tap. Shift's own press only holds it (its Hold has jobs).
         if (u.gesture == Gesture::Press && u.control != Control::Pad && u.control != Control::Step && u.control != Control::Shift)

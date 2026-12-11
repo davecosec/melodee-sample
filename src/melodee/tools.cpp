@@ -18,6 +18,9 @@
 #include <juce_audio_processors_headless/juce_audio_processors_headless.h>
 #include "melodee/shell/zoom_view.h"
 #include "melodee/shell/device_view.h"
+#include "melodee/shell/options_sheet.h"
+#include "melodee/shell/pads_in_view.h"
+#include "melodee/engine/arp.h"
 #include "melodee/shell/workflow.h"
 #include "melodee/shell/input_rows.h"
 #include "melodee/shell/settings.h"
@@ -4954,6 +4957,222 @@ unsigned move_direct() {
     return failed;
 }
 
+// The Move's pattern, sequencing and sound jobs (the 2026-12-11 audit, builder A), pressed as the Move sends them:
+// Loop held the whole pattern, Loop Mode's long keys, Delete + a step, a held step one undo step, a note track's step
+// held + pad, Repeat and the arp one rate and never both on, Copy across a kit's banks, Delete and Shift + Delete on
+// kit pads, Mute + push on a kit's pad, the last pad's light, Chop's Shift + pad and its right bank's Delete, the
+// browser's STAR row, Fill stopped, the SEQ editors on Shift + the wheel and Shift + Loop again. The failures, counted.
+unsigned move_seq_jobs() {
+    auto owned_host = std::make_unique<EngineHost>();
+    auto& host = *owned_host;
+    auto owned_shell = std::make_unique<Shell>(host);
+    auto& shell = *owned_shell;
+    board_project(shell);
+    load_sound(shell.project().tracks[10], EngineKind::Sampler, 0); // a kit on track 11
+    move::MoveLayer layer(shell);
+    uint32_t now = 1000;
+    using M = move_surface::Button;
+    unsigned failed = 0, checks = 0;
+    auto check = [&](bool ok, const char* what) {
+        ++checks;
+        if (!ok) { std::printf("MOVE_JOBS failed: %s\n", what); ++failed; }
+    };
+    auto send = [&](MoveInput in) { in.timestamp_ns = uint64_t(now) * 1000000; layer.input(in, now); now += 20; layer.tick(now); };
+    auto key = [&](M b, bool down) { send(move_key(b, down)); };
+    auto press = [&](M b) { key(b, true); key(b, false); };
+    auto hold = [&](M b) { key(b, true); now += 500; layer.tick(now); key(b, false); }; // past a tap: its Hold
+    auto pad = [&](unsigned physical, bool down) {
+        MoveInput in; in.kind = MoveInput::Kind::Pad; in.index = uint8_t(physical); in.down = down; in.value = down ? 100 : 0;
+        send(in);
+    };
+    auto tap_pad = [&](unsigned physical) { pad(physical, true); pad(physical, false); };
+    auto step = [&](unsigned n, bool down) {
+        MoveInput in; in.kind = MoveInput::Kind::Step; in.index = uint8_t(n); in.down = down; in.value = down ? 100 : 0;
+        send(in);
+    };
+    auto tap_step = [&](unsigned n) { step(n, true); step(n, false); };
+    auto turn = [&](MoveInput::Kind kind, unsigned index, int delta) {
+        MoveInput in; in.kind = kind; in.index = uint8_t(index); in.delta = delta;
+        send(in);
+    };
+    auto shifted = [&](auto&& what) { now += 400; key(M::Shift, true); what(); key(M::Shift, false); }; // apart: no Shift lock
+    auto ui = [&] { UiState out; shell.console(now, [&](Context& c) { out = c.ui; }); return out; };
+    auto project = [&] { Project out; shell.console(now, [&](Context& c) { out = c.project; }); return out; };
+    auto pattern = [&] { Pattern out; shell.console(now, [&](Context& c) { out = c.pattern(); }); return out; };
+    auto shown = [&] { return std::string(ui().notice); };
+    auto undo = [&] { press(M::Undo); };
+    const unsigned slot = sample_slots - 1;
+    // The kit on track 11: pads A01, A03 and B01 with a sound (a free slot's length: the walk has no audio), notes on
+    // A01 at steps 1 and 5, a two-bar pattern.
+    auto kit_setup = [&] {
+        shell.console(now, [&](Context& c) {
+            c.open(PageId::Stage);
+            c.select_track(10);
+            c.ui.loop_mode = false;
+            c.project.samples.edit(slot).frames = 96000;
+            auto& t = c.track();
+            for (auto& p : t.pads) p.sample = no_sample;
+            for (unsigned n : {0u, 2u, 16u}) { t.pads[n].sample = uint16_t(slot); t.pads[n].colour = 0xff0000; t.set_pad_muted(n, false); }
+            t.last_pad = 0; t.bank = 0; c.ui.kit_rows = 0;
+            auto& p = c.pattern();
+            p.events.clear();
+            p.length = 2 * c.project.bar_ticks();
+            for (unsigned st : {0u, 4u}) { Event e; e.tick = st * p.q(); e.length = p.q(); e.key = uint8_t(sampler_first_note); p.add(e); }
+            c.sync_pattern(c.ui.track, t.pattern);
+        });
+    };
+
+    // Loop held + Left halves the pattern, + Right doubles it; Shift + Loop held + Left half speed (twice the length,
+    // every note twice as far), + Right back; each one undo step.
+    kit_setup();
+    const uint32_t two_bars = pattern().length;
+    key(M::Loop, true); press(M::Left); key(M::Loop, false);
+    check(pattern().length == two_bars / 2 && !ui().loop_mode, "Loop held + Left: Half Seq, no Loop Mode");
+    key(M::Loop, true); press(M::Right); key(M::Loop, false);
+    check(pattern().length == two_bars, "Loop held + Right: Double Seq");
+    kit_setup();
+    key(M::Shift, true); key(M::Loop, true); press(M::Left); key(M::Loop, false); key(M::Shift, false);
+    {
+        const Pattern p = pattern();
+        check(p.length == two_bars * 2 && p.events.size() == 2 && p.events[1].tick == 8 * p.q(), "Shift + Loop held + Left: Half Speed, twice the length, no note lost");
+    }
+    now += 400;
+    key(M::Shift, true); key(M::Loop, true); press(M::Right); key(M::Loop, false); key(M::Shift, false);
+    check(pattern().length == two_bars && pattern().events[1].tick == 4 * pattern().q(), "Shift + Loop held + Right: Double Speed, half the length");
+    undo();
+    check(pattern().length == two_bars * 2, "Double Speed is one undo step");
+    // Loop held + Plus tapped: a semitone up; held: an octave down; one undo step each.
+    kit_setup();
+    key(M::Loop, true); press(M::Up); key(M::Loop, false);
+    check(pattern().events[0].pitch == 1 && pattern().events[1].pitch == 1, "Loop held + Plus: every note a semitone up");
+    key(M::Loop, true); hold(M::Down); key(M::Loop, false);
+    check(pattern().events[0].pitch == -11, "Loop held + long Minus: an octave down");
+    undo();
+    check(pattern().events[0].pitch == 1, "a transpose is one undo step");
+    // Loop held when stopped: no Fill; Loop held + a job ends a Fill.
+    shell.console(now, [](Context& c) { if (c.host.playing()) c.stop(); });
+    hold(M::Loop);
+    check(!ui().fill, "Loop held stopped: no Fill");
+    // Loop Mode, a bar held: long Plus an octave, long Right a whole step, Shift + Left a hundredth.
+    kit_setup();
+    press(M::Loop);
+    check(ui().loop_mode, "Loop: Loop Mode");
+    step(0, true); hold(M::Up); step(0, false);
+    check(pattern().events[0].pitch == 12, "Loop Mode: a bar held + long Plus, an octave");
+    step(0, true); hold(M::Right); step(0, false);
+    check(pattern().events[0].tick == pattern().q(), "Loop Mode: a bar held + long Right, a whole step");
+    step(0, true); key(M::Shift, true); press(M::Left); key(M::Shift, false); step(0, false);
+    check(pattern().events[0].tick == pattern().q() - std::max(pattern().q() / 100, 1u), "Loop Mode: a bar held + Shift + Left, a hundredth");
+    press(M::Loop);
+    // Delete held + a step: its notes out, one undo step.
+    kit_setup();
+    key(M::Delete, true); tap_step(4); key(M::Delete, false);
+    check(pattern().events.size() == 1, "Delete held + a step: its notes out");
+    undo();
+    check(pattern().events.size() == 2, "Delete + a step is one undo step");
+    // A step held: its note put, the Volume knob's velocity, let go: one undo step for all of it.
+    kit_setup();
+    step(8, true); now += 500; layer.tick(now);
+    turn(MoveInput::Kind::Volume, 0, -20);
+    step(8, false);
+    check(pattern().events.size() == 3, "a step held puts its note");
+    undo();
+    check(pattern().events.size() == 2, "a step held and its velocity: one undo step");
+    // A note track: a step held + a pad puts that pad's note on the step, again takes it off.
+    shell.console(now, [](Context& c) { c.open(PageId::Stage); c.select_track(1); c.ui.pad_shift = 0; c.pattern().events.clear(); c.sync_pattern(1, c.track().pattern); });
+    {
+        const int want = shell.console(now, [](Context& c) { return int(shifted_pad_note(c.project, c.track(), move::kit_pad(31), 0).key); });
+        step(2, true); tap_pad(31);
+        const auto ev = pattern().events;
+        check(std::any_of(ev.begin(), ev.end(), [&](const Event& e) { return e.key == want && e.tick == 2 * pattern().q(); }), "a note track: a step held + a pad, that note on the step");
+        tap_pad(31); step(2, false);
+        const auto after = pattern().events;
+        check(std::none_of(after.begin(), after.end(), [&](const Event& e) { return e.key == want; }), "the pad again: off");
+    }
+    // Repeat and the arp (a note track, its ARP in the Device View): never both on; one rate.
+    shell.console(now, [](Context& c) { c.set_repeat(1, false); c.set_arp(1, false); });
+    shifted([&] { tap_step(10); });
+    check(project().tracks[1].repeat, "Shift + Step 11: Repeat on");
+    shell.console(now, [](Context& c) {
+        const auto items = device_items(c.project, c.ui);
+        for (size_t n = 0; n < items.size(); ++n) if (items[n].kind == DeviceItem::Kind::Arp) c.ui.device_focus = uint8_t(n);
+    });
+    key(M::Mute, true); press(M::WheelPush); key(M::Mute, false);
+    check(project().tracks[1].arp && !project().tracks[1].repeat, "the arp turned on turns Repeat off");
+    shifted([&] { tap_step(10); });
+    check(project().tracks[1].repeat && !project().tracks[1].arp, "Repeat turned on turns the arp off");
+    {
+        const unsigned rate = project().tracks[1].repeat_rate;
+        shifted([&] { step(10, true); turn(MoveInput::Kind::Wheel, 0, rate + 1 < arp_rates ? 1 : -1); step(10, false); });
+        const Track t = project().tracks[1];
+        check(t.repeat_rate != rate && t.arp_rate == t.repeat_rate && t.repeat, "Shift + Step 11 held + the wheel: one rate, Repeat still on");
+    }
+    shell.console(now, [](Context& c) { c.set_repeat(1, false); c.set_arp(1, false); });
+    // Copy held: a kit pad, Plus (the next 16), a pad: copied across banks, at once.
+    kit_setup();
+    key(M::Copy, true); tap_pad(0); press(M::Up);
+    const unsigned to = shell.console(now, [](Context& c) { return view_kit_pad(c.track(), c.ui, move::kit_pad(1)); });
+    tap_pad(1); key(M::Copy, false);
+    check(to >= 16 && project().tracks[10].pads[to].sample == slot, "Copy held + a pad, Plus, a pad: copied into the next bank");
+    shell.console(now, [](Context& c) { c.track().bank = 0; });
+    // Delete held + an empty pad: nothing (PAD EMPTY); Shift + Delete held + it: the gap closed.
+    kit_setup();
+    key(M::Delete, true); tap_pad(1); key(M::Delete, false);
+    check(project().tracks[10].pads[2].sample == slot && shown() == "Pad empty", "Delete + an empty pad: PAD EMPTY, nothing moved");
+    key(M::Shift, true); key(M::Delete, true); tap_pad(1); key(M::Delete, false); key(M::Shift, false);
+    check(project().tracks[10].pads[1].sample == slot && project().tracks[10].pads[2].sample == no_sample, "Shift + Delete + an empty pad: the gap closed");
+    // Mute held + the push on a kit's pad in the Device View: that pad muted, again back.
+    kit_setup();
+    shell.console(now, [](Context& c) {
+        const auto items = device_items(c.project, c.ui);
+        for (size_t n = 0; n < items.size(); ++n) if (items[n].kind == DeviceItem::Kind::Sound) c.ui.device_focus = uint8_t(n);
+    });
+    key(M::Mute, true); press(M::WheelPush); key(M::Mute, false);
+    check(project().tracks[10].pad_muted(0), "Mute + the push on a kit's pad: muted");
+    key(M::Mute, true); press(M::WheelPush); key(M::Mute, false);
+    check(!project().tracks[10].pad_muted(0), "again: back");
+    // The last pad lit bright in its colour (red), not grey.
+    {
+        MoveLights lit;
+        layer.lights(lit, now);
+        const uint32_t c = lit.pad_at(0);
+        check(c != MoveLights::unset && (c >> 16 & 255) > 2 * (c >> 8 & 255) && (c >> 16 & 255) > 128, "the last pad bright in its colour");
+    }
+    // Chop: Shift + a pad splits its slice, quiet; Delete + a right-bank pad takes its cut out.
+    shell.console(now, [&](Context& c) {
+        c.open(PageId::Chop);
+        c.ui.chop_sample = uint16_t(slot);
+        c.ui.chop_from = 0; c.ui.chop_to = 0;
+        c.ui.slices.whole(0, 96000);
+        for (unsigned k = 1; k < 24; ++k) c.ui.slices.add(3200 * k, 96000, max_slices);
+        c.ui.chop_slice = 0;
+    });
+    if (ui().page == PageId::Chop && ui().slices.count == 24) {
+        key(M::Shift, true); tap_pad(1); key(M::Shift, false);
+        check(ui().slices.count == 25 && ui().chop_slice == 1, "Shift + a pad in Chop: that slice split");
+        key(M::Delete, true); tap_pad(4); key(M::Delete, false); // the right bank's first: slice 17
+        check(ui().slices.count == 24, "Delete + a right-bank pad in Chop: its cut out");
+    } else check(false, "Chop with 24 slices");
+    shell.console(now, [](Context& c) { c.ui.slices = {}; c.open(PageId::Stage); });
+    // The browser's Shift options lead with STAR / UNSTAR; Shift + the push on them is theirs, never Play's.
+    shell.console(now, [](Context& c) { c.open(PageId::Samples); });
+    key(M::Shift, true); now += 500; layer.tick(now);
+    check(ui().options == UiState::Options::Browser && option_rows(project(), ui()).names[0] == "STAR / UNSTAR", "Shift held in the browser: STAR / UNSTAR first");
+    press(M::WheelPush); key(M::Shift, false);
+    check(layer.last_job() == "ListPush" && ui().options == UiState::Options::None && ui().page == PageId::Samples, "Shift + the push on the options: their row, not Sample Options");
+    shell.console(now, [](Context& c) { c.open(PageId::Stage); });
+    // The SEQ editors: Shift + the wheel from Step Edit to Roll; Shift + Loop again leaves them.
+    shell.console(now, [](Context& c) { c.open(PageId::Stage); c.open(PageId::StepEdit); });
+    shifted([&] { turn(MoveInput::Kind::Wheel, 0, 1); });
+    check(ui().page == PageId::Roll, "Shift + the wheel on Step Edit: Roll");
+    shifted([&] { press(M::Loop); });
+    check(ui().page == PageId::Stage, "Shift + Loop again: back out of the SEQ editors");
+    check(layer.jobs_missing() == 0, "every sequencing job reached is done");
+    if (layer.jobs_missing()) std::printf("MOVE_JOBS missing: %u, last %s\n", layer.jobs_missing(), layer.last_missing().c_str());
+    std::printf("MOVE_JOBS sequencing: %u checks, %u failed\n", checks, failed);
+    return failed;
+}
+
 // --melodee-move-jobs: the Move layer (melodee/move/) on a real shell: Ableton Move's controls, as the Move sends
 // them, do what docs/MOVE_CONTROLS.md says, and nothing reached here is a job the layer does not do yet.
 int move_jobs() {
@@ -5390,6 +5609,7 @@ int move_jobs() {
     check(layer.jobs_missing() == 0, "every job reached is done");
     if (layer.jobs_missing()) std::printf("MOVE_JOBS missing: %u, last %s\n", layer.jobs_missing(), layer.last_missing().c_str());
     failed += move_direct();
+    failed += move_seq_jobs();
     std::printf("MOVE_JOBS failed=%u\n", failed);
     return failed ? 1 : 0;
 }

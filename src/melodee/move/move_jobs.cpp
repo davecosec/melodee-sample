@@ -16,6 +16,9 @@
 #include "melodee/shell/history_jobs.h"
 #include "melodee/shell/mute_mode.h"
 #include "melodee/shell/new_track.h"
+#include "melodee/shell/page_stack.h"
+#include "melodee/shell/pad_gap.h"
+#include "melodee/shell/undo_scope.h"
 #include "melodee/shell/pads_in_view.h"
 #include "melodee/shell/shell.h"
 #include "melodee/shell/session_grid.h"
@@ -85,14 +88,28 @@ bool MoveLayer::pad_job(Job job, const Use& u, const Where& w, uint32_t now) {
         });
         return true;
     }
-    case J::ClearPad: // Delete + pad: its notes, then the pad, then the gap closed (as the Move: at once)
+    case J::ClearPad: // Delete + pad: its notes, then the pad (as the Move: at once); an empty pad stays (Shift + Delete
+        // + it closes the gap)
         edit(now, [&](Context& c) {
             auto& t = c.track();
             const unsigned kit = view_kit_pad(t, c.ui, pad);
             const int key = int(sampler_first_note + kit);
             const auto& events = c.pattern().events;
             if (std::any_of(events.begin(), events.end(), [&](const Event& e) { return e.key == key; })) c.erase_pad_notes(kit);
-            else if (t.pads[kit].used()) c.delete_pad(kit);
+            else if (t.pads[kit].used()) {
+                c.delete_pad(kit);
+                char label[4]; pad_label(kit, label);
+                c.undo_notice(ui::Icon::Trash, label); // the Move's own words, whatever the profile says
+            }
+            else c.notice(ui::Icon::Ban, "Pad empty");
+        });
+        return true;
+    case J::ClosePadGap: // Shift + Delete + an empty pad: the pads after it down one, with their notes (one undo step)
+        edit(now, [&](Context& c) {
+            auto& t = c.track();
+            const unsigned kit = view_kit_pad(t, c.ui, pad);
+            if (t.pads[kit].used()) c.notice(ui::Icon::Ban, "Pad not empty");
+            else if (!gap_closes(t, kit)) c.notice(ui::Icon::Ban, "No gap");
             else c.close_pad_gap(kit);
         });
         return true;
@@ -103,12 +120,10 @@ bool MoveLayer::pad_job(Job job, const Use& u, const Where& w, uint32_t now) {
             set_pad_mute(c, c.ui.track, kit, !t.pad_muted(kit));
         });
         return true;
-    case J::CopyPad: // Copy held: the first pad the source, the next the copy
-        if (copy_from < 0) { copy_from = int(pad); return true; }
-        edit(now, [&](Context& c) {
-            auto& t = c.track();
-            c.copy_pad(c.ui.track, view_kit_pad(t, c.ui, unsigned(copy_from)), view_kit_pad(t, c.ui, pad));
-        });
+    case J::CopyPad: // Copy held: the first pad the source (the kit's pad, 0-127: Plus and Minus may page meanwhile), the
+        // next the copy, at once (one undo step, a used pad too)
+        if (copy_from < 0) { look(now, [&](Context& c) { copy_from = int(view_kit_pad(c.track(), c.ui, pad)); }); return true; }
+        edit(now, [&](Context& c) { c.copy_pad(c.ui.track, unsigned(copy_from), view_kit_pad(c.track(), c.ui, pad)); });
         copy_from = -1;
         return true;
     case J::ClearKept: // Delete + pad on Pad FX
@@ -126,8 +141,27 @@ bool MoveLayer::step_job(Job job, const Use& u, const Where& w, uint32_t now) {
     if (u.control != Control::Step) return false;
     const unsigned step = unsigned(u.index) % 16;
     switch (job) {
-    case J::ToggleStep: look(now, [&](Context& c) { step_button(c, step, 100, true); }); return true;
-    case J::ClearStep: look(now, [&](Context& c) { step_button(c, step, 0, false); }); return true;
+    case J::ToggleStep: // held, one undo step of the pattern until it is let go (input() closes it): the note it put
+        // and what the knobs, the wheel and the other keys do to it meanwhile
+        look(now, [&](Context& c) {
+            if (!c.hold.edit && !c.ui.recording && c.ui.ask == UiState::Ask::None) {
+                const UndoScope scope = pattern_scope(c.project, c.ui);
+                c.close_gesture();
+                c.hold.edit = c.scope_edit(scope, scope_name(c.project, c.ui, scope));
+                c.hold.scope = scope; c.hold.pad = step_hold + unsigned(u.index); c.hold.pushes = c.edits.pushes;
+            }
+            step_button(c, step, 100, true);
+        });
+        return true;
+    case J::ClearStep: look(now, [&](Context& c) { step_button(c, step, 0, false); }); return true; // the hold's
+    case J::EraseStep: // Delete held + a step: its notes on the lane, one undo step (the page's own Erase + step)
+        look(now, [&](Context& c) {
+            const bool erase = c.ui.erase;
+            c.ui.erase = true;
+            step_button(c, step, 100, true);
+            c.ui.erase = erase;
+        });
+        return true;
     case J::PickTrack:
         look(now, [&](Context& c) {
             c.select_track(step);
@@ -319,7 +353,7 @@ bool MoveLayer::wheel_job(Job job, const Use& u, const Where& w, uint32_t now) {
         return true;
     case J::BypassEffect:
         if (w.screen == Screen::KnobFx) { look(now, [](Context& c) { c.knob_fx_bypass(); }); return true; }
-        edit(now, [](Context& c) { device_bypass(c); }); // the Device View's item in focus
+        edit(now, [](Context& c) { device_bypass(c); }); // the Device View's item in focus (a kit's pad: muted)
         return true;
     case J::PunchBank: tap_unshifted(int(u.delta < 0 || u.control == Control::Minus ? B::Minus : B::Plus), now); return true;
     case J::KeepPunches: tap_unshifted(int(B::TopRight), now); return true;
@@ -369,8 +403,20 @@ bool MoveLayer::key_job(Job job, const Use& u, const Where& w, uint32_t now) {
         tap(int(B::SampleRecord), now);
         if (!shift_down) button(int(B::Shift), false, now);
         return true;
-    case J::SeqPages: tap_unshifted(int(B::Seq), now); return true;
-    case J::Fill: look(now, [](Context& c) { c.fill(true); }); filling = true; return true;
+    case J::SeqPages: { // again on a SEQ editor (or Scenes, Session's sequences): back to where it was
+        bool leave = false;
+        look(now, [&](Context& c) {
+            const PageId page = c.ui.page;
+            leave = seq_editor(page) || page == PageId::StepEdit || page == PageId::ModPage;
+            if (leave) c.back();
+        });
+        if (!leave) tap_unshifted(int(B::Seq), now);
+        return true;
+    }
+    case J::Fill: // only while playing, on Play and in Loop Mode
+        if (w.screen != Screen::Play && w.screen != Screen::Loop) return true;
+        look(now, [&](Context& c) { if (c.host.playing()) { c.fill(true); filling = true; } });
+        return true;
     case J::MuteSelected: edit(now, [](Context& c) { c.set_mute(c.ui.track, !c.track().mix.mute); }); return true;
     case J::UnmuteAll: edit(now, [](Context& c) { unmute_all(c); }); return true;
     case J::Undo: look(now, [](Context& c) { c.undo(); }); return true;
