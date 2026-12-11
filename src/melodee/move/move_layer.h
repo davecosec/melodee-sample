@@ -116,6 +116,7 @@ private:
     unsigned print_choice = 0; // PRINT's wheel: FREEZE, DEEP FREEZE, ALL, NONE, UNFREEZE
     bool filling = false;      // Loop held while playing: Fill until it is let go
     int fader_position = 64;   // knob 7 as the MPC's absolute fader, 0-127
+    std::array<int16_t, 16> soloed_pad {}; // by track: the kit pad Shift + Mute + a pad soloed + 1, 0 none (solos_off())
     std::array<int8_t, move_surface::pads> sounding {}; // the shell pad (0-31) a Move pad holds down + 1, 0 none
     uint32_t page_pads = 0;    // the Move pads (a bit each) whose press went to a module's page alone (its keyboard)
     std::array<std::atomic<uint32_t>, move_surface::pads> direct {}; // valid | track << 16 | key, 0 none (direct_pads.cpp)

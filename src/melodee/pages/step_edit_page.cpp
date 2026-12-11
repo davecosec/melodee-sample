@@ -453,6 +453,7 @@ void steps_pad(Context& c, unsigned pad, uint8_t velocity, bool down) {
     }
     if (down) {
         if (ui.erase) { c.edit_pattern(ui.track, c.track().pattern, "Erase step", [&] { clear_step(c, st, lane); }); return; }
+        ui.held_step_button = false; // Step Edit's pads (step_button() sets it after, for a device's step button)
         ui.step_cursor = int16_t(st);
         ui.held_step = int16_t(st);
         ui.held_since = c.now;
@@ -477,6 +478,7 @@ void steps_pad(Context& c, unsigned pad, uint8_t velocity, bool down) {
     if (!ui.held_created && !ui.held_edited && tap) clear_step(c, st, lane);
     ui.held_step = -1;
     ui.held_trig = false;
+    ui.held_step_button = false;
 }
 
 // A step held: its pitch (a kit: the lane's note to the next pad, not onto one already there). False when none is.
@@ -609,7 +611,11 @@ void nudge(Context& c, int way) {
 
 const PageSpec step_edit_page {draw, pad, wheel, push, soft, nudge};
 
-void step_button(Context& c, unsigned step, uint8_t velocity, bool down) { steps_pad(c, step, velocity, down); }
+void step_button(Context& c, unsigned step, uint8_t velocity, bool down) {
+    steps_pad(c, step, velocity, down);
+    if (down && !c.ui.erase && c.ui.held_step >= 0) c.ui.held_step_button = true; // held by the button: its locks anywhere
+    else if (c.ui.held_step < 0) c.ui.held_step_button = false;
+}
 bool step_held_wheel(Context& c, int delta) { return held_wheel(c, delta); }
 
 } // namespace melodee

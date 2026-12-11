@@ -26,7 +26,7 @@ const ProjectEntry* overview_entry(const ProjectStore::View& v, int pad) {
 }
 
 void overview_open(Context& c) {
-    if (c.store) c.store->list(c.project_folder);
+    if (c.store) { c.store->use_overview(); c.store->list(c.project_folder); } // its pads kept from now on
     const auto v = view_of(c);
     c.ui.overview_asks = -1;
     c.ui.overview_pick = -1;

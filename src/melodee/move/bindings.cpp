@@ -110,6 +110,8 @@ std::vector<Binding> make_table() {
         {"Step (Typing)", S::Typing, T::Any, H::none, C::Step, G::Press, J::TypeDigit, St::Done},
         {"Shift held + Step (Typing)", S::Typing, T::Any, H::shift, C::Step, G::Press, J::TypeDigit, St::Done},
         {"Step (list)", S::List, T::Any, H::none, C::Step, G::Tap, J::Nothing, St::Free}, // not the pattern under the sheet
+        {"Delete held + Step (list)", S::List, T::Any, H::del, C::Step, G::Press, J::ClearTrack, St::Done}, // a step's question: that step says yes
+        {"Copy held + Step (list)", S::List, T::Any, H::copy, C::Step, G::Press, J::Nothing, St::Free}, // not Play's under the sheet
         {"Track button held + Step", S::Any, T::Any, H::track, C::Step, G::Press, J::PickTrack, St::Done},
         {"Track button held + Mute held + Step", S::Any, T::Any, H::track | H::mute, C::Step, G::Press, J::MuteStep, St::Done},
         {"Track button held + Shift + Mute held + Step", S::Any, T::Any, H::track | H::shift | H::mute, C::Step, G::Press, J::SoloStep, St::Done},

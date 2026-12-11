@@ -16,7 +16,10 @@ OptionRows option_rows(const Project& project, const UiState& ui) {
     OptionRows out;
     auto add = [&](std::string name) { if (out.count < options_most) out.names[out.count++] = std::move(name); };
     switch (ui.options) {
-    case UiState::Options::Browser: add("STAR / UNSTAR"); add("SAVE SAMPLE"); add("SAVE BANK"); add("SAVE KIT"); break; // a slow Shift + push stars
+    case UiState::Options::Browser: // a slow Shift + push stars; STAR / UNSTAR on Samples only (its files the cursor's)
+        if (ui.page == PageId::Samples) add("STAR / UNSTAR");
+        add("SAVE SAMPLE"); add("SAVE BANK"); add("SAVE KIT");
+        break;
     case UiState::Options::Punch:
         add("LATCH");
         add(project.punch_target ? "TO TRACK" : "TO MASTER");
@@ -48,9 +51,10 @@ void options_push(Context& c) {
     const unsigned row = ui.options_row;
     auto done = [&] { ui.options = UiState::Options::None; ui.options_row = 0; };
     switch (which) {
-    case UiState::Options::Browser:
+    case UiState::Options::Browser: {
+        const unsigned pick = row + (ui.page == PageId::Samples ? 0 : 1); // no STAR / UNSTAR row off Samples
         done();
-        if (row == 0) { // the file under the cursor starred, or no longer (the Samples page's Shift + B3)
+        if (pick == 0) { // the file under the cursor starred, or no longer (the Samples page's Shift + B3)
             if (!c.library) return;
             const auto files = c.library->files();
             const bool file = ui.files_cursor < files.size() && !files[ui.files_cursor].folder && !files[ui.files_cursor].list
@@ -58,10 +62,11 @@ void options_push(Context& c) {
             if (file) c.library->star(files[ui.files_cursor].path);
             else c.notice(ui::Icon::Ban, "Files only");
         }
-        else if (row == 1) c.save_sample();
-        else if (row == 2) c.save_bank();
+        else if (pick == 1) c.save_sample();
+        else if (pick == 2) c.save_bank();
         else c.save_kit();
         return;
+    }
     case UiState::Options::Punch: { // settings: each push the next value, the sheet stays
         using K = Binding::Kind;
         if (row == 0) { c.latch_punch(); done(); }

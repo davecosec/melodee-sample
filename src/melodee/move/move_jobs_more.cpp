@@ -276,11 +276,13 @@ bool MoveLayer::more_job(Job job, const Use& u, const Where& w, uint32_t now) {
         return true;
     case J::SongDuplicate: edit(now, [](Context& c) { song_copy(c); }); return true;
     case J::SongMarker: edit(now, [](Context& c) { c.project.song.step_marker(c.ui.song_cursor); c.sync_song(); }); return true;
-    case J::SongMarkerName: // Shift + the wheel: the marker under the cursor through the names, either way, round
-        edit(now, [&](Context& c) {
+    case J::SongMarkerName: // Shift + the wheel: the marker under the cursor through the names, either way, round; a
+        // turn's detents one undo step, as a pot's turns (Context::touch_scope())
+        look(now, [&](Context& c) {
             auto& song = c.project.song;
             const int at = song.marker_at(c.ui.song_cursor);
             if (at < 0 || !u.delta) return;
+            c.touch_scope({UndoScope::Kind::Song, uint8_t(c.ui.track % track_count), 0}, 0x50A6A4E0u | unsigned(at));
             auto& marker = song.markers[size_t(at)];
             const int count = int(Song::marker_name_count);
             int name = -1;
@@ -392,6 +394,7 @@ bool MoveLayer::more_job(Job job, const Use& u, const Where& w, uint32_t now) {
             bool alone = !t.pad_muted(kit);
             for (unsigned n = 0; n < sampler_pads && alone; ++n) if (n != kit && t.pads[n].used() && !t.pad_muted(n)) alone = false;
             for (unsigned n = 0; n < sampler_pads; ++n) if (t.pads[n].used()) set_pad_mute(c, c.ui.track, n, alone ? false : n != kit);
+            soloed_pad[c.ui.track % track_count] = int16_t(alone ? 0 : kit + 1); // Shift + Mute's solos first (move_jobs.cpp)
             c.notice(ui::Icon::Speaker, alone ? "Solo off" : "Solo");
         });
         return true;

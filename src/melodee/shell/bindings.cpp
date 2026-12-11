@@ -346,8 +346,9 @@ bool lock_place(const Project& project, const UiState& ui, const Pattern& patter
     unsigned q = pattern.q();
     // Step Edit: a step held (the pads on the steps), or the caret's on LOCK; as long as its longest note on its lane
     // (a step at least)
-    // A device's step held on any page (melodee/move/) locks there too.
-    if (ui.held_step >= 0 || (ui.page == PageId::StepEdit && step_set(track, ui.step_cards) == cards_lock)) {
+    // A device's own step button held (melodee/move/, held_step_button) locks on any page too.
+    if ((ui.held_step >= 0 && (ui.page == PageId::StepEdit || ui.held_step_button))
+        || (ui.page == PageId::StepEdit && step_set(track, ui.step_cards) == cards_lock)) {
         unsigned st = unsigned(ui.held_step >= 0 ? ui.held_step : std::max<int>(ui.step_cursor, 0)) % pattern.steps();
         tick = st * q; hold = q;
         int lane = steps_lane(track);
@@ -1025,7 +1026,7 @@ std::array<Binding, 3> shift_bindings(const Project& project, const UiState& ui,
     if (ui.seq_held) return pattern_shift_cards(project, ui, pattern); // Seq held: the pattern's, on any page
     if ((ui.pad_bank && !stock_controls()) || ui.copying == UiState::Copying::Tracks) return {}; // Pad Bank held (or a track move): the track's strip has one row
     if (ui.levels_held || ui.levels_sheet) return {}; // 16 Levels held, or its FILE or SET: no Shift row
-    if (ui.held_step >= 0 && ui.page != PageId::StepEdit) return {}; // a device's step held: its locks have no Shift row
+    if (ui.held_step >= 0 && ui.held_step_button && ui.page != PageId::StepEdit) return {}; // a device's step held: its locks have no Shift row
     if (auto pads = sample_held_page(project, ui); pads != PageId::Count) { // Sample held: its pads' (Pads, Keys)
         UiState on = ui; on.page = pads; on.sample_held = false;
         return shift_bindings(project, on, pattern);
@@ -1209,7 +1210,7 @@ std::array<Binding, 3> base_bindings(const Project& project, const UiState& ui, 
                 Binding {Kind::BuildInvert, 0, 0, int(built_inversions) - 1, ui.chord_invert}};
     if (ui.levels_sheet) return {}; // FILE's list, or SET waiting for its pad: no cards
     if (levels_held_cards(project, ui)) return levels_cards(project, track); // 16 Levels held: its settings, on any page
-    if (ui.held_step >= 0 && ui.page != PageId::StepEdit) return held_step_cards(project, ui, pattern); // a device's step held
+    if (ui.held_step >= 0 && ui.held_step_button && ui.page != PageId::StepEdit) return held_step_cards(project, ui, pattern); // a device's step held
     if (stock_fader() && ui.page == PageId::FaderPage) return {}; // the stock app's Fader page: a list, no cards
     if (ui.page == PageId::Looper) { // the Looper (docs/LOOPER.md): LOOPS, the loop tracks' MIX, or the loop's sheet
         unsigned l = ui.loop % loop_tracks;

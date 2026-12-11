@@ -597,6 +597,12 @@ void test_navigation() {
     CHECK(resolve(list, use_of(Control::Step, Gesture::Press, held::none, 4)) == Job::Nothing);
     CHECK(resolve(list, use_of(Control::Step, Gesture::Release, held::none, 4)) == Job::Nothing);
     CHECK(resolve(list, use_of(Control::Step, Gesture::Press, held::track | held::del, 4)) == Job::ClearTrack);
+    // Delete or Copy held + a step under a menu or question: never Play's (no step erased or copied under it); Delete's
+    // is the step's question (the same step says yes, move_jobs.cpp).
+    CHECK(resolve(list, use_of(Control::Step, Gesture::Press, held::del, 4)) == Job::ClearTrack);
+    CHECK(resolve(list, use_of(Control::Step, Gesture::Press, held::copy, 4)) == Job::Nothing);
+    CHECK(resolve(kit, use_of(Control::Step, Gesture::Press, held::del, 4)) == Job::EraseStep);
+    CHECK(resolve(kit, use_of(Control::Step, Gesture::Press, held::copy, 4)) == Job::CopyStep);
     CHECK(resolve(list, use_of(Control::Step, Gesture::Press, held::shift, 4)) == Job::Tempo);
     // The Mixer and the Looper: modifiers and pads never reach a kit's jobs; Delete + a loop's pad clears it.
     for (uint16_t bits : {held::copy, held::del, held::mute, uint16_t(held::shift | held::mute), held::step}) {

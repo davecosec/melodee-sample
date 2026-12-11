@@ -453,6 +453,7 @@ void Context::select_track(unsigned t) {
     ui.track = uint8_t(t % track_count);
     ui.held_step = -1;
     ui.held_trig = false;
+    ui.held_step_button = false;
     if (ui.page == PageId::Sounds) ui.sounds_cursor = uint16_t(sound_lead(ui) + track().preset);
     if (ui.page == PageId::Edit && track().engine == EngineKind::Plugin) open(PageId::Edit); // to Stage's B1 EDIT
 }

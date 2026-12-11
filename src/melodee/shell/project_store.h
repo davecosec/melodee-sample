@@ -117,6 +117,11 @@ public:
     unsigned loads_asked() const { return load_count.load(std::memory_order_acquire); }
     void duplicate(const std::string& path, int pad = -1); // `pad`: the copy's in the Set Overview (-1 the first free)
     void claim_pad(const std::string& path, int pad);      // a project's pad in its folder's Set Overview, if free
+    // The Set Overview in use (opened, a pad claimed, a copy put on a pad): only then are its pads kept in a folder's
+    // `.move-pads` (written, renamed, let go); before it nothing is written there and an existing file is left alone,
+    // so a device that never opens it (the MPC) leaves its folders as they are.
+    void use_overview() { overview_used.store(true, std::memory_order_release); }
+    bool overview_in_use() const { return overview_used.load(std::memory_order_acquire); }
     void remove(const std::string& path);
     void new_folder();
     void open_at_start(const std::string& path);
@@ -268,6 +273,7 @@ private:
     View known;
     std::atomic<unsigned> changes {0}, saved {0};
     std::atomic<unsigned> load_count {0};
+    std::atomic<bool> overview_used {false}; // use_overview()
 };
 
 // The stock app's temp project's data folder (app_profile stock_projects): its samples while it is open, where the

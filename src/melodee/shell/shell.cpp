@@ -925,7 +925,7 @@ void Shell::pad(unsigned pad, uint8_t velocity, bool down) {
         // all it started: its notes, the step it held on Steps, the pattern it held under Seq.
         context_.release_pad(pad);
         context_.live_erase_release(pad); // Erase + pad while playing: the erasing stops
-        if (ui_.held_step >= 0 && unsigned(ui_.held_step) % bar_steps == pad % 16) { ui_.held_step = -1; ui_.held_trig = false; }
+        if (ui_.held_step >= 0 && unsigned(ui_.held_step) % bar_steps == pad % 16) { ui_.held_step = -1; ui_.held_trig = false; ui_.held_step_button = false; }
         if (ui_.held_note == int(pad % 16)) ui_.held_note = -1; // Roll's note held for its locks
         if (ui_.pattern_held >= 0 && unsigned(ui_.pattern_held) % pattern_pads == pad % 16) ui_.pattern_held = -1; // a pattern of any bank
         context_.close_hold(pad);

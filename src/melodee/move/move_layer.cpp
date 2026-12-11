@@ -239,8 +239,9 @@ void MoveLayer::tick(uint32_t now) {
 }
 
 // Note Repeat and the arp on the Move (2026-12-11): one rate, and never both on. Whatever a job did to the selected
-// track's (a knob on ARP, Shift + Step 11, a page's own key), the other follows: a rate set is both rates, one turned
-// on turns the other off.
+// track's (a knob on ARP, Shift + Step 11, a page's own key), the other follows: a rate this job set is both rates, one
+// this job turned on turns the other off. Only what the job changed: a track that had both on, or two rates, stays so
+// until one is touched, and Undo, Redo and the undo list put back what was, untouched.
 namespace {
 struct ArpRepeat { int track = -1; bool arp = false, repeat = false; uint8_t arp_rate = 0, repeat_rate = 0; };
 ArpRepeat arp_repeat(const Context& c) {
@@ -252,17 +253,17 @@ void one_arp(Context& c, const ArpRepeat& was) {
     if (is.track != was.track) return;
     auto& t = c.track();
     const uint8_t n = uint8_t(is.track);
-    if (is.repeat_rate != was.repeat_rate && is.arp_rate == was.arp_rate) {
+    const bool repeat_rate_set = is.repeat_rate != was.repeat_rate, arp_rate_set = is.arp_rate != was.arp_rate;
+    if (repeat_rate_set && !arp_rate_set) {
         t.arp_rate = t.repeat_rate;
         c.send({Command::Type::Arp, n, 0, 2, int16_t(t.arp_rate)});
-    } else if (is.arp_rate != was.arp_rate && is.repeat_rate == was.repeat_rate) {
+    } else if (arp_rate_set && !repeat_rate_set) {
         t.repeat_rate = t.arp_rate;
         c.send({Command::Type::Repeat, n, 0, 2, int16_t(t.repeat_rate)});
     }
-    if (is.arp && is.repeat) {
-        if (!was.arp) c.set_repeat(n, false);
-        else c.set_arp(n, false);
-    }
+    if (!is.arp || !is.repeat) return;
+    if (is.arp && !was.arp) c.set_repeat(n, false);       // the arp turned on: Repeat off
+    else if (is.repeat && !was.repeat) c.set_arp(n, false); // Repeat turned on: the arp off
 }
 } // namespace
 
@@ -271,16 +272,18 @@ void MoveLayer::use(const Use& u, uint32_t now) {
     const Job job = resolve(w, u);
     if (job == Job::Nothing) return;
     // A pad only plays: the rest may turn Repeat or the arp on or set a rate.
-    const bool arp_watch = deliver && u.control != Control::Pad && u.control != Control::PadPressure;
+    bool arp_watch = deliver && u.control != Control::Pad && u.control != Control::PadPressure && job != Job::Undo
+        && job != Job::Redo && job != Job::UndoList;
     ArpRepeat was;
-    if (arp_watch) shell.view([&](const Context& c) { was = arp_repeat(c); return 0; });
+    if (arp_watch) shell.view([&](const Context& c) { was = arp_repeat(c); arp_watch = !c.ui.history; return 0; }); // the undo list's own
     const bool done = run(job, u, w, now);
     if (arp_watch) look(now, [&](Context& c) { one_arp(c, was); });
     if (done) {
         last_done.store(uint16_t(job), std::memory_order_relaxed);
         // A press whose job is done: its let-go is no tap. Shift's own press only holds it (its Hold has jobs); Back's
-        // keeps its hold (a press goes up a level, held all the way out to Play).
-        if (u.gesture == Gesture::Press && u.control == Control::Back) gestures.spend_tap(u.control, u.index);
+        // keeps its hold (a press goes up a level, held all the way out to Play); Back's other jobs (a module page's,
+        // Chop's) spend it all, so holding on leaves nothing else.
+        if (u.gesture == Gesture::Press && u.control == Control::Back && job == Job::Back) gestures.spend_tap(u.control, u.index);
         else if (u.gesture == Gesture::Press && u.control != Control::Pad && u.control != Control::Step && u.control != Control::Shift)
             gestures.spend(u.control, u.index);
     } else {

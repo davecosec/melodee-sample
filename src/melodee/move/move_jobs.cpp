@@ -67,18 +67,17 @@ PageId mixer_round_out(const UiState& ui) {
 }
 
 // Shift + Mute (the Move's): with anything soloed (a track, a submix, a kit pad), only the solos go, a pad's solo
-// giving the kit its pads back; false when nothing was soloed (then every mute goes: unmute_all()).
-bool solos_off(Context& c) {
+// giving the kit its pads back; false when nothing was soloed (then every mute goes: unmute_all()). A kit pad soloed
+// is one Shift + Mute + a pad soloed (`soloed`: the kit pad + 1 by track) and still the only one sounding: pads muted by
+// hand down to one are no solo.
+bool solos_off(Context& c, std::array<int16_t, track_count>& soloed) {
     bool any = false;
     for (unsigned t = 0; t < track_count; ++t) {
         auto& track = c.project.tracks[t];
         if (track.mix.solo) { c.set_solo(t, false); any = true; }
-        if (track.engine != EngineKind::Sampler) continue;
-        // A kit pad soloed (Shift + Mute + a pad): one used pad sounds, every other used one muted.
-        unsigned used = 0, sounding = 0;
-        for (unsigned n = 0; n < sampler_pads; ++n)
-            if (track.pads[n].used()) { ++used; sounding += !track.pad_muted(n); }
-        if (used < 2 || sounding != 1) continue;
+        const int kit = soloed[t] - 1;
+        soloed[t] = 0;
+        if (track.engine != EngineKind::Sampler || kit < 0 || !pad_soloed(track, unsigned(kit))) continue;
         for (unsigned n = 0; n < sampler_pads; ++n)
             if (track.pads[n].used() && track.pad_muted(n)) set_pad_mute(c, t, n, false);
         any = true;
@@ -207,7 +206,8 @@ bool MoveLayer::step_job(Job job, const Use& u, const Where& w, uint32_t now) {
     case J::PickTrack:
         look(now, [&](Context& c) {
             if (w.screen == Screen::Mixer) { // the Mixer's steps: the half in view's channels, an empty track selected only
-                if (c.ui.mixer_bank) { if (step < sub_count) pick_other(c.ui, strip_sub(step)); }
+                // (a track button held: the sixteen tracks, whichever half is in view)
+                if (c.ui.mixer_bank && held_track < 0) { if (step < sub_count) pick_other(c.ui, strip_sub(step)); }
                 else c.select_track(step);
                 return;
             }
@@ -218,7 +218,7 @@ bool MoveLayer::step_job(Job job, const Use& u, const Where& w, uint32_t now) {
     case J::MuteStep: case J::SoloStep:
         edit(now, [&](Context& c) {
             const bool mute = job == J::MuteStep;
-            if (w.screen == Screen::Mixer && c.ui.mixer_bank) { // the submixes S1-S8
+            if (w.screen == Screen::Mixer && c.ui.mixer_bank && held_track < 0) { // the submixes S1-S8 (no track button held)
                 if (step >= sub_count) return;
                 const auto& mix = c.project.subs[step].mix;
                 if (mute) c.set_channel_mute(strip_sub(step), !mix.mute);
@@ -232,8 +232,8 @@ bool MoveLayer::step_job(Job job, const Use& u, const Where& w, uint32_t now) {
     case J::TypeDigit: look(now, [&](Context& c) { c.ui.name.insert(char(step == 9 ? '0' : '1' + step)); }); return true;
     case J::CopyTrack: case J::MoveTrack: { // a track button held + Copy (Shift + Copy: move) + step: from that track to the step's
         bool submixes = false;
-        look(now, [&](Context& c) { submixes = w.screen == Screen::Mixer && c.ui.mixer_bank; });
-        if (submixes) return true; // the Mixer's submixes: no track to copy
+        look(now, [&](Context& c) { submixes = w.screen == Screen::Mixer && c.ui.mixer_bank && held_track < 0; });
+        if (submixes) return true; // the Mixer's submixes, no track button held: no track to copy
         int from = held_track >= 0 ? int(bank_track(track_bank, held_track)) : copy_track_from;
         if (from < 0) { // no track button held (the sixteen tracks, the Mixer): the first step the source, the next the copy
             copy_track_from = int(step);
@@ -245,9 +245,13 @@ bool MoveLayer::step_job(Job job, const Use& u, const Where& w, uint32_t now) {
         else edit(now, [&](Context& c) { move_track(c, unsigned(from), step); });
         return true;
     }
-    case J::ClearTrack:
+    case J::ClearTrack: // asked (a list over the page): the step that asked says yes, any other step nothing
         look(now, [&](Context& c) {
-            if (w.screen == Screen::Mixer && c.ui.mixer_bank) return; // the Mixer's submixes: no track to clear
+            if (w.screen == Screen::List) {
+                if (c.ui.ask == UiState::Ask::ClearTrack && unsigned(c.ui.ask_target) % track_count == step) ask_button(c, B::TopRight);
+                return;
+            }
+            if (w.screen == Screen::Mixer && c.ui.mixer_bank && held_track < 0) return; // the Mixer's submixes: no track to clear
             c.select_track(step);
             ask_clear_track(c);
         });
@@ -420,7 +424,12 @@ bool MoveLayer::knob_job(Job job, const Use& u, const Where& w, uint32_t now) {
 bool MoveLayer::wheel_job(Job job, const Use& u, const Where& w, uint32_t now) {
     if (job == J::ListTurn || job == J::ListTurnFine) { // Tempo opened by Shift + Step 7: the wheel turns the swing
         bool swing = false;
-        look(now, [&](Context& c) { swing = c.ui.page == PageId::Tempo && c.ui.tempo_swing && w.screen == Screen::List && c.ui.ask == UiState::Ask::None; });
+        look(now, [&](Context& c) {
+            const auto& ui = c.ui; // Tempo itself, no sheet over it (those take the wheel)
+            const bool sheet = ui.ask != UiState::Ask::None || ui.menu || ui.history || ui.colour_sheet || ui.levels_sheet
+                || ui.exit_open || ui.options != UiState::Options::None || ui.name.open();
+            swing = ui.page == PageId::Tempo && ui.tempo_swing && w.screen == Screen::List && !sheet;
+        });
         if (swing) {
             edit(now, [&](Context& c) {
                 melodee::Binding b {melodee::Binding::Kind::Swing, 0, 50, 75, c.project.swing};
@@ -516,7 +525,8 @@ bool MoveLayer::key_job(Job job, const Use& u, const Where& w, uint32_t now) {
         bool leave = false;
         look(now, [&](Context& c) {
             const PageId page = c.ui.page;
-            leave = seq_editor(page) || page == PageId::StepEdit || page == PageId::ModPage;
+            // Patterns is Session's grid, not a SEQ editor here: Shift + Loop on it opens them
+            leave = (seq_editor(page) && page != PageId::Patterns) || page == PageId::StepEdit || page == PageId::ModPage;
             if (leave) c.back();
         });
         if (!leave) tap_unshifted(int(B::Seq), now);
@@ -527,7 +537,7 @@ bool MoveLayer::key_job(Job job, const Use& u, const Where& w, uint32_t now) {
         look(now, [&](Context& c) { if (c.host.playing()) { c.fill(true); filling = true; } });
         return true;
     case J::MuteSelected: edit(now, [](Context& c) { c.set_mute(c.ui.track, !c.track().mix.mute); }); return true;
-    case J::UnmuteAll: edit(now, [](Context& c) { if (!solos_off(c)) unmute_all(c); }); return true; // the solos first
+    case J::UnmuteAll: edit(now, [&](Context& c) { if (!solos_off(c, soloed_pad)) unmute_all(c); }); return true; // the solos first
     case J::Undo: look(now, [](Context& c) { c.undo(); }); return true;
     case J::Redo: look(now, [](Context& c) { c.redo(); }); return true;
     case J::UndoList: look(now, [](Context& c) { history_open(c); }); return true;

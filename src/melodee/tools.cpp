@@ -20,6 +20,8 @@
 #include "melodee/shell/device_view.h"
 #include "melodee/shell/options_sheet.h"
 #include "melodee/shell/pads_in_view.h"
+#include "melodee/shell/mute_mode.h"
+#include "melodee/shell/project_store.h"
 #include "melodee/engine/arp.h"
 #include "melodee/shell/workflow.h"
 #include "melodee/shell/input_rows.h"
@@ -3785,8 +3787,8 @@ const MovePreview move_previews[] {
     {"move-session", "patterns", [](Shell&, Snapshot& s) { s.ui.track_bank = 0; s.ui.session_page = 0; s.playing = true; }},
     {"move-session-bank", "patterns", [](Shell&, Snapshot& s) { s.ui.track_bank = 1; s.ui.track = 5; s.ui.session_page = 1; }},
     {"move-loop", "stagekitmix", [](Shell&, Snapshot& s) { s.ui.page = PageId::Stage; s.ui.loop_mode = true; s.ui.loop_bar = 0; s.playing = true; }},
-    {"move-step-held", "stage", [](Shell&, Snapshot& s) { s.ui.held_step = 4; }},
-    {"move-step-trig", "stage", [](Shell&, Snapshot& s) { s.ui.held_step = 4; s.ui.held_trig = true; }},
+    {"move-step-held", "stage", [](Shell&, Snapshot& s) { s.ui.held_step = 4; s.ui.held_step_button = true; }},
+    {"move-step-trig", "stage", [](Shell&, Snapshot& s) { s.ui.held_step = 4; s.ui.held_step_button = true; s.ui.held_trig = true; }},
     {"move-device-fx", "stagekitmix", [](Shell&, Snapshot& s) { s.ui.device_focus = 2; }},
     // The Set Overview: the project open picked, a folder, an empty pad, Delete asking.
     {"move-overview", "projectlist", [](Shell&, Snapshot& s) {
@@ -5062,6 +5064,34 @@ unsigned move_navigation() {
     check(!project().tracks[0].mix.solo && project().tracks[2].mix.mute, "Shift + Mute with a solo: only the solos go");
     shifted([&] { press(M::Mute); });
     check(!project().tracks[2].mix.mute, "Shift + Mute again: every mute goes");
+    // A kit with its pads muted by hand down to one is no pad solo: Shift + Mute takes every mute off, the track's too.
+    shell.console(now, [](Context& c) {
+        c.open(PageId::Stage); c.select_track(5);
+        auto& t = c.track();
+        bool first = true;
+        for (unsigned n = 0; n < sampler_pads; ++n) if (t.pads[n].used()) { t.set_pad_muted(n, !first); first = false; }
+        c.set_mute(2, true);
+    });
+    {
+        auto kit_muted = [&] {
+            const Track t = project().tracks[5];
+            unsigned used = 0, muted = 0;
+            for (unsigned n = 0; n < sampler_pads; ++n) if (t.pads[n].used()) { ++used; muted += t.pad_muted(n); }
+            return used >= 2 ? muted : 99u;
+        };
+        check(kit_muted() >= 1 && kit_muted() != 99u, "a kit with pads muted by hand, one sounding");
+        shifted([&] { press(M::Mute); });
+        check(kit_muted() == 0 && !project().tracks[2].mix.mute, "Shift + Mute on pads muted by hand: every mute goes, not a solo's");
+        // A pad soloed (Shift + Mute held + a pad): Shift + Mute takes the solo alone, the track's mute stays.
+        shell.console(now, [](Context& c) { c.set_mute(2, true); c.track().last_pad = 0; });
+        const unsigned kit = shell.console(now, [](Context& c) { return view_kit_pad(c.track(), c.ui, move::kit_pad(0)); });
+        now += 400; key(M::Shift, true); key(M::Mute, true); pad(0, true); pad(0, false); key(M::Mute, false); key(M::Shift, false);
+        check(pad_soloed(project().tracks[5], kit), "Shift + Mute + a pad: that pad soloed");
+        shifted([&] { press(M::Mute); });
+        check(kit_muted() == 0 && project().tracks[2].mix.mute, "Shift + Mute after a pad solo: the solo goes, the track's mute stays");
+        shifted([&] { press(M::Mute); });
+        check(!project().tracks[2].mix.mute, "Shift + Mute again: the mute goes");
+    }
 
     // The Mixer: Copy + a step, then another, copies a track (the first step the source, not track 1).
     shell.console(now, [](Context& c) { c.open(PageId::Stage); c.select_track(0); clear_track(c, 8); });
@@ -5069,10 +5099,25 @@ unsigned move_navigation() {
     check(ui().page == PageId::Mixer, "Shift + Step 4: the Mixer");
     key(M::Copy, true); tap_step(2); tap_step(8); key(M::Copy, false);
     check(project().tracks[8].used() && project().tracks[8].engine == project().tracks[2].engine, "Copy + a step, then another, on the Mixer: copied");
-    key(M::Delete, true); tap_step(8);
-    if (ui().ask == UiState::Ask::ClearTrack) tap_step(8);
-    key(M::Delete, false);
-    check(!project().tracks[8].used(), "Delete + a step on the Mixer: the track cleared");
+    { // Delete + a step on the Mixer, asked (the stock profile asks first): another step leaves the pattern under the
+      // question alone, Copy + a step copies nothing, the same step says yes.
+        const AppProfile profile = app_profile();
+        app_profile().stock_sequencer = true;
+        key(M::Delete, true); tap_step(8);
+        check(ui().ask == UiState::Ask::ClearTrack && ui().ask_target == 8, "Delete + a step on the Mixer: asked first");
+        const auto events = shell.console(now, [](Context& c) { return c.patterns.at[8][c.project.tracks[8].pattern].events.size(); });
+        tap_step(4);
+        check(ui().ask == UiState::Ask::ClearTrack && project().tracks[8].used()
+                  && shell.console(now, [](Context& c) { return c.patterns.at[8][c.project.tracks[8].pattern].events.size(); }) == events,
+              "Delete + another step under the question: nothing erased, still asked");
+        key(M::Delete, false);
+        const std::string before = layer.last_job();
+        key(M::Copy, true); tap_step(4); key(M::Copy, false);
+        check(layer.last_job() == before && ui().ask == UiState::Ask::ClearTrack, "Copy + a step under the question: nothing");
+        key(M::Delete, true); tap_step(8); key(M::Delete, false);
+        app_profile() = profile;
+        check(ui().ask == UiState::Ask::None && !project().tracks[8].used(), "Delete + the same step again: yes, the track cleared");
+    }
     tap_step(9); // an empty track: selected only
     check(ui().track == 9 && ui().page == PageId::Mixer, "a step on an empty track on the Mixer: selected, no new-track sheet");
     // The submixes: steps 1-8 are S1-S8; Mute + a step mutes one.
@@ -5082,6 +5127,14 @@ unsigned move_navigation() {
     check(mixer_strip(ui()) == strip_sub(1), "a step on the submixes picks S2");
     key(M::Mute, true); tap_step(2); key(M::Mute, false);
     check(project().subs[2].mix.mute, "Mute + a step on the submixes mutes S3");
+    // A track button held: the steps are the sixteen tracks there too.
+    key(M::Row1, true); tap_step(4);
+    check(ui().track == 4 && mixer_strip(ui()) != strip_sub(4), "a track button held + a step on the submixes: track 5 picked");
+    key(M::Mute, true); tap_step(5); key(M::Mute, false);
+    check(project().tracks[5].mix.mute && !project().subs[5].mix.mute, "a track button held + Mute + a step on the submixes: track 6 muted");
+    key(M::Mute, true); tap_step(5); key(M::Mute, false);
+    key(M::Row1, false);
+    check(!project().tracks[5].mix.mute, "again: unmuted");
     press(M::Left);
     // The Mixer's round ends outside: Knob FX, Pad FX, Flex Beat, then where it was opened.
     shifted([&] { tap_step(3); }); shifted([&] { tap_step(3); }); shifted([&] { tap_step(3); });
@@ -5098,6 +5151,14 @@ unsigned move_navigation() {
         const unsigned swing = project().swing;
         wheel(2);
         check(unsigned(project().swing) == std::min(swing + 2, 75u), "the wheel turns the swing");
+        // A sheet over Tempo (the colour sheet, the undo list) takes the wheel: the swing stays.
+        const unsigned now_swing = project().swing;
+        shell.console(now, [](Context& c) { c.ui.colour_sheet = true; c.ui.colour_track = 0; });
+        wheel(-2);
+        shell.console(now, [](Context& c) { c.ui.colour_sheet = false; c.ui.history = true; });
+        wheel(-2);
+        shell.console(now, [](Context& c) { c.ui.history = false; });
+        check(unsigned(project().swing) == now_swing && ui().page == PageId::Tempo, "a sheet over Tempo: the wheel leaves the swing");
     }
     // A step on a menu leaves the pattern under it as it is.
     {
@@ -5108,13 +5169,45 @@ unsigned move_navigation() {
     shifted([&] { tap_step(6); });
     check(ui().page != PageId::Tempo, "Shift + Step 7 again: Tempo closed");
 
+    // Back held in Chop: the press leaves Chop, holding on goes nowhere further (only Back's own press keeps its hold).
+    shell.console(now, [](Context& c) { c.open(PageId::Stage); c.open(PageId::Mixer); c.open(PageId::Chop); });
+    if (ui().page == PageId::Chop) {
+        key(M::Back, true); wait(500); key(M::Back, false);
+        check(ui().page == PageId::Mixer && layer.last_job() == "LeaveChop", "Back held in Chop: out of Chop alone, not to Play");
+    } else check(false, "Chop opened");
+    // Shift + Loop on Session opens the SEQ editors (Patterns is Session's grid); again it leaves them.
+    shell.console(now, [](Context& c) { c.open(PageId::Stage); c.open(PageId::Patterns); });
+    shifted([&] { press(M::Loop); });
+    check(layer.last_job() == "SeqPages" && ui().page != PageId::Stage, "Shift + Loop on Session: the SEQ editors, not back to Play");
+    // Song: Shift + the wheel through a marker's names, a turn one undo step.
+    shell.console(now, [](Context& c) {
+        c.open(PageId::Stage); c.open(PageId::Song);
+        c.ui.song_cursor = 0; c.project.song.marker_count = 0; c.sync_song();
+    });
+    shifted([&] { press(M::WheelPush); });
+    {
+        auto marker = [&] { const Project p = project(); return p.song.marker_count ? std::string(p.song.markers[0].name) : std::string("?"); };
+        const std::string first = marker();
+        check(first != "?", "Shift + the push on Song: a marker");
+        shifted([&] { wheel(1); wheel(1); wheel(1); });
+        check(marker() != first && layer.last_job() == "SongMarkerName", "Shift + the wheel: the marker's name");
+        press(M::Undo);
+        check(marker() == first, "a turn of the marker's name is one undo step");
+    }
+
     // Back held goes to Play from any depth (the press has gone up one level first).
     shell.console(now, [](Context& c) { c.open(PageId::Stage); c.open(PageId::Mixer); c.open(PageId::Song); });
     key(M::Back, true); wait(500); key(M::Back, false);
     check(ui().page == PageId::Stage && layer.last_job() == "BackToPlay", "Back held: Play");
-    // The Overview: Shift + Step 1 again closes it; Back held leaves for Play, nothing opened.
+    // The Overview: Shift + Step 1 again closes it; Back held leaves for Play, nothing opened. Opened, its pads are kept
+    // in the folders from now on (the store's overview_in_use(); before, nothing is written there).
+    auto store = std::make_unique<ProjectStore>();
+    shell.console(now, [&](Context& c) { c.store = store.get(); });
+    check(!store->overview_in_use(), "the Overview not yet in use");
     shifted([&] { tap_step(0); });
     check(ui().page == PageId::Overview, "Shift + Step 1: the Overview");
+    check(store->overview_in_use(), "the Overview opened: in use");
+    shell.console(now, [](Context& c) { c.store = nullptr; });
     shifted([&] { tap_step(0); });
     check(ui().page != PageId::Overview, "Shift + Step 1 again: closed");
     shifted([&] { tap_step(0); });
@@ -5298,6 +5391,23 @@ unsigned move_seq_jobs() {
         const Track t = project().tracks[1];
         check(t.repeat_rate != rate && t.arp_rate == t.repeat_rate && t.repeat, "Shift + Step 11 held + the wheel: one rate, Repeat still on");
     }
+    // A track with both on and two rates (as a project may hold them): a job that turns neither on and sets no rate
+    // leaves them so, and so do Undo and Redo.
+    shell.console(now, [](Context& c) {
+        c.select_track(1); c.set_repeat(1, true); c.set_arp(1, true);
+        auto& t = c.track();
+        t.arp_rate = uint8_t((t.repeat_rate + 1) % arp_rates);
+    });
+    {
+        auto both = [&] { const Track t = project().tracks[1]; return t.arp && t.repeat && t.arp_rate != t.repeat_rate; };
+        check(both(), "both on, two rates");
+        now += 400; press(M::Mute); now += 400; press(M::Mute);
+        check(both(), "a job that turns neither on: both stay, two rates");
+        now += 400; press(M::Undo);
+        check(both(), "Undo: both stay");
+        shifted([&] { press(M::Undo); });
+        check(both(), "Redo: both stay");
+    }
     shell.console(now, [](Context& c) { c.set_repeat(1, false); c.set_arp(1, false); });
     // Copy held: a kit pad, Plus (the next 16), a pad: copied across banks, at once.
     kit_setup();
@@ -5351,6 +5461,15 @@ unsigned move_seq_jobs() {
     check(ui().options == UiState::Options::Browser && option_rows(project(), ui()).names[0] == "STAR / UNSTAR", "Shift held in the browser: STAR / UNSTAR first");
     press(M::WheelPush); key(M::Shift, false);
     check(layer.last_job() == "ListPush" && ui().options == UiState::Options::None && ui().page == PageId::Samples, "Shift + the push on the options: their row, not Sample Options");
+    // On Sounds (Plugins, presets) no STAR / UNSTAR: the Samples page's cursor is not theirs.
+    shell.console(now, [](Context& c) { c.open(PageId::Sounds); });
+    now += 400; key(M::Shift, true); now += 500; layer.tick(now);
+    {
+        const auto rows = option_rows(project(), ui());
+        check(ui().options == UiState::Options::Browser && rows.count == 3 && rows.names[0] == "SAVE SAMPLE", "Shift held on Sounds: its options, no STAR / UNSTAR");
+    }
+    key(M::Shift, false);
+    shell.console(now, [](Context& c) { c.ui.options = UiState::Options::None; c.open(PageId::Samples); });
     shell.console(now, [](Context& c) { c.open(PageId::Stage); });
     // The SEQ editors: Shift + the wheel from Step Edit to Roll; Shift + Loop again leaves them.
     shell.console(now, [](Context& c) { c.open(PageId::Stage); c.open(PageId::StepEdit); });

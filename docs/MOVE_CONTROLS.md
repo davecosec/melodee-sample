@@ -225,6 +225,8 @@ Session (a row a track of the bank, a column a pattern) and the Overview.
 | Step (Typing) | (Text is typed with the wheel) | A digit, steps 1-10 | done |
 | Shift held + Step (Typing) | The same | The same | done |
 | Step (list) | (A menu takes no steps) | Nothing: a menu or sheet over Play leaves the pattern under it as it is; a question a step asked is still answered by that step (with what it was held with) | free |
+| Delete held + Step (list) | (A menu takes no steps) | Nothing to the pattern under it; a track's clear asked by a step (Delete + a step on the Mixer) is answered yes by that same step | done |
+| Copy held + Step (list) | (A menu takes no steps) | Nothing: no step copied under a menu or sheet | free |
 | Track button held + Step | No job | Picks track 1-16; an empty one opens the new-track sheet | done |
 | Track button held + Mute held + Step | No job | Mutes or unmutes track 1-16 | done |
 | Track button held + Shift + Mute held + Step | No job | Solos or unsolos track 1-16 | done |

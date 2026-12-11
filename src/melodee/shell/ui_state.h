@@ -237,6 +237,9 @@ struct UiState {
     // A step held on a page with no steps of its own (a device's step buttons): its cards are its locks, or with
     // `held_trig` its notes' TRIG (ratchet, ramp, condition), until it is let go.
     bool held_trig = false;
+    // `held_step` held by a device's own step button (step_button(), Ableton Move's), not Step Edit's pads: only that
+    // step locks and shows its cards off Step Edit. Never set on the MPC.
+    bool held_step_button = false;
     // A card shown in full (a device's touch knobs, Shift + a knob touched): 0-2, the Shift row's 3-5; -1 none.
     // Its handle (START, END, a slice's cut) is the one in focus, closed in on (shell/zoom_view.h).
     int8_t card_fine = -1;

@@ -425,8 +425,14 @@ void ProjectStore::start_export(Request& r) {
         export_busy.store(false, std::memory_order_release);
     });
 }
-void ProjectStore::duplicate(const std::string& path, int pad) { push(new Request {Request::Kind::Duplicate, path, {}, {}, pad}); }
-void ProjectStore::claim_pad(const std::string& path, int pad) { push(new Request {Request::Kind::Pad, path, {}, {}, pad}); }
+void ProjectStore::duplicate(const std::string& path, int pad) {
+    if (pad >= 0) use_overview();
+    push(new Request {Request::Kind::Duplicate, path, {}, {}, pad});
+}
+void ProjectStore::claim_pad(const std::string& path, int pad) {
+    use_overview();
+    push(new Request {Request::Kind::Pad, path, {}, {}, pad});
+}
 void ProjectStore::remove(const std::string& path) { push(new Request {Request::Kind::Remove, path, {}}); }
 void ProjectStore::new_folder() { push(new Request {Request::Kind::NewFolder, {}, {}}); }
 void ProjectStore::open_at_start(const std::string& path) { push(new Request {Request::Kind::OpenAtStart, path, {}}); }
@@ -1123,7 +1129,7 @@ void ProjectStore::run(Request& r) {
         keep_pad(r.path, r.pad, true);
         break;
     case Request::Kind::Remove:
-        keep_pad(r.path, -1);
+        if (overview_in_use()) keep_pad(r.path, -1);
         fs::remove(r.path, error);
         for (const char* tail : project_folders) // a samples folder only when Melodee made it (shell/project_samples.h)
             if (std::strcmp(tail, " Samples") || samples_folder_made(folder_of(r.path, tail).string())) fs::remove_all(folder_of(r.path, tail), error);
@@ -1152,7 +1158,7 @@ void ProjectStore::run(Request& r) {
         if (fs::exists(target, error)) { publish_message("A project has that name"); return; }
         fs::rename(r.path, target, error);
         if (error) { publish_message("Could not rename"); return; }
-        if (const auto pads = read_pads(fs::path(r.path).parent_path()); pads.count(fs::path(r.path).filename().string())) { // its pad kept
+        if (const auto pads = read_pads(fs::path(r.path).parent_path()); overview_in_use() && pads.count(fs::path(r.path).filename().string())) { // its pad kept
             const int pad = pads.at(fs::path(r.path).filename().string());
             keep_pad(r.path, -1);
             keep_pad(target, pad, true);
@@ -1173,7 +1179,7 @@ void ProjectStore::run(Request& r) {
         }
         fs::rename(r.path, target, error);
         if (error) { publish_message("Could not move"); return; }
-        keep_pad(r.path, -1); // the folder it went to gives it a pad as it is listed
+        if (overview_in_use()) keep_pad(r.path, -1); // the folder it went to gives it a pad as it is listed
         carry_loops(r.path, target, false);
         if (start == r.path) { start = target.string(); write_settings(error); }
         if (last == r.path) remember(target.string());
@@ -1340,7 +1346,8 @@ void ProjectStore::scan() {
             return a.kind == ProjectEntry::Kind::Folder ? a.name < b.name : a.modified > b.modified;
         });
         // The Set Overview's pads: each entry keeps its own; one new to the folder takes the first free pad, oldest
-        // first, and the file is written again (not in the stock app's folders, read only: there in memory alone).
+        // first, and the file is written again (not in the stock app's folders, read only: there in memory alone; nor
+        // before the Set Overview is in use, use_overview()).
         auto pads = read_pads(dir);
         bool changed = false;
         for (auto& e : entries) if (auto at = pads.find(fs::path(e.path).filename().string()); at != pads.end()) e.pad = at->second;
@@ -1356,7 +1363,7 @@ void ProjectStore::scan() {
             pads[fs::path(e.path).filename().string()] = e.pad;
             changed = true;
         }
-        if (changed && !in_stock(folder) && !on_internal(folder) && !on_card_top(folder)) write_pads(dir, pads);
+        if (changed && overview_in_use() && !in_stock(folder) && !on_internal(folder) && !on_card_top(folder)) write_pads(dir, pads);
     }
     // Every folder under the root, for Move to folder (four deep at most).
     std::vector<std::string> folders;

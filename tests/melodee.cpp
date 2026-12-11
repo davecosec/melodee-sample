@@ -4,6 +4,7 @@
 // the engine host's sequencer and mixer, and synth tracks as plug-ins.
 #include "drivers/direct_monitor.h"
 #include "melodee/shell/ask.h"
+#include "melodee/shell/project_store.h"
 #include "melodee/shell/stock_seq.h"
 #include "melodee/shell/pad_tuner.h"
 #include "melodee/shell/pattern_name.h"
@@ -1756,6 +1757,21 @@ void button_remap() {
                 app_profile().stock_controls = true;
             }
             app_profile() = AppProfile {};
+        }
+        { // The Set Overview's pads: a folder's `.move-pads` is written (or renamed, or let go) only once the Overview is in
+          // use (opened, a pad claimed, a copy put on a pad), so the MPC, which never opens it, writes none.
+            auto store = std::make_unique<ProjectStore>();
+            CHECK(!store->overview_in_use());
+            store->duplicate("/nowhere/A.mldp"); store->rename("/nowhere/A.mldp", "B"); store->remove("/nowhere/B.mldp");
+            CHECK(!store->overview_in_use()); // a copy on the first free pad, a rename, a removal: not the Overview's
+            store->claim_pad("/nowhere/A.mldp", 2);
+            CHECK(store->overview_in_use());
+            auto copied = std::make_unique<ProjectStore>();
+            copied->duplicate("/nowhere/A.mldp", 3);
+            CHECK(copied->overview_in_use()); // a Duplicate onto a pad
+            auto opened = std::make_unique<ProjectStore>();
+            opened->use_overview();
+            CHECK(opened->overview_in_use());
         }
         { // D1-A, one confirmation rule: Melodee does what undo restores at once (a notice with the undo keys); the
           // stock profile asks first. Files, Looper audio, settings and leaving a project ask in both.
@@ -11145,6 +11161,15 @@ void pattern_motion() {
         CHECK(lock_place(*project, ui, q, tick, hold) && tick == 3 * sixteenth_ticks && hold == 2 * sixteenth_ticks);
         ui.held_step = -1;
         CHECK(page_bindings(*project, ui, q, false)[0].kind == Binding::Kind::StepLength && !lock_place(*project, ui, q, tick, hold));
+        // A step held on Step Edit's pads carried to another page (the MPC: the page changed while it is held) locks
+        // nothing there, as main; only a device's own step button held (held_step_button, the Move's) locks off Step Edit.
+        ui.page = PageId::Stage; ui.held_step = 3;
+        CHECK(!lock_place(*project, ui, q, tick, hold) && page_bindings(*project, ui, q, false)[0].kind != Binding::Kind::Lock);
+        CHECK(page_bindings(*project, ui, q, true)[0].kind != Binding::Kind::None);
+        ui.held_step_button = true;
+        CHECK(lock_place(*project, ui, q, tick, hold) && tick == 3 * sixteenth_ticks && page_bindings(*project, ui, q, false)[0].kind == Binding::Kind::Lock);
+        CHECK(page_bindings(*project, ui, q, true)[0].kind == Binding::Kind::None); // its locks have no Shift row
+        ui.held_step_button = false; ui.held_step = -1; ui.page = PageId::StepEdit;
         ui.page = PageId::Roll; ui.roll_key = 60; ui.held_note = 4;
         CHECK(page_bindings(*project, ui, q, false)[0].kind == Binding::Kind::Lock && lock_place(*project, ui, q, tick, hold) && hold == 2 * sixteenth_ticks);
         // Erase + pot on a lock card: that lane's lock out; the step's note, the other lane's lock and the lane's
