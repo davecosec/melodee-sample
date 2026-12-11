@@ -111,6 +111,7 @@ private:
     int held_track = -1;       // the track button held first (0-3), -1 none: as it goes down and up
     int held_pad = -1;         // the Move pad held first (Session's chain), -1 none
     int copy_step = -1;        // Copy held: the step (or Loop Mode's bar) copied from, until the next step
+    int copy_track_from = -1;  // Copy held: the track (0-15) a track button or a step picked to copy or move, until the next
     unsigned song_page = 0;    // Song: the eight bars on the pads
     unsigned print_choice = 0; // PRINT's wheel: FREEZE, DEEP FREEZE, ALL, NONE, UNFREEZE
     bool filling = false;      // Loop held while playing: Fill until it is let go

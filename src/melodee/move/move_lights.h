@@ -23,6 +23,7 @@ struct LightScene {
     uint16_t held = 0;               // what the layer holds (bindings::held)
     int held_track = -1;             // the track button held first (0-3), -1 none
     bool shift = false;              // Shift down (or locked)
+    bool shift_locked = false;       // Shift locked (a double press): its light blinks
     uint32_t now = 0;                // ms
     const std::array<int8_t, move_surface::pads>* sounding = nullptr; // the shell pad a Move pad holds + 1
     const std::array<Rgb, 16>* mpc_pads = nullptr; // the MPC's sixteen as Shell::lights() lit them, for the pages that keep its pads

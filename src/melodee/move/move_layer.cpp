@@ -181,7 +181,7 @@ void MoveLayer::input(const MoveInput& e, uint32_t now) {
         });
     // Copy let go: no copy waits for its target any more.
     if (e.kind == MoveInput::Kind::Button && e.button() == move_surface::Button::Copy && !e.down) {
-        copy_from = copy_step = -1;
+        copy_from = copy_step = copy_track_from = -1;
         look(now, [](Context& c) { c.ui.fx_copied_chain = -1; }); // the Device View's effect kept for a paste
     }
     // A pad let go ends what it started, whatever the table says now.
@@ -278,8 +278,10 @@ void MoveLayer::use(const Use& u, uint32_t now) {
     if (arp_watch) look(now, [&](Context& c) { one_arp(c, was); });
     if (done) {
         last_done.store(uint16_t(job), std::memory_order_relaxed);
-        // A press whose job is done: its let-go is no tap. Shift's own press only holds it (its Hold has jobs).
-        if (u.gesture == Gesture::Press && u.control != Control::Pad && u.control != Control::Step && u.control != Control::Shift)
+        // A press whose job is done: its let-go is no tap. Shift's own press only holds it (its Hold has jobs); Back's
+        // keeps its hold (a press goes up a level, held all the way out to Play).
+        if (u.gesture == Gesture::Press && u.control == Control::Back) gestures.spend_tap(u.control, u.index);
+        else if (u.gesture == Gesture::Press && u.control != Control::Pad && u.control != Control::Step && u.control != Control::Shift)
             gestures.spend(u.control, u.index);
     } else {
         missing.fetch_add(1, std::memory_order_relaxed);
@@ -300,6 +302,7 @@ void MoveLayer::lights(MoveLights& out, uint32_t now) {
         scene.held = gestures.held();
         scene.held_track = held_track;
         scene.shift = shift_down || gestures.shift_locked();
+        scene.shift_locked = gestures.shift_locked();
         scene.now = now;
         scene.sounding = &sounding;
         scene.mpc_pads = &shell.pads_lit();

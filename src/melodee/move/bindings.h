@@ -121,6 +121,7 @@ constexpr uint16_t none = 0, shift = 1 << 0, track = 1 << 1, step = 1 << 2, pad 
     X(StepTrig) X(Fill) X(LaunchScene) X(SeqPages) X(Playhead) X(ChainPattern) \
     X(LoopPad) X(LoopPadNow) X(SelectLoop) X(LoopLevel) X(MuteLoop) X(SoloLoop) X(LoopRecord) X(PickLoop) X(LoopSheet) \
     X(PickProject) X(ProjectPage) X(DeleteSelection) X(MoveTrack) X(TypeTurn) \
+    X(CopyColumn) X(ClearColumn) X(SongMarkerName) X(SongMarkerDelete) X(CopyTrackButton) X(ClearTrackButton) X(ClearLoop) \
     X(SongPick) X(SongCopyClip) X(SongDeleteClip) X(SongMuteClip) X(SongBar) X(SongLoopRange) X(SongCursor) X(SongPush) \
     X(SongMarker) X(SongDuplicate) X(SongDelete) X(SongLoopClip) X(SongPage) X(SongMarkerJump) X(PlaySong) X(RestartSong) \
     X(RecordSong) X(SongExport) X(TakeJam) X(Print) X(PrintPattern) X(PrintBank) X(PrintTurn) X(PrintPush) \
@@ -190,7 +191,8 @@ Mapped map(const MoveInput& input);
 // Presses, taps, holds and double presses from the surface's edges, and
 // what is held. Shift is held while down or locked (a double press locks it,
 // any press unlocks it); a locked Shift is not held for Play, as on the
-// Move (Shift + Play restarts only with Shift down).
+// Move (Shift + Play restarts only with Shift down), for Back, nor for the
+// pads (a kit's pads sound and Chop's slices play; Shift + a pad by hand).
 class Gestures {
 public:
     using Clock = std::chrono::steady_clock;
@@ -208,6 +210,8 @@ public:
     void reset();
     // A control still down whose press did its job: its let-go is no tap.
     void spend(Control control, int index);
+    // The same, its hold still to come (Back: a press goes up a level, held all the way out).
+    void spend_tap(Control control, int index);
 
 private:
     struct Down {
@@ -217,6 +221,7 @@ private:
         uint16_t held = 0;  // what was held when it went down
         int held_step = -1;
         bool used = false;  // something else was used while it was down
+        bool no_tap = false; // its press did its job: no tap (spend_tap), its hold still to come
         bool held_long = false;
     };
     std::vector<Down> downs;

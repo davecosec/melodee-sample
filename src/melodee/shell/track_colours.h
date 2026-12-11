@@ -55,6 +55,7 @@ inline int colour_sheet_slot(const Project& project, const UiState& ui) {
 }
 
 void track_colour_open(Context& c);                          // the MENU's TRACK COLOUR
+void track_colour_open(Context& c, unsigned track);          // the same for any track, the one selected staying so
 void sequence_colour_open(Context& c);                       // the MENU's COLOUR on Sequences / SEQUENCE COLOUR on Patterns
 bool track_colour_button(Context& c, SurfaceButton button);  // while it is open: true when the button was its
 void track_colour_wheel(Context& c, int delta);

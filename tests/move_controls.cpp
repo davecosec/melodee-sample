@@ -577,6 +577,78 @@ void test_looper() {
     CHECK(resolve(looper, use_of(Control::Back, Gesture::Press, held::shift)) == Job::Quit);
 }
 
+// The 0.7 audit's arrangement and navigation (builder B): Session's Copy and Delete, columns, the track buttons with
+// Copy and Delete, a menu's steps, the Looper's and the Mixer's modifiers, Song's markers, Back, a locked Shift.
+void test_navigation() {
+    using move_surface::Button;
+    const Where kit {Screen::Play, Track::Kit}, session {Screen::Session, Track::Kit}, list {Screen::List, Track::Kit};
+    const Where mixer {Screen::Mixer, Track::Kit}, looper {Screen::Looper, Track::Kit}, song {Screen::Song, Track::Kit};
+    const Where overview {Screen::Overview, Track::Kit};
+    CHECK(resolve(session, use_of(Control::Copy, Gesture::Tap)) == Job::DuplicatePattern);
+    CHECK(resolve(session, use_of(Control::Delete, Gesture::Tap)) == Job::DeleteCurrentPattern);
+    CHECK(resolve(session, use_of(Control::Copy, Gesture::Press, held::shift)) == Job::CopyColumn);
+    CHECK(resolve(session, use_of(Control::Delete, Gesture::Press, held::shift)) == Job::ClearColumn);
+    CHECK(resolve(kit, use_of(Control::Copy, Gesture::Press, held::shift)) == Job::Nothing); // free elsewhere
+    // The track buttons with Copy and Delete held.
+    CHECK(resolve(kit, use_of(Control::TrackButton, Gesture::Press, held::copy, 1)) == Job::CopyTrackButton);
+    CHECK(resolve(kit, use_of(Control::TrackButton, Gesture::Press, held::del, 1)) == Job::ClearTrackButton);
+    CHECK(resolve(list, use_of(Control::TrackButton, Gesture::Press, held::del, 1)) == Job::ClearTrackButton); // its question
+    // A menu's steps leave the pattern under it; with a track button and Delete held, a step's question answered.
+    CHECK(resolve(list, use_of(Control::Step, Gesture::Press, held::none, 4)) == Job::Nothing);
+    CHECK(resolve(list, use_of(Control::Step, Gesture::Release, held::none, 4)) == Job::Nothing);
+    CHECK(resolve(list, use_of(Control::Step, Gesture::Press, held::track | held::del, 4)) == Job::ClearTrack);
+    CHECK(resolve(list, use_of(Control::Step, Gesture::Press, held::shift, 4)) == Job::Tempo);
+    // The Mixer and the Looper: modifiers and pads never reach a kit's jobs; Delete + a loop's pad clears it.
+    for (uint16_t bits : {held::copy, held::del, held::mute, uint16_t(held::shift | held::mute), held::step}) {
+        CHECK_SAID(resolve(mixer, use_of(Control::Pad, Gesture::Press, bits, 3, 2)) == Job::Nothing, "Mixer, held " << bits);
+        if (bits != held::del) CHECK_SAID(resolve(looper, use_of(Control::Pad, Gesture::Press, bits, 3, 2)) == Job::Nothing, "Looper, held " << bits);
+    }
+    CHECK(resolve(looper, use_of(Control::Pad, Gesture::Press, held::del, 3)) == Job::ClearLoop);
+    CHECK(resolve(looper, use_of(Control::Pad, Gesture::Press, held::del, 4)) == Job::Nothing);
+    CHECK(resolve(mixer, use_of(Control::Step, Gesture::Press, held::copy, 4)) == Job::CopyTrack);
+    CHECK(resolve(mixer, use_of(Control::Step, Gesture::Press, held::del, 4)) == Job::ClearTrack);
+    // Song's markers: Shift + the wheel names, Delete + the push removes.
+    CHECK(resolve(song, use_of(Control::WheelTurn, Gesture::Turn, held::shift)) == Job::SongMarkerName);
+    CHECK(resolve(song, use_of(Control::WheelPush, Gesture::Press, held::del)) == Job::SongMarkerDelete);
+    // Back on the Overview acts on its let-go; held, Play.
+    CHECK(resolve(overview, use_of(Control::Back)) == Job::Nothing);
+    CHECK(resolve(overview, use_of(Control::Back, Gesture::Tap)) == Job::Back);
+    CHECK(resolve(overview, use_of(Control::Back, Gesture::Hold)) == Job::BackToPlay);
+    auto t0 = Clock::time_point {} + 10s;
+    {   // Back pressed, its job done (the layer spends its tap), held on: its hold still comes, no tap after.
+        Gestures g;
+        auto down = g.feed(button(Button::Back, true), t0);
+        CHECK(down.size() == 1 && resolve(kit, down[0]) == Job::Back);
+        g.spend_tap(Control::Back, 0);
+        auto due = g.tick(t0 + 450ms);
+        CHECK(due.size() == 1 && due[0].gesture == Gesture::Hold && resolve(kit, due[0]) == Job::BackToPlay);
+        CHECK(g.feed(button(Button::Back, false), t0 + 500ms).empty());
+        // Tapped: on the Overview its let-go is the tap.
+        g.feed(button(Button::Back, true), t0 + 1s);
+        auto up = g.feed(button(Button::Back, false), t0 + 1100ms);
+        CHECK(up.size() == 1 && up[0].gesture == Gesture::Tap && resolve(overview, up[0]) == Job::Back);
+    }
+    {   // A locked Shift: held for a step, not for a pad (a kit's pad sounds, Chop plays, typing's keys by the layer).
+        Gestures g;
+        g.feed(button(Button::Shift, true), t0);
+        g.feed(button(Button::Shift, false), t0 + 50ms);
+        g.feed(button(Button::Shift, true), t0 + 150ms);
+        g.feed(button(Button::Shift, false), t0 + 200ms);
+        CHECK(g.shift_locked());
+        CHECK(g.held(Control::Step) == held::shift && g.held(Control::Pad) == held::none);
+        MoveInput pad;
+        pad.kind = MoveInput::Kind::Pad; pad.index = 2; pad.down = true; pad.value = 90;
+        auto hit = g.feed(pad, t0 + 1s);
+        CHECK(hit.size() == 1 && hit[0].held == held::none && resolve(kit, hit[0]) == Job::PlayPad);
+        CHECK(resolve({Screen::Chop, Track::Kit}, hit[0]) == Job::PlaySlice);
+        CHECK(pad_sounds(kit, g.held(Control::Pad), 2));
+        pad.down = false;
+        g.feed(pad, t0 + 1100ms);
+        auto steps = g.feed(step_input(4, true), t0 + 1200ms);
+        CHECK(steps.size() == 1 && resolve(kit, steps[0]) == Job::Tempo);
+    }
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -589,6 +661,7 @@ int main(int argc, char** argv) {
     test_pads_played();
     test_gestures();
     test_looper();
+    test_navigation();
     std::cout << "controls-tests: " << checks - failures << '/' << checks << " checks passed\n";
     return failures ? 1 : 0;
 }

@@ -95,9 +95,9 @@ after Schwung) differ for some buttons:
 | Kit pad lights (kit depth) | **Dim, with a flare**: a pad with a sample dim in its colour, bright while it sounds; the last pad bright in its colour, white while held or sounding (a press flashes and fades back); a muted pad dark grey (the Move's dim white); an empty pad off. |
 | Effects in the Device View | **The wheel walks the track's effects as devices** (the Move's two a Track Preset): the track, its sound, a kit pad's own four, the track's six, then `+`; the knobs follow the item in focus; the push opens the effect browser (Melodee's families and Schwung's audio effects), **Shift + push the effect's options** (bypass, move, copy, paste, remove), as Sample Options on a pad. **A module's own pages are entered with the push and follow Schwung's** (Kerem, 2026-11-21, replacing 2026-11-20's door): inside, the wheel pages, Shift + the wheel jumps a section, the push is Schwung's click, Back goes up one layer at a time and finally out to the Device View; a page the module draws (Webstream's Browse, Schimera's mouth) is one of them, drawn in place, a door only where Schwung makes it one. |
 | Effect shortcuts | The manual gives none; Control Live deactivates a device with Mute + push. **Mute held + push bypasses the effect in focus, Delete held + push removes it, Copy held + push copies it** (and, Copy still held, a push on another slot pastes it). |
-| Knob FX, Pad FX, Flex Beat | **Shift + Step 4 again** (on the Mixer) opens Knob FX, again Pad FX, again Flex Beat, then the Mixer once more. |
+| Knob FX, Pad FX, Flex Beat | **Shift + Step 4 again** (on the Mixer) opens Knob FX, again Pad FX, again Flex Beat, then out of the Mixer, back where it was opened (an audit, 2026-12-11: the round ends outside, as Shift + Step 12 and 13 close theirs). |
 | USB audio | **No USB audio to a computer beyond Ableton's own** (Kerem, 2026-11-21). Ableton's "Ableton Move Audio" belongs to the XMOS, whose firmware fixes it at 2 in and 2 out, and Melodee reaches the XMOS only with one 16-bit stereo stream (the SPI page), so it cannot gain channels. A second device, an 18-channel UAC2 gadget beside the CM4's USB network (kernel modules built to match the stock kernel, eight stereo submixes), was built and seen on a Mac with 18 inputs, then dropped: a separate device, a root step each boot, the Move's kernel added to. In git history (0a65227, 67ad2f2) should it come back. |
-| Mixer | **Shift + Step 4**: knobs 1-8 are eight tracks of the page (the wheel: levels, pans, sends A-D, MAIN, then **EQ and COMP of the track in hand**), **Left and Right 1-8, 9-16, then the submixes S1-S8**; the 16 steps are the tracks: a step selects, **Mute held + step mutes, Shift + Mute held + step solos** (as with the track buttons); on the submixes, steps 1-8 are the submixes. The push opens the page's chain (the track's, a submix's, a bus's, the master's with its compressor); on EQ or COMP it turns that off or on. **Touching the Volume knob shows the main meter**; **Shift + Mute alone lets every mute go** (Melodee's Unmute everything). |
+| Mixer | **Shift + Step 4**: knobs 1-8 are eight tracks of the page (the wheel: levels, pans, sends A-D, MAIN, then **EQ and COMP of the track in hand**), **Left and Right 1-8, 9-16, then the submixes S1-S8**; the 16 steps are the tracks: a step selects (an empty track too, no new-track sheet), **Mute held + step mutes, Shift + Mute held + step solos** (as with the track buttons), **Copy held + step, then another, copies a track and Delete held + step deletes one**; on the submixes, steps 1-8 are the submixes S1-S8 (select, mute, solo; Copy and Delete nothing). The push opens the page's chain (the track's, a submix's, a bus's, the master's with its compressor); on EQ or COMP it turns that off or on. **Touching the Volume knob shows the main meter**; **Shift + Mute alone lets the solos go when anything is soloed, else every mute** (Melodee's Unmute everything). |
 | Step TRIG (sequencer) | Step held + knob stays the Move's per-step automation (locks). **Step held + wheel push turns the knobs to Melodee's TRIG** for the step's notes (chance, condition, ratchet, ramp, pitch ramp, accent, slide, tie); push again, back to the locks. |
 | Melodee's sequencer pages | **Shift + Loop (a tap) opens Melodee's SEQ pages**: Pattern (its push: Half and Double Seq and Speed, the variations), Step entry, Roll, Motion, MOD, Macros, Feel, Follow, Lane and Euclid; Shift + turn the page (on Step Edit, Roll, Motion and MOD, from one to the next; Entry and Euclid through Step Edit's cards); Shift + Loop again goes back. **Loop held is the whole pattern** (2026-12-11): Left halves it, Right doubles it, Shift + Left / Right halves or doubles the speed with the length, Plus / Minus transposes it (held: an octave), the wheel its length. Held with the wheel, Shift + Loop stays the Move's fine length. Chop stays on Shift + push. |
 | Fill | **Loop held 0.4 s while playing is Fill**, on Play and in Loop Mode, until it is let go or Loop held does another job (FILL conditions play). Loop tapped stays Loop Mode; Loop held + wheel the length. |
@@ -160,8 +160,8 @@ Session (a row a track of the bank, a column a pattern) and the Overview.
 | Shift held + Pad (Typing) | (Text is typed with the wheel) | A key as a capital, Shift held or locked (Kerem, 2026-11-21) | done |
 | Pad (Sampling) | Records into that pad (pulsing red); the pad again, any pad or Sampling stops; held, records until let go; another pad while recording carries on onto it from there | Melodee's Record onto the pad; a pad hit while recording starts the next part there; with Melodee's own sound as the source the pads play it once the take is armed | done |
 | Pad let go (Sampling) | A pad held while recording: the recording ends as it is let go | The same: held 0.4 s or more, the take ends as the pad is let go; tapped, it records on | done |
-| Pad (Session) | Launches the clip (a row a track, a column a scene); an empty slot is selected for a new clip; sliding down a column plays the scene | Launches the track's pattern, kept in the sequence in hand (melodee-sample's sequence links); a column is a scene. The playing pattern's pad again, while playing: the track off from the next bar, kept off | done |
-| Pad held + Pad (Session) | No job | Chains the held pad's pattern with the next ones of its row: each plays once, then round again (Melodee's CHAN) | done |
+| Pad (Session) | Launches the clip (a row a track, a column a scene); an empty slot is selected for a new clip; sliding down a column plays the scene | Launches the track's pattern, kept in the sequence in hand (melodee-sample's sequence links); a column is a scene; stopped, the transport starts with it. The playing pattern's pad again, while playing: the track off from the next bar, kept off | done |
+| Pad held + Pad (Session) | Sliding down a column launches each clip, the scene | A pad of another row launches its pattern, as a pad alone (the Move's slide down a scene); pads of the held pad's row chain its pattern with them: each plays once, then round again (Melodee's CHAN) | done |
 | Shift + Pad (Session) | With an audio clip copied: pastes it bounced into an audio clip slot | Pastes the copied pattern printed to audio | wave 2: song & export |
 | Pad (Overview) | Selects a Set; Play previews it | Picks a project (pulsing), a folder or an empty pad; Back or a track button opens it | done |
 | Shift + Pad (Overview) | The Set's options: colour, Ableton Cloud | The project's options: colour, and Melodee's project sheet (save as new, rename, duplicate, move, load kit...) | done |
@@ -182,6 +182,11 @@ Session (a row a track of the bank, a column a pattern) and the Overview.
 | Pad (Pad FX) | (No Pad FX on the Move) | A punch while held, pressure its depth; up to four at once, a fifth takes the oldest's place | done |
 | Delete held + Pad (Pad FX) | (As above) | Takes that punch's kept punches out of the pattern | done |
 | Pad (Flex Beat) | (No Flex Beat on the Move) | Pads 1-16: pad 1 Empty, 2-16 the fifteen time effects over the master | done |
+| Copy held + Pad (Mixer) | (No Mixer on the Move) | Nothing: the Mixer's pads play the track, a kit's pads are not copied from here | free |
+| Delete held + Pad (Mixer) | (As above) | Nothing, as above | free |
+| Mute held + Pad (Mixer) | (As above) | Nothing, as above | free |
+| Shift + Mute held + Pad (Mixer) | (As above) | Nothing, as above | free |
+| Step held + Pad (Mixer) | (As above) | Nothing, as above | free |
 | Step held + Pad | Adds or removes that note on the step | The same on the pattern, a kit's pad or a note track's note; 16 Pitches' right 16: the pad at that pitch, beside the others | done |
 | Step held + Pad (Loop) | The note on every step of the bar | The same | done |
 | Shift + Step 16 held + Pad | Quantizes that drum pad's notes | Time Correct on that pad | done |
@@ -219,12 +224,15 @@ Session (a row a track of the bank, a column a pattern) and the Overview.
 | Step (Chop) | No job | Plays the sample from that sixteenth (the steps are the sample in 16 parts, lit where a cut falls) | done |
 | Step (Typing) | (Text is typed with the wheel) | A digit, steps 1-10 | done |
 | Shift held + Step (Typing) | The same | The same | done |
+| Step (list) | (A menu takes no steps) | Nothing: a menu or sheet over Play leaves the pattern under it as it is; a question a step asked is still answered by that step (with what it was held with) | free |
 | Track button held + Step | No job | Picks track 1-16; an empty one opens the new-track sheet | done |
 | Track button held + Mute held + Step | No job | Mutes or unmutes track 1-16 | done |
 | Track button held + Shift + Mute held + Step | No job | Solos or unsolos track 1-16 | done |
-| Step (Mixer) | (No Mixer on the Move) | Selects that track; on the submixes, steps 1-8 pick a submix | done |
+| Step (Mixer) | (No Mixer on the Move) | Selects that track, an empty one too (no new-track sheet); on the submixes, steps 1-8 pick a submix | done |
 | Mute held + Step (Mixer) | (As above) | Mutes or unmutes that track; on the submixes, that submix | done |
 | Shift + Mute held + Step (Mixer) | (As above) | Solos or unsolos that track; on the submixes, that submix | done |
+| Copy held + Step (Mixer) | (As above) | Copies a track: the first step the source, the next the copy, as on the sixteen tracks (one undo step, nothing asked); on the submixes, nothing | done |
+| Delete held + Step (Mixer) | (As above) | Deletes that track, as on the sixteen tracks; on the submixes, nothing | done |
 | Step (Knob FX) | (No Knob FX on the Move) | Knob FX on or off for that track | done |
 
 ### Shift + steps
@@ -234,13 +242,13 @@ while Shift is held.
 
 | Control | On the Move | In Melodee | Status |
 | --- | --- | --- | --- |
-| Shift + Step 1 | The Set Overview | Projects, 32 to a page, each keeping its pad | done |
+| Shift + Step 1 | The Set Overview | Projects, 32 to a page, each keeping its pad; again, it closes (nothing opened) | done |
 | Shift + Step 2 | Setup: battery, Wi-Fi, update, Cloud, Control Live, Link, MIDI and MIDI Sync, USB-C audio, Move Manager, brightness | Setup: Melodee's settings (pads, lights and brightness, the usage log, About), MIDI and sync, the web page, Back to Move | done |
 | Shift + Step 3 | Workflow Settings: quantize amount, step grid, count-in, autoload, time signature, maximum recording length | The same for Melodee's patterns | done |
-| Shift + Step 4 | No job | The Mixer: 16 tracks, their effects; on the Mixer, Knob FX, then Pad FX, then Flex Beat | done |
-| Shift + Step 5 | Tempo (the wheel; Shift for fine; push confirms) | The Tempo screen (today on Shift + Play) | done |
+| Shift + Step 4 | No job | The Mixer: 16 tracks, their effects; on the Mixer, Knob FX, then Pad FX, then Flex Beat; on Flex Beat, out of the Mixer | done |
+| Shift + Step 5 | Tempo (the wheel; Shift for fine; push confirms) | The Tempo screen, the wheel on the tempo; again, it closes; from Step 7's, the tempo on the wheel | done |
 | Shift + Step 6 | Metronome on or off | The same (today a push on the Tempo screen) | done |
-| Shift + Step 7 | Groove: triplet sixteenth swing, 0-100 % and beyond | Swing (today knob 2 on the Tempo screen) | done |
+| Shift + Step 7 | Groove: triplet sixteenth swing, 0-100 % and beyond | The Tempo screen with the swing large, on the wheel (knob 2 its card too); again, it closes; from Step 5's, the swing on the wheel | done |
 | Shift + Step 8 | Layout: 16 Pitches on or off (drums) | 16 Pitches on the right 16 pads, the left 16 one bank of the kit as the MPC lays it | done |
 | Shift + Step 9 | Keys & Scales: In-Key or Chromatic, octaves or 4ths, key, scale | Keys & Scale: the project's key and scale (the Move's scales), a note track's mode (In-Key, Chromatic, Prog, Drums), rows, transpose; Prog's progression; STORE CHORD | done |
 | Shift + Step 10 | Full Velocity on or off | Full Level: every pad at 127; its step bright while Shift is held | done |
@@ -259,18 +267,20 @@ while Shift is held.
 | Track button | Selects the track (and Note Mode, from the Overview or Session) | Selects that track of the bank in view, as it is let go (today on the press) | done |
 | Track button held | Shows that track while held, without selecting it | The sixteen tracks on the screen, the steps picking (core's design A; it selects the track on the press today) | done |
 | Track button held + Volume knob | The track's volume, in dB on the screen | The track's level | done |
-| Shift + Track button | The track's options: colour, MIDI In and Out channel | Selects it and shows its options: its colour, MIDI IN and MIDI OUT (docs/UI.md, MIDI and sync) | done |
+| Shift + Track button | The track's options: colour, MIDI In and Out channel | Shows its options, the track selected staying so: its colour, MIDI IN and MIDI OUT (docs/UI.md, MIDI and sync) | done |
 | Mute held + Track button | Mutes or unmutes the track (its LED dims) | The same | done |
 | Shift + Mute held + Track button | Solos or unsolos the track (its LED blue) | The same | done |
-| Track button held + Copy held + Step | No job (Control Live: Copy + a track button duplicates the track) | Copies that track onto the next step's, asking before replacing: that step again says yes (the wheel's push too), any other step no | done |
+| Copy held + Track button | No job (Control Live: duplicates the track) | Copies that track: Copy still held, the next track button pressed is where it goes (one undo step, nothing asked); Copy let go first calls it off | done |
+| Delete held + Track button | No job (Control Live: deletes the track) | Deletes that track (its sound and patterns; its mix strip stays), one undo step; asked first where Melodee asks, that button again says yes, any other no | done |
+| Track button held + Copy held + Step | No job | Copies that track onto the step's (one undo step, nothing asked) | done |
 | Track button held + Delete held + Step | No job (Control Live: Delete + a track button deletes the track) | Deletes that track, asked first: the step again says yes (as the Move's Delete + pad, the pad again; the wheel's push too), any other step no; the step asked about lit red | done |
 | Step (Tracks) | (No Melodee screen of tracks on the Move) | In the sixteen tracks latched by Shift + Note/Session: picks that track | done |
-| Copy held + Step (Tracks) | (As above) | Copies that track onto the next step's; onto a used one it asks, that step again says yes | done |
+| Copy held + Step (Tracks) | (As above) | Copies a track: the first step the source, the next the copy (one undo step, nothing asked); Copy let go first calls it off | done |
 | Delete held + Step (Tracks) | (As above) | Deletes that track, asked first: the step again says yes | done |
 | Mute held + Step (Tracks) | (As above) | Mutes or unmutes that track | done |
 | Shift + Mute held + Step (Tracks) | (As above) | Solos or unsolos that track | done |
 | Track button held + Shift + Copy held + Step | No job | Moves that track: then a step, where it goes; a track there trades places (Melodee's Move) | done |
-| Shift + Copy held + Step (Tracks) | (As above) | The same | done |
+| Shift + Copy held + Step (Tracks) | (As above) | Moves a track: the first step the track, the next where it goes; a track there trades places | done |
 
 ### Knobs
 
@@ -377,7 +387,7 @@ while Shift is held.
 | Shift + Loop | No job | Melodee's SEQ pages (Pattern, Roll, Motion, MOD, Macros, Feel, Follow, Vary, Lane); Shift + turn the page; again on a SEQ editor or Scenes, back to where it was | done |
 | Loop held | No job (held with the wheel: the length) | Fill while playing, on Play and in Loop Mode: FILL conditions play until it is let go, or until Loop held does another job | done |
 | Mute | Mutes or unmutes the selected track | The same | done |
-| Shift + Mute | No job (Shift + Mute + a track button solos) | Let go alone: every mute and solo let go, the tracks' and the kit pads' | done |
+| Shift + Mute | No job (Shift + Mute + a track button solos) | Let go alone: with anything soloed (a track, a submix, a kit pad), only the solos go (`SOLOS OFF`), a pad's solo giving the kit its pads back; with none, every mute goes, the tracks', the submixes' and the kit pads' | done |
 | Undo | Undoes (a preset just loaded too) | Melodee's undo: the last step, named on the screen (`UNDO TUNE A05`) | done |
 | Shift + Undo | Redoes | The same | done |
 | Undo held | No job | The undo list: the steps with their track and age, back or forward to any one | done |
@@ -388,6 +398,10 @@ while Shift is held.
 | Delete (Browser) | No job (Move Manager deletes samples) | Deletes the file or folder under the cursor, asked first; what the project plays and the Core Library are kept | done |
 | Shift + Delete | No job | None given | free |
 | Delete (Overview) | No job (Delete + a pad deletes) | Asks to delete the project picked (Melodee's Erase tapped) | done |
+| Copy (Session) | (As above) | Duplicates the selected pattern into the track's next empty one, launched and kept in the sequence in hand | done |
+| Shift + Copy (Session) | No job | Copies the selected column into the next empty column: the sequence (name, tempo, colour, mutes) and each track's pattern it keeps, into the track's next free pattern | done |
+| Delete (Session) | (As above) | Clears the selected pattern | done |
+| Shift + Delete (Session) | No job | Clears the selected column: its sequence (what it keeps, its name, tempo and colour) | done |
 
 ### Note/Session, Back, Shift
 
@@ -396,15 +410,16 @@ while Shift is held.
 | Note/Session | Switches Note and Session Mode; from the Overview, Session | Switches Play and the Patterns grid (today it opens Load, which moves to the wheel's push) | done |
 | Note/Session held | Shows the other mode while held | The same | done |
 | Shift + Note/Session | No job (Control Live: the Session Overview) | The sixteen tracks (today a track button held) | done |
-| Back | Leaves a menu, the browser or Sampling Mode; up a folder; from the Overview, the mode before | The same | done |
-| Back held | Leaves the menu or view altogether | Back to Play from any depth | done |
+| Back | Leaves a menu, the browser or Sampling Mode; up a folder; from the Overview, the mode before | The same, on the press | done |
+| Back held | Leaves the menu or view altogether | Back to Play from any depth (after the press's own job) | done |
+| Back (Overview) | Enters Note Mode with the Set selected; up a folder | The same, as it is let go (a tap): the project picked opened, an empty pad's new one made, into a folder; held, Back held's Play with nothing opened | done |
 | Back (Chop) | Confirms and leaves Slicing Mode, the slices on the pads | Leaves Chop keeping the chop; the pads change only by To Pads | done |
 | Back (Canvas) | No job | A module's pages entered: up one layer at a time (the peek, the picker, an entered door), then out to the Device View, as Schwung's Back | done |
 | Back (Typing) | Deletes a character | The same | done |
 | Back held (Typing) | Leaves the text entry | Cancels the typing | done |
 | Shift + Back | No job | Back to Ableton's Move app (the runtime takes it) | done |
 | Shift held | Lights the icons under the steps with a Shift job; fine turns | The steps with a Shift job and their icons light, 4, 12 and 13 too; the screen stays as it is | done |
-| Shift double press | Locks Shift on until pressed again (Shift + Play then does not retrigger) | The same; Back stays Back (a way up), and a module's pages read Shift as held (Kerem, 2026-11-21) | done |
+| Shift double press | Locks Shift on until pressed again (Shift + Play then does not retrigger) | The same, Shift's light blinking while locked; Back stays Back (a way up), a kit's pads still sound (Shift + a pad by hand picks quietly) and Chop's slices still play, typing's letters are capitals, and a module's pages read Shift as held (Kerem, 2026-11-21) | done |
 | Shift held (Typing) | Uppercase while held | The same | done |
 
 ### Plus and Minus, Left and Right
@@ -465,6 +480,12 @@ their touch, Plus and Minus, Back, a track button held and a step).
 | Shift + Wheel turn (Looper) | The parameter banks | LOOPS and MIX | done |
 | Shift + Wheel push (Looper) | Options for the item in focus | Nothing yet: the loop's sheet is the push | free |
 | Step (Looper) | (Step Edit) | Nothing: the steps show the selected loop's place | free |
+| Delete held + Pad, left 16 (Looper) | (As above) | Clears that pad's loop, at once (as its clear pad held 0.6 s, or the sheet's CLEAR) | done |
+| Delete held + Pad, right 16 (Looper) | (As above) | Nothing: the kit's notes are not deleted from the Looper | free |
+| Copy held + Pad (Looper) | (As above) | Nothing | free |
+| Mute held + Pad (Looper) | (As above) | Nothing | free |
+| Shift + Mute held + Pad (Looper) | (As above) | Nothing | free |
+| Step held + Pad (Looper) | (As above) | Nothing | free |
 
 ### Song
 
@@ -482,6 +503,8 @@ controls take Session's and Loop Mode's meanings where they have one.
 | Wheel turn (Song) | (No song view) | The cursor a bar | done |
 | Wheel push (Song) | (No song view) | On a clip: its jobs (open its notes, duplicate, split, own pattern, repeat to the next marker, loop its bars, mute, delete); on empty time: places the pattern and length on knobs 1 and 2 | done |
 | Shift + Wheel push (Song) | (No song view) | A marker at the cursor; on one, its next name (INTRO, VERSE, CHORUS ...), past the last it goes | done |
+| Shift + Wheel turn (Song) | (No song view) | The marker under the cursor through the names, either way, round | done |
+| Delete held + Wheel push (Song) | (No song view) | Removes the marker under the cursor | done |
 | Copy (Song) | (Session: duplicates the clip into the next slot) | Duplicates the clip under the cursor after itself | done |
 | Delete (Song) | (Deletes the selected clip) | Deletes the clip under the cursor | done |
 | Loop (Song) | (Loop Mode) | The loop brace on the clip's bars; again, or on empty time, off | done |
@@ -521,7 +544,7 @@ Not checked by the tests: they follow from the screens.
 | Pads, Sampling | The pads that can take a sample pink; the one recording pulsing red | The empty pads pink, the kit's in its colour (recorded over), the one taking pulsing red, the parts taken red; with Melodee's own sound as the source, the source's pads | done |
 | Steps, Play | White with notes; the track's colour dim where empty; grey dim past the loop; the playhead green; brighter under a long note; red over a step's automation | The same | done |
 | Steps, Loop | The selected bar white; bars in the loop the track's colour; the rest dim | The same | done |
-| Steps, Shift held | The icons under the steps with a job | Those steps white dim; one that is on (metronome, 16 Pitches, Full Velocity, Repeat) bright | next |
+| Steps, Shift held | The icons under the steps with a job | The places (1-5, 7, 9, 12, 13) dim, the one open bright white (5 Tempo, 7 Tempo opened on the swing); the switches (6 metronome, 8 16 Pitches, 10 Full Velocity, 11 Repeat and Arp) bright when on, dim off; the pattern's actions (14-16) in the track's colour; the screen stays as it is (Kerem) | done |
 | Steps, Chop | No job | The sixteenths where a cut falls; the selected slice's white | done |
 | Step icons | Setup's flashes while open; groove's and the metronome's stay lit while on | The same, on the icon lights as Schwung lists them (CC 16-31, lights only); Shift held lights every icon under a step with a job | done |
 | Track buttons | Each track's colour; while playing, its level (white when loud); a solo blue; a mute dim | The same for the bank in view | core |
@@ -530,7 +553,7 @@ Not checked by the tests: they follow from the screens.
 | Sampling | Pulses red in Sampling Mode | Red in Sampling Mode, pulsing while it records; dim where it can record (a kit or audio track) | done |
 | Capture | Lit while there is something to keep, dark once cleared | The same | done |
 | Brightness (Setup) | The lights dimmer; Play, Rec and Sampling keep their colours | Pads, steps and track buttons go down their own colour's darker versions (the palette's dim and dark rows, the greys' ramp), or stay where a colour has none; white lights dimmer; Play, Rec and Sampling as they are | done |
-| Steps, Mixer | No Mixer | The sixteen tracks: each its colour, the selected one white, a muted one grey, a soloed one blue, an empty one dark; on the submixes steps 1-8, the picked one white, one a track plays into light grey | done |
+| Steps, Mixer | No Mixer | The sixteen tracks: each its colour, the selected one white, a muted one grey, a soloed one blue, an empty one dark; on the submixes steps 1-8, the picked one white, a soloed one blue, a muted one dark grey, one a track plays into light grey | done |
 | Pads, Knob FX | No Knob FX | A kit's pads with Knob FX white, the rest dim; the steps the tracks with it bright | done |
 | Pads, Pad FX | No Pad FX | The MPC's sixteen orange, Melodee's cyan, a sounding one white; the steps where the kept punches fall | done |
 | Pads, Flex Beat | No Flex Beat | Pads 1-16 violet, pad 1 (Empty) grey, the one playing white | done |
@@ -540,6 +563,7 @@ Not checked by the tests: they follow from the screens.
 | Looper, Rec | (Recording) | Red while a loop records or overdubs, blinking while one is armed | done |
 | Knob LEDs | Red with automation; with Mute held, red active, white off, dark none; green for a macro; all pulse while browsing effects | Lit for the knobs the screen uses; motion's colours with the sequencer | done |
 | White buttons | Lit where they do something | The same | done |
+| Shift | Lit while held | Bright while held, blinking while locked (a double press) | done |
 | Pads, Song | (No song view) | The bank's four lanes over eight bars: a clip's first bar bright in its track's colour, the rest dim, a muted clip grey, the cursor white, the playhead's bar green | done |
 | Steps, Song | (No song view) | Sixteen bars: the loop's bright, the lane's clips dim, the cursor white, the playhead green | done |
 | Buttons, Song | (No song view) | Copy, Delete and Loop lit on a clip; Sampling lit (EXPORT), red while exporting; Rec red while recording into the song | done |

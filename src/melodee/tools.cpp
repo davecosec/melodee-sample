@@ -29,6 +29,7 @@
 #include "melodee/shell/roll.h"
 #include "melodee/shell/step_edit.h"
 #include "melodee/shell/track_colours.h"
+#include "melodee/shell/track_copy.h"
 #include "melodee/shell/mixer_channels.h"
 #include "melodee/shell/history_list.h"
 #include "melodee/shell/sample_lists.h"
@@ -3776,7 +3777,8 @@ const MovePreview move_previews[] {
     {"move-options-slice", "chop", [](Shell&, Snapshot& s) { s.ui.options = UiState::Options::Slice; }},
     {"move-options-sample", "trim", [](Shell&, Snapshot& s) { s.ui.options = UiState::Options::Sample; s.ui.options_row = 3; }},
     {"move-tracks", "stage", [](Shell&, Snapshot& s) { s.ui.tracks_shown = UiState::TracksShown::Latched; s.ui.track = 4; }},
-    {"move-colour", "stage", [](Shell&, Snapshot& s) { s.ui.colour_sheet = true; s.ui.colour_track = 2; s.ui.track = 2; }},
+    {"move-tempo-swing", "stage", [](Shell&, Snapshot& s) { s.ui.page = PageId::Tempo; s.ui.tempo_swing = true; s.project.swing = 58; }},
+    {"move-colour", "stage", [](Shell&, Snapshot& s) { s.ui.colour_sheet = true; s.ui.colour_track = 2; s.ui.colour_from = 2; s.ui.track = 2; }},
     {"move-typing", "name", [](Shell&, Snapshot& s) { s.ui.name.strip = 7; }},
     {"move-typing-ok", "name", [](Shell&, Snapshot& s) { s.ui.name.strip = uint8_t(NameEntry::strip_count - 1); }},
     // Session's grid (the Patterns page with the Move's track bank), Loop Mode, a step held on Play.
@@ -4957,6 +4959,195 @@ unsigned move_direct() {
     return failed;
 }
 
+// The Move layer's arrangement and navigation (the 0.7 audit's, builder B): Session's Copy, Delete, slide and columns,
+// stopped Session launching the transport, track buttons copying and deleting, Shift + Mute's solos first, Shift + a
+// track button's colours, the Mixer's steps, rounds and doors, Back held and Back on the Overview, a locked Shift and
+// the pads, a menu's steps; on a real shell, as the Move sends them. The failures, counted.
+unsigned move_navigation() {
+    auto owned_host = std::make_unique<EngineHost>();
+    auto& host = *owned_host;
+    auto owned_shell = std::make_unique<Shell>(host);
+    auto& shell = *owned_shell;
+    starter_project(shell.project(), shell.patterns()); // tracks 1-6 used (6 a kit with a beat), the rest empty
+    shell.load_engine();
+    move::MoveLayer layer(shell);
+    uint32_t now = 1000;
+    shell.console(now, [](Context& c) { c.ui.settings.full_features = true; }); // the Move is always Full: the submixes
+    using M = move_surface::Button;
+    unsigned failed = 0;
+    auto check = [&](bool ok, const char* what) {
+        if (!ok) { std::printf("MOVE_JOBS failed: %s\n", what); ++failed; }
+    };
+    std::array<int32_t, 2 * EngineHost::block> out {};
+    auto block = [&] { host.render(out.data(), EngineHost::block, 1.0f); };
+    auto send = [&](MoveInput in) { in.timestamp_ns = uint64_t(now) * 1000000; layer.input(in, now); now += 20; layer.tick(now); };
+    auto key = [&](M b, bool down) { send(move_key(b, down)); };
+    auto press = [&](M b) { key(b, true); key(b, false); };
+    auto pad = [&](unsigned physical, bool down) {
+        MoveInput in; in.kind = MoveInput::Kind::Pad; in.index = uint8_t(physical); in.down = down; in.value = down ? 100 : 0;
+        send(in);
+    };
+    auto step = [&](unsigned n, bool down) {
+        MoveInput in; in.kind = MoveInput::Kind::Step; in.index = uint8_t(n); in.down = down; in.value = down ? 100 : 0;
+        send(in);
+    };
+    auto tap_step = [&](unsigned n) { step(n, true); step(n, false); };
+    auto wheel = [&](int delta) { MoveInput in; in.kind = MoveInput::Kind::Wheel; in.delta = delta; send(in); };
+    auto shifted = [&](auto&& what) { now += 400; key(M::Shift, true); what(); key(M::Shift, false); }; // apart: no Shift lock
+    auto wait = [&](uint32_t ms) { now += ms; layer.tick(now); };
+    auto ui = [&] { UiState o; shell.console(now, [&](Context& c) { o = c.ui; }); return o; };
+    auto project = [&] { Project o; shell.console(now, [&](Context& c) { o = c.project; }); return o; };
+    auto undo_steps = [&] { return shell.console(now, [](Context& c) { return c.edits.size(); }); };
+    auto stop = [&] { shell.console(now, [](Context& c) { c.stop(); }); block(); block(); };
+
+    // Session: stopped, a pad launches its pattern and the transport starts with it.
+    shell.console(now, [](Context& c) { c.open(PageId::Patterns); c.ui.track_bank = 0; c.ui.session_page = 0; });
+    check(!host.playing(), "stopped before Session's pad");
+    pad(24, true); pad(24, false); block(); block();
+    check(host.playing(), "stopped, a Session pad starts the transport");
+    stop();
+    // A pad held + a pad of another row launches that one (a scene slid); of its own row, a chain.
+    pad(24, true); pad(19, true); pad(19, false); pad(24, false); block();
+    check(project().tracks[1].pattern == 3, "a pad held + a pad of another row launches its pattern");
+    stop();
+    // Copy on Session duplicates the selected pattern into the next empty one; Delete clears it.
+    shell.console(now, [](Context& c) { c.select_track(0); c.pick(0, 0); });
+    press(M::Copy);
+    {
+        const Project p = project();
+        check(p.tracks[0].pattern != 0 && shell.console(now, [&](Context& c) { return c.patterns.at[0][p.tracks[0].pattern].events.size(); })
+                                              == shell.console(now, [](Context& c) { return c.patterns.at[0][0].events.size(); }),
+              "Copy on Session: the pattern duplicated and picked");
+    }
+    press(M::Delete);
+    check(shell.console(now, [](Context& c) { return c.pattern().events.empty(); }), "Delete on Session: the pattern cleared");
+    // Shift + Copy: the column copied into the next empty one (one undo step); Shift + Delete: the column cleared.
+    {
+        const auto steps = undo_steps();
+        shifted([&] { press(M::Copy); });
+        check(layer.last_job() == "CopyColumn" && undo_steps() == steps + 1, "Shift + Copy on Session: the column copied, one undo step");
+        shifted([&] { press(M::Delete); });
+        check(layer.last_job() == "ClearColumn", "Shift + Delete on Session: the column cleared");
+    }
+    // Note/Session from Sequences goes to Play, as from Patterns.
+    shell.console(now, [](Context& c) { c.open(PageId::Scenes); });
+    press(M::Menu);
+    check(ui().page == PageId::Stage, "Note/Session on Sequences: Play");
+
+    // Copy held + a track button, then another: that track copied there, one undo step, nothing asked.
+    shell.console(now, [](Context& c) { c.open(PageId::Stage); c.select_track(0); c.ui.track_bank = 1; clear_track(c, 6); });
+    check(!project().tracks[6].used(), "track 7 empty");
+    shell.console(now, [](Context& c) { c.ui.track_bank = 1; });
+    {
+        const auto steps = undo_steps();
+        key(M::Copy, true); press(M::Row2); press(M::Row3); key(M::Copy, false); // tracks 6 and 7 of the second bank
+        check(project().tracks[6].used() && project().tracks[6].engine == project().tracks[5].engine && undo_steps() == steps + 1,
+              "Copy + a track button, then another: the track copied, one undo step");
+        check(ui().ask == UiState::Ask::None, "nothing asked");
+        // Delete held + a track button: that track cleared (asked where Melodee asks: the same button says yes).
+        key(M::Delete, true); press(M::Row3);
+        if (ui().ask == UiState::Ask::ClearTrack) press(M::Row3);
+        key(M::Delete, false);
+        check(!project().tracks[6].used(), "Delete + a track button: the track cleared");
+    }
+    shell.console(now, [](Context& c) { c.ui.track_bank = 0; c.select_track(0); });
+    // Shift + a track button: its colours, the track selected staying so.
+    shifted([&] { press(M::Row3); });
+    check(ui().colour_sheet && ui().colour_track == 2 && ui().track == 0, "Shift + a track button: its colour sheet, the selection kept");
+    press(M::Back);
+    check(!ui().colour_sheet, "Back closes the colour sheet");
+    // Shift + Mute: the solos first, then every mute.
+    shell.console(now, [](Context& c) { c.set_solo(0, true); c.set_mute(2, true); });
+    shifted([&] { press(M::Mute); });
+    check(!project().tracks[0].mix.solo && project().tracks[2].mix.mute, "Shift + Mute with a solo: only the solos go");
+    shifted([&] { press(M::Mute); });
+    check(!project().tracks[2].mix.mute, "Shift + Mute again: every mute goes");
+
+    // The Mixer: Copy + a step, then another, copies a track (the first step the source, not track 1).
+    shell.console(now, [](Context& c) { c.open(PageId::Stage); c.select_track(0); clear_track(c, 8); });
+    shifted([&] { tap_step(3); });
+    check(ui().page == PageId::Mixer, "Shift + Step 4: the Mixer");
+    key(M::Copy, true); tap_step(2); tap_step(8); key(M::Copy, false);
+    check(project().tracks[8].used() && project().tracks[8].engine == project().tracks[2].engine, "Copy + a step, then another, on the Mixer: copied");
+    key(M::Delete, true); tap_step(8);
+    if (ui().ask == UiState::Ask::ClearTrack) tap_step(8);
+    key(M::Delete, false);
+    check(!project().tracks[8].used(), "Delete + a step on the Mixer: the track cleared");
+    tap_step(9); // an empty track: selected only
+    check(ui().track == 9 && ui().page == PageId::Mixer, "a step on an empty track on the Mixer: selected, no new-track sheet");
+    // The submixes: steps 1-8 are S1-S8; Mute + a step mutes one.
+    press(M::Right); press(M::Right);
+    check(ui().mixer_bank == 1, "Right twice: the submixes");
+    tap_step(1);
+    check(mixer_strip(ui()) == strip_sub(1), "a step on the submixes picks S2");
+    key(M::Mute, true); tap_step(2); key(M::Mute, false);
+    check(project().subs[2].mix.mute, "Mute + a step on the submixes mutes S3");
+    press(M::Left);
+    // The Mixer's round ends outside: Knob FX, Pad FX, Flex Beat, then where it was opened.
+    shifted([&] { tap_step(3); }); shifted([&] { tap_step(3); }); shifted([&] { tap_step(3); });
+    check(ui().page == PageId::FlexBeat, "Shift + Step 4 thrice: Flex Beat");
+    shifted([&] { tap_step(3); });
+    check(ui().page == PageId::Stage, "Shift + Step 4 on Flex Beat: out of the Mixer");
+
+    // Tempo: Step 5 the tempo, Step 7 the swing on the wheel; the same step closes it.
+    shifted([&] { tap_step(4); });
+    check(ui().page == PageId::Tempo && !ui().tempo_swing, "Shift + Step 5: Tempo, the tempo in focus");
+    shifted([&] { tap_step(6); });
+    check(ui().page == PageId::Tempo && ui().tempo_swing, "Shift + Step 7 on Tempo: the swing in focus");
+    {
+        const unsigned swing = project().swing;
+        wheel(2);
+        check(unsigned(project().swing) == std::min(swing + 2, 75u), "the wheel turns the swing");
+    }
+    // A step on a menu leaves the pattern under it as it is.
+    {
+        const auto before = shell.console(now, [](Context& c) { return c.pattern().events.size(); });
+        tap_step(5);
+        check(shell.console(now, [](Context& c) { return c.pattern().events.size(); }) == before, "a step on Tempo: no note put");
+    }
+    shifted([&] { tap_step(6); });
+    check(ui().page != PageId::Tempo, "Shift + Step 7 again: Tempo closed");
+
+    // Back held goes to Play from any depth (the press has gone up one level first).
+    shell.console(now, [](Context& c) { c.open(PageId::Stage); c.open(PageId::Mixer); c.open(PageId::Song); });
+    key(M::Back, true); wait(500); key(M::Back, false);
+    check(ui().page == PageId::Stage && layer.last_job() == "BackToPlay", "Back held: Play");
+    // The Overview: Shift + Step 1 again closes it; Back held leaves for Play, nothing opened.
+    shifted([&] { tap_step(0); });
+    check(ui().page == PageId::Overview, "Shift + Step 1: the Overview");
+    shifted([&] { tap_step(0); });
+    check(ui().page != PageId::Overview, "Shift + Step 1 again: closed");
+    shifted([&] { tap_step(0); });
+    {
+        const std::string name = project().name;
+        key(M::Back, true); wait(500); key(M::Back, false);
+        check(ui().page == PageId::Stage && std::string(project().name) == name && ui().overview_new < 0, "Back held on the Overview: Play, nothing opened");
+    }
+
+    // A locked Shift: Shift + a step still one-handed; a kit's pad still plays it (not picked quietly), its light blinks.
+    shell.console(now, [](Context& c) { c.open(PageId::Stage); c.select_track(5); c.track().last_pad = 2; });
+    now += 400; press(M::Shift); press(M::Shift);
+    {
+        MoveLights a, b;
+        layer.lights(a, 0); layer.lights(b, 300);
+        check(a.button_at(M::Shift) != b.button_at(M::Shift), "a locked Shift's light blinks");
+    }
+    pad(0, true); pad(0, false);
+    check(layer.last_job() == "PlayPad" && project().tracks[5].last_pad == 0, "a locked Shift: a kit's pad plays");
+    // Typing: the pads' letters are capitals.
+    shell.console(now, [](Context& c) { c.name_track(0); c.ui.name.set(""); });
+    pad(24, true); pad(24, false);
+    {
+        const std::string typed = ui().name.text;
+        check(!typed.empty() && typed[0] >= 'A' && typed[0] <= 'Z', "a locked Shift: typing's letters are capitals");
+    }
+    shell.console(now, [](Context& c) { c.cancel_name(); });
+    press(M::Shift); // unlocked
+    check(layer.jobs_missing() == 0, "every navigation job reached is done");
+    if (layer.jobs_missing()) std::printf("MOVE_JOBS missing: %u, last %s\n", layer.jobs_missing(), layer.last_missing().c_str());
+    return failed;
+}
+
 // The Move's pattern, sequencing and sound jobs (the 2026-12-11 audit, builder A), pressed as the Move sends them:
 // Loop held the whole pattern, Loop Mode's long keys, Delete + a step, a held step one undo step, a note track's step
 // held + pad, Repeat and the arp one rate and never both on, Copy across a kit's banks, Delete and Shift + Delete on
@@ -5610,6 +5801,7 @@ int move_jobs() {
     if (layer.jobs_missing()) std::printf("MOVE_JOBS missing: %u, last %s\n", layer.jobs_missing(), layer.last_missing().c_str());
     failed += move_direct();
     failed += move_seq_jobs();
+    failed += move_navigation();
     std::printf("MOVE_JOBS failed=%u\n", failed);
     return failed ? 1 : 0;
 }
