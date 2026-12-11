@@ -48,13 +48,16 @@ void keep(Context& c) {
 }
 } // namespace
 
-void track_colour_open(Context& c) {
+void track_colour_open(Context& c) { track_colour_open(c, c.ui.track); }
+
+void track_colour_open(Context& c, unsigned track) {
     auto& ui = c.ui;
-    const unsigned t = ui.track % track_count;
+    const unsigned t = track % track_count;
     if (!c.project.tracks[t].used()) { c.notice(ui::Icon::Ban, "Track " + std::to_string(t + 1) + " empty"); return; }
     ui.colour_sheet = true;
     ui.colour_seq = false;
     ui.colour_track = uint8_t(t);
+    ui.colour_from = ui.track;
     ui.colour_before = c.project.tracks[t].colour;
 }
 

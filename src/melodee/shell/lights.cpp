@@ -417,7 +417,7 @@ void Shell::lights(SurfaceLights& lights, uint32_t now) {
     if (to_pads_tick(ui_.to_pads_hold, now)) chop_to_pads_sheet(context_); // Chop's B3 held: TO PADS' sheet (shell/slices_to_pads.h)
     lesson_tick(context_, now); // a lesson: its kit loaded, or its last step done (shell/lesson_jobs.h)
     if (ui_.levels_sheet && ui_.track != ui_.levels_sheet_track) ui_.levels_sheet = 0; // 16 Levels' FILE or SET (shell/levels_keys.h): another track selected closes it
-    if (ui_.colour_sheet && !ui_.colour_seq && ui_.track != ui_.colour_track) track_colour_button(context_, SurfaceButton::TopRight); // TRACK COLOUR: kept as it is
+    if (ui_.colour_sheet && !ui_.colour_seq && ui_.track != ui_.colour_from) track_colour_button(context_, SurfaceButton::TopRight); // TRACK COLOUR: kept as it is
     show_track_colours(*project_); // issue 69: the colour each track shows, for the pads and the screen
     ui_.tempo_locked = ui_.settings.midi.sync_in == MidiSync::Clock && midi_io.tempo_in(); // MIDI clock in leads the tempo
     if (ui_.page == PageId::Song) { // issue 60: K2's list, the selected track's patterns that hold notes

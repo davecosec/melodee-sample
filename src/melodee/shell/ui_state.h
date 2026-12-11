@@ -170,7 +170,8 @@ struct UiState {
     // (Push: its fraction); B1 tapped on Step Edit turns Preview on or off (the step's notes heard as the wheel moves).
     bool bpm_held = false, bpm_used = false, step_preview = false;
     uint32_t bpm_down = 0;
-    bool tempo_locked = false;     // MIDI Config's MIDI sync in on MIDI Clock and a clock's tempo heard: it leads, a change by hand is refused
+    bool tempo_locked = false;
+    bool tempo_swing = false;      // Ableton Move's Tempo opened by Shift + Step 7: the swing on its wheel (melodee/move/)     // MIDI Config's MIDI sync in on MIDI Clock and a clock's tempo heard: it leads, a change by hand is refused
     // Time Correct (Shift + Pad 14): shift in ticks and swing for the notes moved, and the keys chosen.
     int16_t tc_shift = 0;
     uint8_t tc_swing = 50;
@@ -778,6 +779,7 @@ struct UiState {
     // colour_seq: the same sheet for sequence colour_scene's colour (Sequences' or Patterns' MENU).
     bool colour_sheet = false, colour_seq = false;
     uint8_t colour_track = 0, colour_before = 0, colour_scene = 0;
+    uint8_t colour_from = 0; // the track selected as it opened: another selected closes it (the Move opens it for any)
     // A notice over the header for a moment (shell/notice.h, N9-A): a glyph and one to three words, a name counted as
     // one. Up to 95 bytes of UTF-8: some notices carry a file or plug-in name.
     char notice[96] {};
