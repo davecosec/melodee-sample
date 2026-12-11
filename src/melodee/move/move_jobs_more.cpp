@@ -17,8 +17,12 @@
 #include "melodee/shell/step_lane.h"
 #include "melodee/model/sampler.h"
 #include "melodee/model/scales.h"
+#include "melodee/model/scene_links.h"
 #include "runtime/app.h"
 #include <algorithm>
+#include <cstdio>
+#include <iterator>
+#include <string>
 
 namespace melodee::move {
 
@@ -181,15 +185,36 @@ bool MoveLayer::more_job(Job job, const Use& u, const Where& w, uint32_t now) {
         });
         return true;
     case J::ChainPattern: // a pad held + another: the held one's pattern, then the next ones, in turn
+        if (held_pad >= 0 && row_from_top(held_pad) != row_from_top(u.index)) // another row: launched as alone (a scene slid)
+            return pad_job(J::LaunchPattern, u, w, now);
         edit(now, [&](Context& c) {
-            if (held_pad < 0 || row_from_top(held_pad) != row_from_top(u.index)) return; // a row's own patterns
+            if (held_pad < 0) return; // a row's own patterns
             c.select_track(session_track(c.ui, row_from_top(held_pad)));
             c.chain_start(session_pattern(c.ui, column_of(held_pad)));
             c.chain_add(session_pattern(c.ui, column_of(u.index)));
         });
         return true;
 
+    case J::CopyColumn: case J::ClearColumn: // Shift + Copy / Delete: the selected pattern's column, a sequence
+        edit(now, [&](Context& c) {
+            const unsigned from = c.track().pattern % pattern_count;
+            if (job == J::ClearColumn) { c.clear_scene(from); return; }
+            for (unsigned n = 1; n < pattern_count; ++n) { // into the next empty column
+                const unsigned to = (from + n) % pattern_count;
+                if (c.project.scenes[to].plain() && !scene_kept(c.project, to)) { c.copy_scene(from, to); return; }
+            }
+            c.notice(ui::Icon::Ban, "No empty column");
+        });
+        return true;
+
     // ------------------------------------------------ the Looper
+    case J::ClearLoop: // Delete held + a pad of a loop's row: that loop cleared, at once
+        look(now, [&](Context& c) {
+            const unsigned l = row_from_top(u.index) % loop_tracks;
+            looper_do(c, looper::Do::Clear, l);
+            c.notice(ui::Icon::Trash, "L" + std::to_string(l + 1) + " cleared");
+        });
+        return true;
     case J::LoopPad: case J::LoopPadNow: {
         if (u.gesture != Gesture::Press) return true;
         const int pad = looper_mpc_pad(u.index);
@@ -237,6 +262,32 @@ bool MoveLayer::more_job(Job job, const Use& u, const Where& w, uint32_t now) {
         return true;
     case J::SongDuplicate: edit(now, [](Context& c) { song_copy(c); }); return true;
     case J::SongMarker: edit(now, [](Context& c) { c.project.song.step_marker(c.ui.song_cursor); c.sync_song(); }); return true;
+    case J::SongMarkerName: // Shift + the wheel: the marker under the cursor through the names, either way, round
+        edit(now, [&](Context& c) {
+            auto& song = c.project.song;
+            const int at = song.marker_at(c.ui.song_cursor);
+            if (at < 0 || !u.delta) return;
+            auto& marker = song.markers[size_t(at)];
+            const int count = int(Song::marker_name_count);
+            int name = -1;
+            for (int n = 0; n < count; ++n) if (std::string(Song::marker_names[n]) == marker.name) name = n;
+            name = name < 0 ? (u.delta > 0 ? 0 : count - 1) : ((name + u.delta) % count + count) % count;
+            std::fill(std::begin(marker.name), std::end(marker.name), '\0');
+            std::snprintf(marker.name, sizeof(marker.name), "%s", Song::marker_names[name]);
+            c.sync_song();
+        });
+        return true;
+    case J::SongMarkerDelete: // Delete held + push: the marker under the cursor removed
+        edit(now, [](Context& c) {
+            auto& song = c.project.song;
+            const int at = song.marker_at(c.ui.song_cursor);
+            if (at < 0) { c.notice(ui::Icon::Ban, "No marker here"); return; }
+            for (unsigned m = unsigned(at) + 1; m < song.marker_count; ++m) song.markers[m - 1] = song.markers[m];
+            --song.marker_count;
+            c.sync_song();
+            c.notice(ui::Icon::Trash, "Marker removed");
+        });
+        return true;
     case J::SongLoopClip:
         edit(now, [](Context& c) {
             auto& song = c.project.song;

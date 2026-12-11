@@ -7,6 +7,7 @@
 #include "melodee/model/scales.h"
 #include "melodee/move/pad_layout.h"
 #include "melodee/shell/context.h"
+#include "melodee/shell/mixer_channels.h"
 #include "melodee/shell/pads_in_view.h"
 #include "melodee/shell/session_grid.h"
 #include "melodee/shell/spare_bar.h"
@@ -46,7 +47,7 @@ const Binding* shift_step_row(const LightScene& s, unsigned step) {
     }
     return nullptr;
 }
-// A Shift + step job that is on now: the metronome, Full Velocity, 16 Pitches, Repeat, the groove.
+// A Shift + step switch that is on now: the metronome, Full Velocity, 16 Pitches, Repeat (or the arp).
 bool shift_job_on(const LightScene& s, Job job) {
     const auto& c = s.c;
     const auto& t = c.project.tracks[c.ui.track % track_count];
@@ -54,10 +55,35 @@ bool shift_job_on(const LightScene& s, Job job) {
     case Job::Metronome: return c.ui.settings.click;
     case Job::FullVelocity: return c.ui.settings.full_level();
     case Job::SixteenPitches: return c.ui.pitches;
-    case Job::Repeat: return t.repeat;
-    case Job::Groove: return c.project.swing > 50;
+    case Job::Repeat: return t.repeat || t.arp;
     default: return false;
     }
+}
+bool shift_switch(Job job) { return job == Job::Metronome || job == Job::FullVelocity || job == Job::SixteenPitches || job == Job::Repeat; }
+// A Shift + step place that is open now: the projects, Setup, Workflow, the Mixer's round, Tempo (or its swing), Keys,
+// the Looper, Song.
+bool shift_place_open(const LightScene& s, Job job) {
+    const auto& ui = s.c.ui;
+    const PageId p = ui.page;
+    switch (job) {
+    case Job::Projects: return p == PageId::Overview;
+    case Job::Setup: return p == PageId::SettingsPage || p == PageId::System || p == PageId::MidiConfig;
+    case Job::Workflow: return p == PageId::Workflow;
+    case Job::Mixer: return p == PageId::Mixer || p == PageId::KnobFx || p == PageId::Punch || p == PageId::FlexBeat;
+    case Job::Tempo: return p == PageId::Tempo && !ui.tempo_swing;
+    case Job::Groove: return p == PageId::Tempo && ui.tempo_swing;
+    case Job::KeysAndScales: return p == PageId::Keys;
+    case Job::Looper: return p == PageId::Looper;
+    case Job::Song: return p == PageId::Song;
+    default: return false;
+    }
+}
+// A step's light with Shift held: a switch bright while on, dim off; a place dim, bright while open; the pattern's
+// actions (14-16) in the track's colour.
+MoveRgb shift_step_light(const LightScene& s, Job job) {
+    if (job == Job::NewPattern || job == Job::DoubleLoop || job == Job::Quantize) return track_colour(s.c.ui.track % track_count);
+    if (shift_switch(job)) return shift_job_on(s, job) ? sh::white : sh::light_grey;
+    return shift_place_open(s, job) ? sh::white : sh::light_grey;
 }
 
 // ---------------------------------------------------------------- pads
@@ -186,6 +212,21 @@ void track_steps(const LightScene& s, MoveLights& out) {
     }
 }
 
+// The Mixer's submixes on steps 1-8 (its second half): the one in hand white, a soloed one blue, a muted one dark
+// grey, one a track plays into light grey, the rest dim; 9-16 off.
+void sub_steps(const LightScene& s, MoveLights& out) {
+    const auto& c = s.c;
+    const unsigned picked = mixer_strip(c.ui);
+    for (unsigned n = 0; n < move_surface::steps; ++n) {
+        if (n >= sub_count) { out.step(n, sh::off); continue; }
+        const auto& mix = c.project.subs[n].mix;
+        bool fed = false;
+        for (unsigned t = 0; t < track_count && !fed; ++t) fed = c.project.tracks[t].used() && c.project.tracks[t].mix.out == out_sub(n);
+        out.step(n, picked == strip_sub(n) ? sh::white : mix.solo ? sh::blue : mix.mute ? sh::dark_grey : fed ? sh::light_grey
+                    : MoveRgb::of(0xffffff, sh::dark));
+    }
+}
+
 // Play's steps: the bar in view of the selected pattern (a kit: the last pad's lane). White with notes, the track's
 // colour dim where empty, dark grey past the pattern's end, the playhead green, a step held white.
 void play_steps(const LightScene& s, MoveLights& out) {
@@ -229,7 +270,7 @@ void steps(const LightScene& s, MoveLights& out) {
     for (unsigned n = 0; n < move_surface::steps; ++n) out.step_icon(n, 0);
     // The icons of the metronome and the groove while on, as on the Move.
     for (unsigned n = 0; n < move_surface::steps; ++n)
-        if (const auto* row = shift_step_row(s, n); row && (row->job == Job::Metronome || row->job == Job::Groove) && shift_job_on(s, row->job))
+        if (const auto* row = shift_step_row(s, n); row && ((row->job == Job::Metronome && shift_job_on(s, row->job)) || (row->job == Job::Groove && s.c.project.swing > 50)))
             out.step_icon(n, sh::white_bright);
     if (s.where.screen == Screen::Typing) {
         for (unsigned n = 0; n < move_surface::steps; ++n) out.step(n, n < 10 ? sh::light_grey : sh::dark_grey);
@@ -238,11 +279,12 @@ void steps(const LightScene& s, MoveLights& out) {
     if (s.shift && !(s.held & held::track)) { // the steps with a Shift job, and their icons; one that is on bright
         for (unsigned n = 0; n < move_surface::steps; ++n) {
             const auto* row = shift_step_row(s, n);
-            out.step(n, !row ? sh::off : shift_job_on(s, row->job) ? sh::white : sh::light_grey);
+            out.step(n, !row ? sh::off : shift_step_light(s, row->job));
             out.step_icon(n, row ? sh::white_bright : 0);
         }
         return;
     }
+    if (s.held_track < 0 && s.where.screen == Screen::Mixer && c.ui.mixer_bank) { sub_steps(s, out); return; }
     if (s.held_track >= 0 || s.where.screen == Screen::Tracks || s.where.screen == Screen::Mixer) { track_steps(s, out); return; }
     switch (s.where.screen) {
     case Screen::Play: play_steps(s, out); return;
@@ -292,7 +334,8 @@ void buttons(const LightScene& s, MoveLights& out) {
     out.button(MB::Sample, s.where.screen == Screen::Sampling ? (taking && !blink(s.now, 300) ? MoveRgb::of(0xff0000, sh::dim) : sh::red)
                            : track.engine == EngineKind::Sampler || track.engine == EngineKind::Audio ? sh::dark_grey : sh::off);
     out.button(MB::Capture, c.capture_ring && c.capture_ring->count() ? sh::white_bright : 0);
-    out.button(MB::Shift, s.shift ? sh::white_bright : sh::white_dim);
+    // Shift: bright while held, blinking while locked (a double press).
+    out.button(MB::Shift, s.shift_locked ? (blink(s.now, 300) ? sh::white_bright : sh::white_dim) : s.shift ? sh::white_bright : sh::white_dim);
     out.button(MB::Mute, track.mix.mute || ui.mute_mode() ? sh::white_bright : has_job(s, Control::Mute) ? sh::white_dim : 0);
     out.button(MB::Loop, ui.loop_mode || ui.page == PageId::Looper ? sh::white_bright : has_job(s, Control::Loop) ? sh::white_dim : 0);
     out.button(MB::Menu, s.where.screen == Screen::Session ? sh::white_bright : has_job(s, Control::NoteSession) ? sh::white_dim : 0);

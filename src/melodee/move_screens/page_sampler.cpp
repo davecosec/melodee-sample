@@ -106,11 +106,18 @@ void draw_record(Screen& s, const Snapshot& snap) {
     detail(s, waits);
 }
 
-// Tempo (Shift + Step 5): the BPM large, the bar's beats as it plays, half and double.
+// Tempo (Shift + Step 5): the BPM large, the bar's beats as it plays, half and double; from Shift + Step 7, the swing.
 void draw_tempo(Screen& s, const Snapshot& snap) {
     const auto sig = time_signatures[snap.project.signature % time_signature_count];
     rail(s, "TMPO", {}, number(sig.beats) + "/" + number(sig.unit));
     if (knob_view(s, snap, "TMPO")) return;
+    if (snap.ui.tempo_swing) { // opened by Shift + Step 7: the swing large, on the wheel
+        const std::string swing = number(snap.project.swing) + "%";
+        s.text(body_x + 1, 2, swing, Face::Regular, 3);
+        s.label(body_x + 1, 26, body_w - 1, "SWING");
+        detail(s, bpm_text(snap.tempo) + " BPM", snap.ui.settings.click ? "CLICK" : "");
+        return;
+    }
     const std::string bpm = bpm_text(snap.tempo);
     const std::string big = snap.tempo % 10 ? bpm : bpm + ".0";
     s.text(body_x + 1, 2, big, Face::Regular, text_width(big, Face::Regular, 3) <= body_w - 2 ? 3 : 2);
