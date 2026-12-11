@@ -372,7 +372,7 @@ bool MoveLayer::knob_job(Job job, const Use& u, const Where& w, uint32_t now) {
     case J::TurnKnob: case J::TurnKnobFine: case J::StepMotion: {
         const bool fine = job == J::TurnKnobFine;
         const int n = u.index;
-        if (w.screen == Screen::Canvas && n < 6 && job != J::StepMotion) { // a module's page that moves its own values
+        if (w.screen == Screen::Canvas && job != J::StepMotion) { // a module's page that moves its own values: all eight
             bool handed = false;
             look(now, [&](Context& c) { handed = c.plugin_screen_knob(unsigned(n), u.delta); });
             if (handed) return true;

@@ -14,6 +14,7 @@
 #include "melodee/move/move_layer.h"
 #include "melodee/plugin/plugin_files.h"
 #include "melodee/plugin/plugin_kinds.h"
+#include "melodee/plugin/plugin_rack.h"
 #include "melodee/plugin/screen_source.h"
 #include <juce_audio_processors_headless/juce_audio_processors_headless.h>
 #include "melodee/shell/zoom_view.h"
@@ -5554,6 +5555,50 @@ unsigned move_seq_jobs() {
     return failed;
 }
 
+// A stand-in for a device's plug-in whose page takes the knobs (a Schwung module's), for move_jobs(): it keeps which
+// knobs its page was turned, a bit each.
+struct KnobPage final : juce::AudioPluginInstance, ScreenSource {
+    static inline std::atomic<unsigned> turned {0};
+    KnobPage() : juce::AudioPluginInstance(BusesProperties().withOutput("Out", juce::AudioChannelSet::stereo())) {}
+    static bool describe(const std::string& path, PluginFile& out) {
+        if (path != "/tmp") return false; // the rack opens only what is there
+        out.path = out.library = path;
+        out.name = "Knob Page";
+        out.instrument = 1;
+        return true;
+    }
+    static std::unique_ptr<juce::AudioPluginInstance> open(const PluginFile&, double, int, std::string&) { return std::make_unique<KnobPage>(); }
+    const juce::String getName() const override { return "Knob Page"; }
+    void fillInPluginDescription(juce::PluginDescription& d) const override { d.name = getName(); }
+    void prepareToPlay(double, int) override {}
+    void releaseResources() override {}
+    void processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer&) override { buffer.clear(); }
+    double getTailLengthSeconds() const override { return 0; }
+    bool acceptsMidi() const override { return true; }
+    bool producesMidi() const override { return false; }
+    juce::AudioProcessorEditor* createEditor() override { return nullptr; }
+    bool hasEditor() const override { return false; }
+    int getNumPrograms() override { return 1; }
+    int getCurrentProgram() override { return 0; }
+    void setCurrentProgram(int) override {}
+    const juce::String getProgramName(int) override { return {}; }
+    void changeProgramName(int, const juce::String&) override {}
+    void getStateInformation(juce::MemoryBlock&) override {}
+    void setStateInformation(const void*, int) override {}
+    bool hasScreen() const override { return true; }
+    bool screenDraw(const sample_screen_frame&, bool& changed) override { changed = true; return true; }
+    bool screenInput(const sample_screen_input&, bool& used) override { used = false; return true; }
+    bool screenControls(std::array<int, 3>& indices) override { indices = {-1, -1, -1}; return true; }
+    bool takeRedraw() override { return false; }
+    uint32_t screenKeys() const override { return screen_key_back | screen_key_knobs; }
+    bool screenEvent(const ScreenInput& in, bool& used) override {
+        used = in.key == ScreenKey::Knob;
+        if (used) turned |= 1u << in.index;
+        return true;
+    }
+    bool wantsProcess() const override { return false; }
+};
+
 // --melodee-move-jobs: the Move layer (melodee/move/) on a real shell: Ableton Move's controls, as the Move sends
 // them, do what docs/MOVE_CONTROLS.md says, and nothing reached here is a job the layer does not do yet.
 int move_jobs() {
@@ -5945,6 +5990,27 @@ int move_jobs() {
         layer.lights(page_lit, now);
         check(page_lit.knob_at(1) == 0xff0000 && page_lit.pad_at(5) == 0x00ff00 && page_lit.pad_at(6) == 0,
               "a module's page lights its knob rings, and its keyboard's keys on the pads");
+        // All eight knobs go to a page that takes them, through the rack (its 7 and 8 too, which have the fader's job and
+        // none elsewhere).
+        {
+            register_plugin_kind({"TEST", KnobPage::describe, KnobPage::open});
+            Project with = project();
+            std::snprintf(with.plugins[0].path, plugin_path_length, "/tmp");
+            auto rack = std::make_unique<PluginRack>(host);
+            rack->sync(with);
+            for (int n = 0; n < 300 && !rack->screen_keys(0); ++n) std::this_thread::sleep_for(std::chrono::milliseconds(10));
+            check(rack->screen_keys(0) & screen_key_knobs, "the stand-in page takes the knobs");
+            ScreenView view;
+            view.entry = 0;
+            for (unsigned n = 0; n < move_surface::knobs; ++n) {
+                shell.console(now, [&](Context& c) { on_page(c); c.plugins = rack.get(); rack->screen_view(view); });
+                turn(MoveInput::Kind::Knob, n, 1);
+            }
+            for (int n = 0; n < 300 && KnobPage::turned != 0xff; ++n) std::this_thread::sleep_for(std::chrono::milliseconds(10));
+            check(KnobPage::turned == 0xff, "a module's page gets all eight knobs");
+            shell.set_plugins(nullptr);
+            plugin_kinds().pop_back();
+        }
         // Its Module page's rows, as the shell does what it asks: Auto Sample opens the track's sheet; Remove Module
         // takes it out (the track stays), one undo step.
         shell.console(now, [&](Context& c) { ScreenAction a; a.kind = ScreenAction::Kind::Sample; c.plugin_page_action(0, a); });

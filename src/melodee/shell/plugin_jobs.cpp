@@ -437,7 +437,7 @@ bool Context::plugin_screen_key(ScreenKey key) {
 
 bool Context::plugin_screen_knob(unsigned index, int delta) {
     const auto at = plugin_screen_place(project, ui);
-    if (at.entry < 0 || at.area != 0 || !plugins || !ui.plugin_panel.screen || index >= 6) return false;
+    if (at.entry < 0 || at.area != 0 || !plugins || !ui.plugin_panel.screen || index >= 8) return false;
     if (!(plugins->screen_keys(unsigned(at.entry)) & screen_key_knobs)) return false;
     ScreenInput in {ScreenKey::Knob, int32_t(delta), ui.shift, uint8_t(index)};
     plugins->screen_input(unsigned(at.entry), in);

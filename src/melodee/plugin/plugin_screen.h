@@ -51,7 +51,8 @@ struct ScreenView {
 // Melodee's own, never handed to a plug-in through sample_screen.h: only a source that takes them (screenKeys()
 // with screen_key_back, screen_key_knobs) gets them, through ScreenSource::screenEvent().
 //   Back      the device's way up (the Move's Back): unused, the page is at its top and the shell leaves it
-//   Knob      a knob turned on the page: `index` 0-2 the page's K1-K3, 3-5 their Shift cards; `value` detents
+//   Knob      a knob turned on the page: `index` 0-2 the page's K1-K3, 3-5 their Shift cards, 6-7 the Move's
+//             last two; `value` detents
 //   Touch     a knob touched (`value` 1) or let go (0): `index` the device's knob, 0-7 on the Move
 //   Pad       a pad pressed (`value` its velocity, 1-127) or let go (0): `index` the device's pad, 0-31 on the Move
 //             (bottom left first, rows of eight); they play the track too, unless the page takes them (screen_key_pads)
