@@ -15,7 +15,7 @@ void Context::print(const PrintAsk& ask) {
     if (ask.mode == PrintAsk::Freeze) { freeze(ask); return; } // freeze plan F2b, `melodee-freeze` and `melodee-unfreeze`
     if (ask.mode == PrintAsk::Unfreeze) { unfreeze(ask.track); return; }
     if (ask.mode == PrintAsk::AutoSample) {
-        if (ask.check) { if (!autosample_check(ask.track, ask.sampling)) notice("A print is under way"); }
+        if (ask.check) { if (!autosample_check(ask.track, ask.sampling)) notice(ui::Icon::Ban, "Print busy"); }
         else autosample(ask.track, ask.sampling, ask.probe_first);
         return;
     }
@@ -135,7 +135,7 @@ void Context::print_tick() {
         }
         if (!wanted || !ready.pack) {
             printer->discard(ready.pack);
-            if (wanted) notice("Track " + std::to_string(t + 1) + " not frozen: " + ready.error);
+            if (wanted) notice(ui::Icon::Warn, "T" + std::to_string(t + 1) + " not frozen"); // ready.error: in the print log
             continue;
         }
         print_peaks[t] = std::move(ready.peaks); // freeze plan F2c: Stage's picture of each print
@@ -145,7 +145,8 @@ void Context::print_tick() {
         if (!host.send(c)) printer->discard(ready.pack);
         else {
             if (deep_pack) deep_sent[t] = now ? now : 1; // freeze plan F2d: its plug-ins go once the engine sleeps
-            if (sheet_waits) notice("Track " + std::to_string(t + 1) + (deep_pack ? " deep frozen" : " frozen"));
+            const ui::Icon glyph = deep_pack ? ui::Icon::DeepSnow : ui::Icon::Snow;
+            if (sheet_waits) notice(glyph, "Track " + std::to_string(t + 1) + " frozen");
         }
     }
     // Freeze plan F2d: a deep freeze's plug-ins let go once its print plays and the engine has gone to sleep (a
@@ -226,7 +227,7 @@ void Context::thaw_tick() {
         const std::string name = "Track " + std::to_string(t + 1);
         if (failed || now - thaw_since[t] > 30000) {
             go_live(t);
-            notice(name + " live: a plug-in did not open");
+            notice(ui::Icon::PlugBroken, name + " live"); // live, with a plug-in that did not open
             continue;
         }
         if (!ready) { thaw_ready[t] = 0; continue; }
@@ -234,7 +235,7 @@ void Context::thaw_tick() {
         if (now - thaw_ready[t] < 1500) continue;
         thaw_took = now - thaw_since[t];
         go_live(t);
-        notice(name + " live");
+        notice(ui::Icon::Check, name + " live");
     }
 }
 

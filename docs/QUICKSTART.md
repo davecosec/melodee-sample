@@ -151,7 +151,9 @@ pad you hit.
 - **B1** cycles **TRIM**, **LAYERS**, **TUNE** and **AMP ENV** (on a sampled
   instrument: **ZONES**, **TUNE** and **AMP ENV**).
 - **B2** cycles **PLAY**, **COLOUR**, **FOLLOW** and **CLOUD**.
-- **B3** cycles **MIX**, **SENDS**, **FILTER**, **FILT ENV** and **KIT FILT**.
+- **B3** cycles **MIX**, **SENDS**, **FX** (the pad's own effects),
+  **FILTER** and **FILT ENV**. On **FILTER**, hold **SHIFT** for the kit
+  filter.
 
 Press the lit key again to go to its next page. The dots under a key show
 which page of its cycle is open.
@@ -168,25 +170,19 @@ To chop a sample into slices, press **CHOP**. See [Chop](guide/kits-and-sampling
 
 ## 6. Record a beat
 
-1. Press **SEQ** to open **Sequences**. If Patterns, Roll or Motion opens
-   instead, press **B1** (**SEQUENCES**). The bank's 16 sequences are laid out as
-   the pads: pad 1 bottom left. A sequence keeps one pattern for each
-   track.
-2. Hold **SEQ** and use **K1** to set the pattern length in bars and **K2**
-   the grid (Q) of the selected track's pattern. **K3** sets the swing of
-   the project.
-3. To change to another sequence, press its pad. Pad 1 is sequence 1. Every
-   track goes to the pattern that sequence keeps. A new sequence keeps
-   nothing: the tracks play on until you launch a pattern. On other pages,
-   hold **SEQ** and press **SHIFT** + a pad.
-
-   ![Sequences](images/screens/scenes.png)
-
-   To put one track on another pattern, press **B1** again for
-   **Patterns**. Its pads are the selected track's patterns. On any page,
-   hold **SEQ** and press a pad for the same. The sequence you are on keeps
-   the pattern you launch.
-
+1. Press **SEQ** to open **Patterns**. If Roll or Motion opens instead,
+   press **B1** (**PATTERNS**). The selected track's patterns of bank A are
+   laid out as the pads: pad 1 bottom left is **A1** (bank A, pad 1). A new
+   track is on **A1**. On Patterns, a pad launches its pattern on the selected track.
+   It does not play the kit.
+2. Use **K1** to set the pattern length in bars, **K2** the grid (Q) and
+   **K3** the swing of the selected track's pattern (50 % is straight). The
+   swing for every track is **K2** on the Tempo page (hold **TAP TEMPO**).
+   A new pattern is **Free**: leave **K1** on **Free** and the
+   first take sets the length (see
+   [Free length](guide/sequencing.md#free-length)). To set these cards on
+   any page, hold **SEQ** and turn **K1**–**K3**.
+3. Press **SAMPLE** to open **Stage**. The pads play the kit again.
 4. Press **SEQ RECORD**. The button flashes and the screen shows that
    recording is armed.
 5. Press **PLAY**. Recording starts. Play the pads.
@@ -205,10 +201,17 @@ Recording options:
   first: recorded notes land on the pattern's Q.
 - **SHIFT** + **TAP TEMPO**: set the metronome to Off, On or Rec.
 
-To edit the notes, press **B2** (**ROLL**) for the piano roll, or **SHIFT** +
-**SEQ** for **Step Edit**. In Step Edit, press **SHIFT** + **B1** (**PADS**)
-for **STEPS** mode: each pad sets or clears a step of the bar. On a kit,
-STEPS edits the last pad you hit.
+To record into another pattern, hold **SEQ** and press its pad, on any
+page. While playing, it starts when the pattern playing ends.
+
+Sequences are off by default. A sequence keeps one pattern for each track,
+so one pad changes every track. To use them, see
+[Sequences](guide/sequencing.md#sequences).
+
+To edit the notes, press **SEQ**, then **B2** (**ROLL**) for the piano roll,
+or press **SHIFT** + **SEQ** for **Step Edit**. In Step Edit, press
+**SHIFT** + **B1** (**PADS**) for **STEPS** mode: each pad sets or clears a
+step of the bar. On a kit, STEPS edits the last pad you hit.
 
 ![Step Edit in STEPS mode](images/screens/stepeditsteps.png)
 

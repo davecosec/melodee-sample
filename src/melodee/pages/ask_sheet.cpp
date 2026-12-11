@@ -8,12 +8,14 @@
 #include "melodee/pages/ask_words.h"
 #include "melodee/pages/common.h"
 #include "melodee/engine/engine_info.h"
+#include "melodee/shell/app_profile.h"
 #include "melodee/shell/ask.h"
 #include "melodee/shell/bindings.h"
 #include "melodee/shell/delete_jobs.h"
 #include "melodee/shell/step_edit.h"
 #include "melodee/shell/update.h"
 #include "melodee/ui/widgets.h"
+#include "melodee/shell/pattern_name.h"
 
 namespace melodee {
 using namespace ui;
@@ -44,15 +46,15 @@ bool ask_words(const Snapshot& s, AskWords& words) {
         unsigned count = 0;
         for (const auto& e : s.pattern.events) count += e.key == s.ui.ask_target;
         juce::String pad(key_label(t, int(s.ui.ask_target)));
-        if (key_is_pad(t, int(s.ui.ask_target))) { // a kit pad: the stock MPC's words
+        if (key_is_pad(t, int(s.ui.ask_target)) && stock_sequencer()) { // a kit pad in the stock app's sequencer (sample-purist): its words
             sheet.title = "Erase Events";
             sheet.lines = {"Erase all events for Pad " + pad + "?", count_of(count, "note", "notes") + ". " + (count == 1 ? "Undo brings it back." : undo_line)};
         } else {
-            sheet.title = "Erase " + pad + " here?";
+            sheet.title = key_is_pad(t, int(s.ui.ask_target)) ? "Erase pad " + pad + "?" : "Erase " + pad + " here?";
             sheet.lines = {(count == 1 ? juce::String("Its note") : "Its " + count_of(count, "note", "notes")) + " in this pattern go" + (count == 1 ? "es." : "."),
                            count == 1 ? juce::String("Undo brings it back.") : undo_line};
         }
-        sheet.chip = "P" + juce::String(playing + 1);
+        sheet.chip = juce::String(pattern_name(playing));
         sheet.chip_colour = colour_of(s);
         sheet.name = "TRACK " + juce::String(track + 1);
         sheet.undo = true;
@@ -64,7 +66,7 @@ bool ask_words(const Snapshot& s, AskWords& words) {
         sheet.title = "Erase this lane?";
         sheet.lines = {count_of(moves, "move", "moves") + " of " + name_case(juce::String(lane_name(t, int(s.ui.ask_target), &s.project))) + (moves == 1 ? " goes." : " go."),
                        moves == 1 ? juce::String("Undo brings it back.") : undo_line};
-        sheet.chip = "P" + juce::String(playing + 1);
+        sheet.chip = juce::String(pattern_name(playing));
         sheet.chip_colour = colour_of(s);
         sheet.name = "TRACK " + juce::String(track + 1);
         sheet.undo = true;
@@ -73,12 +75,15 @@ bool ask_words(const Snapshot& s, AskWords& words) {
     case Ask::ClearPattern: { // Seq held + Erase + a pad
         unsigned pattern = unsigned(s.ui.ask_target) % pattern_count;
         unsigned notes = s.sketches[track][pattern].count, moves = s.sketches[track][pattern].moves;
-        juce::String what = count_of(notes, "note", "notes");
+        const bool take = s.sketches[track][pattern].audio.used(); // an audio track's (issue 135)
+        juce::String what = take && !notes ? juce::String("Its audio") : count_of(notes, "note", "notes");
+        if (take && notes) what += " and its audio";
         if (moves) what += " and " + count_of(moves, "motion move", "motion moves");
-        sheet.title = "Clear pattern " + juce::String(pattern + 1) + "?";
-        sheet.lines = {what + " of track " + juce::String(track + 1) + (notes + moves == 1 ? " goes." : " go."),
-                       notes + moves == 1 ? juce::String("Undo brings it back.") : undo_line};
-        sheet.chip = "P" + juce::String(pattern + 1);
+        const bool one = take ? !notes && !moves : notes + moves == 1;
+        sheet.title = "Clear pattern " + juce::String(pattern_cell_name(pattern)) + "?";
+        sheet.lines = {what + " of track " + juce::String(track + 1) + (one ? " goes." : " go."),
+                       one ? juce::String("Undo brings it back.") : undo_line};
+        sheet.chip = juce::String(pattern_name(pattern));
         sheet.chip_colour = colour_of(s);
         sheet.name = "TRACK " + juce::String(track + 1);
         sheet.undo = true;
@@ -116,7 +121,8 @@ bool ask_words(const Snapshot& s, AskWords& words) {
         else if (s.ui.ask_target == 3) sheet.lines = {name + " stays as last saved.", "Its changes are lost."}; // Autosave Off
         else sheet.lines = {name + " has nothing unsaved.", ""};
         verb = "NEW"; verb_glyph = Icon::Check;
-        middle = "KIT"; // B3: no tracks, the track types on track 1; B2: the MPC's factory kit on track 1
+        if (s.ui.ask_target != 2 && s.ui.ask_target != 3) { accent = colour::text; sheet.accent = colour::text; } // nothing lost: no red
+        if (!app_profile().stock_projects) middle = "KIT"; // B3: no tracks, the track types on track 1; B2: the MPC's factory kit on track 1
         break;
     }
     case Ask::TakeCardBack:
@@ -148,6 +154,7 @@ bool ask_words(const Snapshot& s, AskWords& words) {
         sheet.chip = juce::String("INSTALLED ") + melodee_version();
         sheet.chip_colour = colour::sec;
         verb = "INSTALL"; verb_glyph = Icon::Check; cancel = "LATER";
+        accent = colour::text; sheet.accent = colour::text; // nothing lost (saved first): no red
         break;
     case Ask::DeleteFile: { // Erase in a browser (shell/delete_jobs.h): a file, a folder, a program, a plug-in
         const auto what = DeleteWhat(s.ui.ask_target);
@@ -184,6 +191,62 @@ bool ask_words(const Snapshot& s, AskWords& words) {
         sheet.chip_colour = colour_of(s);
         sheet.undo = true;
         verb = "RECHOP"; verb_glyph = Icon::Scissors;
+        break;
+    }
+    case Ask::MissingSamples: { // stock_projects: a Load's samples not found, as the stock app asks (ProjectStore::settle_missing)
+        const unsigned count = unsigned(std::max(0, int(s.ui.ask_target)));
+        sheet.icon = Icon::Card;
+        sheet.title = count == 1 ? juce::String("Sample not found") : juce::String(count) + " samples not found.";
+        sheet.lines = {juce::String::fromUTF8(s.ui.ask_name.data()), count == 1 ? juce::String() : juce::String("Resolving the issue will remove them from your project.")};
+        verb = "RESOLVE"; verb_glyph = Icon::Check; cancel = "ABORT";
+        break;
+    }
+    case Ask::OverwriteMixdown: // app_profile stock_song: Export > Mixdown onto a file of that name, as the stock app asks
+        sheet.icon = Icon::Card;
+        sheet.title = "Sample Already Exists";
+        sheet.lines = {"Would you like to overwrite it?"};
+        verb = "YES"; verb_glyph = Icon::Check; cancel = "NO";
+        break;
+    case Ask::LoadProject: // app_profile stock_projects: a project picked on an app's own Load list, as the stock app asks
+        sheet.icon = Icon::Folder;
+        sheet.title = "Load project";
+        sheet.lines = {"This will replace everything in memory.", "Do you want to continue?"};
+        verb = "YES"; verb_glyph = Icon::Check; cancel = "NO";
+        break;
+    case Ask::DeleteProject: // the Project list's DELETE, or Erase on its row (pages/project_page.cpp)
+        sheet.icon = Icon::Trash;
+        sheet.title = "Delete " + juce::String::fromUTF8(s.ui.ask_name.data()) + "?";
+        sheet.lines = {"Its file goes from the card.", "Undo can't bring it back."};
+        sheet.chip = juce::String::fromUTF8(s.ui.ask_name.data()).toUpperCase();
+        sheet.chip_colour = colour::sec;
+        verb = "DELETE";
+        break;
+    case Ask::RevertProject: // the Project list's REVERT (TO SAVED) on the open project
+        sheet.icon = Icon::Undo;
+        sheet.title = "Revert " + juce::String::fromUTF8(s.ui.ask_name.data()) + "?";
+        sheet.lines = {"Changes since the last save go.", "Undo can't bring them back."};
+        sheet.chip = juce::String::fromUTF8(s.ui.ask_name.data()).toUpperCase();
+        sheet.chip_colour = colour::sec;
+        verb = "REVERT"; verb_glyph = Icon::Undo;
+        break;
+    case Ask::LoadLoses: { // the Project list's LOAD while the open project's changes would be left behind
+        sheet.icon = Icon::Folder;
+        sheet.title = "Load " + juce::String::fromUTF8(s.ui.ask_name.data()) + "?";
+        juce::String open = s.project.name[0] ? juce::String::fromUTF8(s.project.name) : juce::String("This project");
+        if (s.ui.ask_target == 2) sheet.lines = {"This project was never saved.", "Its changes are lost."};
+        else sheet.lines = {open + " stays as last saved.", "Its changes are lost."}; // Autosave Off
+        sheet.chip = juce::String::fromUTF8(s.ui.ask_name.data()).toUpperCase();
+        sheet.chip_colour = colour::sec;
+        verb = "LOAD"; verb_glyph = Icon::Folder;
+        break;
+    }
+    case Ask::Flatten: { // app_profile stock_sample_mode: the stock app's Resample Pad, its tail on the wheel
+        char label[4];
+        pad_label(t.last_pad, label);
+        sheet.icon = Icon::Layers;
+        sheet.title = "Flatten Pad " + juce::String(label);
+        sheet.lines = {"Tail: " + juce::String(s.ui.ask_target) + "s"};
+        verb = "DO IT"; verb_glyph = Icon::Check; accent = colour_of(s);
         break;
     }
     case Ask::Unfreeze: { // freeze plan F2c: an edit of a frozen track

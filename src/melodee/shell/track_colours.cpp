@@ -27,7 +27,7 @@ void set_colour(Context& c, uint8_t colour) {
 
 void pick_slot(Context& c, unsigned slot) {
     set_colour(c, uint8_t(slot % 16 + 1));
-    c.notice(ui::track_colour_names[slot % 16]);
+    c.notice(ui::Icon::Pads, ui::track_colour_names[slot % 16]);
 }
 
 // DONE: one undo step when it changed, and the sheet closes.
@@ -51,7 +51,7 @@ void keep(Context& c) {
 void track_colour_open(Context& c) {
     auto& ui = c.ui;
     const unsigned t = ui.track % track_count;
-    if (!c.project.tracks[t].used()) { c.notice("Track " + std::to_string(t + 1) + " is empty"); return; }
+    if (!c.project.tracks[t].used()) { c.notice(ui::Icon::Ban, "Track " + std::to_string(t + 1) + " empty"); return; }
     ui.colour_sheet = true;
     ui.colour_seq = false;
     ui.colour_track = uint8_t(t);
@@ -78,8 +78,8 @@ bool track_colour_button(Context& c, SurfaceButton button) {
         break;
     case B::TopMiddle: // DEFAULT: the place's colour, which follows the track's place; a sequence's NONE: white
         set_colour(c, 0);
-        if (ui.colour_seq) c.notice("SEQ " + std::to_string(ui.colour_scene % pattern_count + 1) + ": no colour");
-        else c.notice(std::string(ui::track_colour_names[ui.colour_track % 16]) + ": default");
+        if (ui.colour_seq) c.notice(ui::Icon::Pads, "No colour");
+        else c.notice(ui::Icon::Pads, std::string(ui::track_colour_names[ui.colour_track % 16]) + " \xc2\xb7 default");
         break;
     case B::TopRight: case B::WheelPush: keep(c); break;
     default: break; // the rest wait

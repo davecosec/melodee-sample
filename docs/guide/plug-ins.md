@@ -77,7 +77,7 @@ The same page updates Melodee: drop the release zip on **Update**, press
 A new build of a plug-in a track uses takes over by itself. Copy it over the
 old file on the card (from this page, over card access, or any other way)
 and a moment after the copy ends Melodee opens it again, with the sound it
-had. The header shows **Reloaded** and the plug-in's name. That track is
+had. The header shows the plug-in's name and **RELOADED**. That track is
 silent while the plug-in opens. Melodee looks only at the plug-in's own file
 (a bundle's library), not at the folders beside it: after changing those,
 pick the plug-in again with **SAMPLE SELECT**.
@@ -143,10 +143,9 @@ first page under **B1**, and Stage moves there as soon as the plug-in is open
 - Hold **SHIFT** on **PRESETS**, **PANEL** or **EDIT** for the plug-in's
   own keys. **SHIFT** + **B1** (**PLUG-INS**) opens the picker, as **SAMPLE
   SELECT** does. **SHIFT** + **B2** (**PRESETS**) opens the plug-in's
-  presets, when it has some. Picking another plug-in in the picker asks
-  "Replace Surge XT?" first. The old plug-in's sound and settings go;
-  **SHIFT** + **−** (undo) brings it back with its settings. The same
-  question comes on an effect slot.
+  presets, when it has some. Picking another plug-in in the picker replaces
+  the one in use at once, on a track or an effect slot. **SHIFT** + **−**
+  (undo) brings the old one back with its settings.
 - Every plug-in hears Melodee's Play and Stop, the tempo and the place in
   the song, so its own sequencer plays only while Melodee plays.
   **SHIFT** + **B3** (**TRANSPORT**) sets whether the plug-in hears Play and
@@ -158,6 +157,8 @@ first page under **B1**, and Stage moves there as soon as the plug-in is open
 stays open, so you can play each preset in turn. **K1**–**K3** still set
 the three parameters shown on **EDIT**. **B1** goes back. Push the encoder on
 Stage's **PRESETS** page, or press **SHIFT** + **B2**, to open the same list.
+Each preset load is one undo step: **SHIFT** + **−** (undo) brings back the
+sound before it, edits made by hand included, after the plug-in opens again.
 
 ![Plug-in presets](../images/screens/pluginpresets.png)
 
@@ -214,6 +215,8 @@ A plug-in effect that draws its own screen draws under the slots instead (see
 Some plug-ins draw their own page on the MPC Sample. Melodee keeps **B1**–**B3**
 and draws nothing over the plug-in's knobs: the plug-in shows where a pot sits
 until it reaches its value. **K1**–**K3** turn the three parameters it names.
+With Knob FX on, **K1**–**K3** stay the plug-in's on its full page and are
+Knob FX's again once you leave it.
 
 - **On a plug-in track**: on Stage, **B1** goes **PANEL** (its page),
   **PRESETS**, **EDIT** (Melodee's pages of its parameters). **PANEL** comes
@@ -223,7 +226,9 @@ until it reaches its value. **K1**–**K3** turn the three parameters it names.
   its own (an effect chain inside the plug-in) can take **MUTE** and
   **ERASE** taps too: **MUTE** switches the lit item off or on, **ERASE**
   removes it, and **ERASE** lights while it can. Held with pads, **MUTE**
-  still mutes tracks.
+  still mutes tracks. A plug-in can also light the pads itself, for example
+  to show which pads hold a sample; Melodee's own pad jobs (**MUTE** held,
+  Pad FX, the **SHIFT** pads) still light as usual.
 
 ![PANEL: a plug-in's own page](../images/screens/stagepluginpanel.png)
 

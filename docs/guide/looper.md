@@ -59,12 +59,17 @@ Hold **LOOP** on any other page: the pads are this grid until you let go.
 
 **B3** (**MORE**) opens the loop's sheet. **B1** (**BACK**) closes it.
 **B2** (**COMMIT**) puts the loop onto the next empty pad of the selected
-kit. **B3** plays or stops the loop at the next bar or beat, as quantize
-says; press it again to cancel. With **SHIFT** held: **CLEAR**, **+ NOTE**
-(commit, add a note at bar 1 as long as the loop, and stop the loop) and
-**STOP** / **PLAY** at once.
+kit (**TO B01**). On an audio track it puts the loop into the pattern in
+hand, as its take (**TO 13 · A1**): the pattern takes the loop's length in
+whole bars, and one undo puts it back. The project must have been saved
+once (**SAVE FIRST**). **B3** plays or stops the loop at the next bar or
+beat, as quantize says; press it again to cancel. With **SHIFT** held:
+**CLEAR**, **+ NOTE** (kits only: commit, add a note at bar 1 as long as the
+loop, and stop the loop) and **STOP** / **PLAY** at once.
 
 ![The loop's sheet](../images/screens/loopersheet.png)
+
+![COMMIT on an audio track](../images/screens/loopersheetaudio.png)
 
 **B2** (**MIX**) shows L1–L4 as mixer strips: **K1** level, **K2** pan,
 **K3** send, **SHIFT** + **K3** the bus. **SHIFT** + **KNOB FX** opens the

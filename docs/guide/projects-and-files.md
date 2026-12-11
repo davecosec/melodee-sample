@@ -8,8 +8,9 @@ Press **SHIFT** + **Pad 16**.
 
 ![Project](../images/screens/project.png)
 
-- **B1** (**SAVE AS**): save the project under a new name. The old file
-  stays as it was.
+- **B1** (**SAVE**): save the project to its file now. A project with no
+  file yet reads **SAVE AS**. **SHIFT** + **B1** (**SAVE AS**) saves it
+  under a new name; the old file stays as it was.
 - **B2** (**OPEN**): the list of projects.
 - **B3** (**NEW**): start a new project (asks first). The question says
   whether the open project is saved first or its changes are lost.
@@ -30,21 +31,28 @@ own the first time: **Project 1**, **Project 2** and so on.
 - While the sequencer plays, nothing is saved. Stop, and the save follows.
 - An MPC project you open is not saved in the background. Press **B1**
   (**SAVE AS**) to give it a file of its own.
+- **B1** (**SAVE**) saves at once, without waiting for the background save.
+- With MENU open (**GO**), the **PROJECT** tile has an amber edge and dot
+  while the project has unsaved changes.
 - The Exit screen saves before it powers off or leaves.
+- **NEW** and **LOAD** of another project save the open project first
+  (**SAVES FIRST**). A project not saved yet says **CHANGES LOST**, and
+  **LOAD** asks first.
 - Undo and redo are not saved with the project.
-- To keep an earlier state, press **B1** (**SAVE AS**) before you go on.
+- To keep an earlier state, press **SHIFT** + **B1** (**SAVE AS**) before
+  you go on.
 
-To save only when you choose, turn **Autosave** off in
-[Settings](settings.md) (**SEQ**). Then:
+To save only when you choose, turn **Autosave** off: on the Project page,
+press **SHIFT** + **B2** (**AUTOSAVE**). It turns on or off and stays so
+for every project. Then:
 
-- **B1** reads **SAVE** and writes the project to its file. A project
-  with no file yet still gets **SAVE AS**.
-- **SHIFT** + **B1** (**SAVE AS**) saves it under a new name.
+- **B1** (**SAVE**) is the only way the project gets to its file.
 - To go back to what was last saved, open the list, push the open project
-  and pick **REVERT** (**TO SAVED**). Push it again to confirm.
+  and pick **REVERT** (**TO SAVED**). It asks first: **B3** (**REVERT**)
+  goes back, **B1** cancels.
 - **NEW**, **LOAD** of another project and the Exit screen don't save.
   While the project has changes they say **DISCARDS** (**LOAD**: **CHANGES
-  LOST**), and **LOAD** asks once more.
+  LOST**), and **LOAD** asks first.
 
 The header shows **UNSAVED** in amber while the project has changes.
 
@@ -70,16 +78,20 @@ In the list:
   drive keeps its own folder and row.
 - Push the encoder or press **B3** on a project to open its sheet. Its jobs
   are cards. The open project has Save, Save as new, Rename, Duplicate,
-  Move to folder, New folder here, Open at start and Delete. Another
+  Move to folder, New folder here, Open at start (a light after the word
+  is lit while it opens at start) and Delete. Another
   project has Load and **Load kit** (no patterns) first, which loads its
   first kit onto the selected track.
 - Save (or Load) is picked when the sheet opens. Turn the encoder to pick
-  another card and push it. **B1** closes the sheet. Delete says **PRESS
-  AGAIN**: push once more to delete.
-- **ERASE** on a project opens its sheet on Delete. Press **ERASE** again
-  to delete it. **SHIFT** + **ERASE** duplicates it.
+  another card and push it. **B1** closes the sheet. Delete asks first:
+  **B3** (**DELETE**) deletes the file, **B1** cancels. Undo can't bring
+  it back.
+- **ERASE** on a project asks to delete it, as Delete does. **SHIFT** +
+  **ERASE** duplicates it.
 
 ![A project's sheet](../images/screens/filesheetscroll.png)
+
+![Delete asks first](../images/screens/askdelete.png)
 
 While a project loads, a Loading sheet shows its progress. The audio fades
 out and back in.
@@ -109,7 +121,8 @@ factory demos and kits.
 
 Their sheet has Load and Load kit. Load opens a copy. The stock project is
 not changed. **SAVE AS** on the Project page makes a Melodee project
-(`.mldp`) that plays the samples from where they are.
+(`.mldp`) with its own copies of the samples (see [A project's
+samples](#a-projects-samples)).
 
 - Each Drum track becomes a kit track. Each sequence becomes that numbered
   pattern, with its tempo. A sequence's name becomes its name on
@@ -134,12 +147,49 @@ not changed. **SAVE AS** on the Project page makes a Melodee project
   group, envelope, loop, Warp, filter, and pads with several layers.
 - Not carried over: Pad FX, insert effects and sends.
 
+## A project's samples
+
+Each save copies the samples the project plays into a folder beside it,
+`<name> Samples`, as the stock app does. The project then plays those
+copies. Moving, renaming or deleting the sample packs on the card does not
+change the project.
+
+- A sample with the name of another one already in the folder is copied as
+  `<name> 2`.
+- A file already copied is copied again only when the file it came from has
+  changed since.
+- A sample no pad uses any more is taken out of the folder at the next save.
+- Instruments (`.sfz`, `.xpm`, `.sf2` and the rest) are not copied. They
+  name other files of their own, so the project plays them from where they
+  are.
+- A sample still being written (a recording or a resample) is copied at the
+  next save.
+- When a sample cannot be copied (the card is full), the message says how
+  many. The project is then saved naming the samples where they are.
+
+The folder goes with the project: **Rename**, **Move** and **Duplicate**
+take it along, and deleting the project deletes it. A folder of that name
+made on a computer is never emptied or deleted.
+
+### Samples moved before
+
+A project saved before it kept copies names its samples where they were.
+When such a project opens and a sample is not there, Melodee looks for a
+file of the same name on the card:
+
+- The search runs while you work. The message says how many samples were
+  found and how many were not.
+- Of several files with that name, the one in a folder of the same name
+  as before wins (`Packs/Drums/Kick.wav` moved to `User/Drums/Kick.wav`).
+- Each found file plays on its pad at once. The next save copies it into
+  the project's folder.
+- A sample not found stays silent. Put it back on its pad by hand.
+
 ## A new card
 
-A project plays its samples from where they are on the card. It keeps no
-copies. To move to a new card, copy the folders from the old card to the new
-one with the same names, for example `Melodee/Projects`, `Melodee/Samples`
-and `Melodee/Plugins`. Projects and bank files then find their samples and
+To move to a new card, copy the folders from the old card to the new one
+with the same names, for example `Melodee/Projects`, `Melodee/Samples` and
+`Melodee/Plugins`. Projects and bank files then find their samples and
 plug-ins at the same place on the new card.
 
 ## SD card access
@@ -170,8 +220,8 @@ as a network drive. Melodee keeps working and keeps the card.
 4. Open **SD Card**. Copy your files.
 5. Eject **SD Card** on the computer when you are done.
 
-File sharing is on until you turn it off in **SETTINGS** > **AUDIO** >
-**File sharing**. While the computer has **SD Card** open, SD card access
+File sharing is on until you turn it off in **SETTINGS** > **SYSTEM** >
+**FILE SHARING**. While the computer has **SD Card** open, SD card access
 does not start; eject it on the computer first. File sharing needs MPC
 firmware 1.3.0.12; on firmware 1.4 it does not start.
 

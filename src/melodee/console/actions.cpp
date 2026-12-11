@@ -34,7 +34,7 @@ ActionList actions_for(const Project& project, const UiState& ui, const std::arr
     // The soft keys as drawn, then the Shift jobs no label shows (Step Edit, Patterns).
     for (unsigned k = 0; k < 3; ++k) add(Kind::Soft, k, soft[k].data(), "");
     if (ui.page == PageId::StepEdit && ui.sounds_step < 0 && !sheet) {
-        add(Kind::Soft, 0, ui.step_pads ? "PADS: PLAY TO WRITE" : "PADS: THE STEPS", "", false, true);
+        add(Kind::Soft, 0, ui.step_pads() ? "PADS: PLAY TO WRITE" : "PADS: THE STEPS", "", false, true);
         add(Kind::Soft, 1, "TIE", "", false, true);
         add(Kind::Soft, 2, "INSERT STEP", "", false, true);
     }

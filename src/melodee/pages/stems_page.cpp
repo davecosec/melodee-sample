@@ -14,6 +14,7 @@
 #include "melodee/pages/pages.h"
 #include "melodee/shell/stems.h"
 #include "melodee/shell/stems_room.h"
+#include "melodee/ui/widgets.h"
 #include <cmath>
 
 namespace melodee {
@@ -23,12 +24,6 @@ namespace {
 juce::String clock(float seconds) {
     int s = int(std::lround(std::max(0.0f, seconds)));
     return juce::String(s / 60) + ":" + juce::String(s % 60).paddedLeft('0', 2);
-}
-
-// A label in capitals over a value.
-void block(Paint& p, float x, float y, float w, const juce::String& caps, const juce::String& value, juce::Colour value_colour) {
-    p.text(caps, x, y, w, 12, caps_text(colour::mid));
-    p.text(value, x, y + 13, w, 24, plain(value_colour, type::value, Weight::SemiBold));
 }
 
 void draw(Paint& p, const Snapshot& s) {
@@ -87,9 +82,9 @@ void draw(Paint& p, const Snapshot& s) {
 
     // Under them: how long the sample is and how long the job takes, or how long is left.
     const float by = ty + th + 10, bw = full / 2;
-    block(p, x0, by, bw, "LENGTH", clock(float(sheet.frames) / 44100.0f), colour::text);
-    if (running) block(p, x0 + bw, by, bw, "LEFT", job.busy ? clock(float(job.seconds_left)) : juce::String::fromUTF8("\xe2\x80\x94"), c);
-    else block(p, x0 + bw, by, bw, "TAKES", clock(float(stems_seconds(sheet.frames, s.ui.settings.stems_best))), colour::text);
+    fact(p, x0, by, bw, "LENGTH", clock(float(sheet.frames) / dsp::model_rate), {}, colour::text);
+    if (running) fact(p, x0 + bw, by, bw, "LEFT", job.busy ? clock(float(job.seconds_left)) : juce::String::fromUTF8("\xe2\x80\x94"), {}, c);
+    else fact(p, x0 + bw, by, bw, "TAKES", clock(float(stems_seconds(sheet.frames, s.ui.settings.stems_best))), {}, colour::text);
 }
 
 void soft(Context& c, int key) {

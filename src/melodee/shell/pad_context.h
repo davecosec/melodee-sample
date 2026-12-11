@@ -31,7 +31,7 @@ enum class PadContext : uint8_t {
     KeyCopy,      // Shift + Erase on a synth's play page, Roll or Step Edit: the key whose notes to copy, then where
     StepCopy,     // Shift + Erase on Step Edit, the pads on the steps: the step to copy, then where
     PadErase,     // Erase held on a kit: the pad, or its notes while playing
-    KeyErase,     // Erase held where the pads play a synth's keys: that key's notes, asked first
+    KeyErase,     // Erase held where the pads play a synth's keys: that key's notes (one undo)
     Page,         // the page's own job (pages/page.h pad_job)
 };
 
@@ -42,7 +42,8 @@ struct PadFacts {
     bool key_pads = false;    // the page's pads play a synth's (or MIDI or plug-in track's) keys (Shell::key_pads)
 };
 
-inline PadContext pad_context(const UiState& ui, const Track& track, const PadFacts& facts, unsigned pad) {
+// `shift_jobs` false: Shift held leaves the pads as they are without it (the stock app's lights, shell/app_profile.h).
+inline PadContext pad_context(const UiState& ui, const Track& track, const PadFacts& facts, unsigned pad, bool shift_jobs = true) {
     using C = PadContext;
     if (facts.card) return C::Page;
     if (ui.exit_open || ui.ask != UiState::Ask::None || ui.menu) return C::Sheet; // the MENU too (shell/menu.h)
@@ -53,17 +54,17 @@ inline PadContext pad_context(const UiState& ui, const Track& track, const PadFa
     if (ui.copying == UiState::Copying::Patterns) return C::PatternCopy;
     if (ui.seq_held) return C::SeqLayer;
     if (facts.record_keys && !ui.shift) return C::RecordKeys; // Shift + pad jobs stay
-    if (ui.mute_mode()) return C::Mute;
+    if (ui.mute_mode() && !(ui.shift && shift_jobs && stock_controls())) return C::Mute; // the stock app: Shift + pad, the printed job
     if (ui.sample_held && track.engine == EngineKind::Sampler && !track.levels) return C::SamplePick;
     if (ui.shift && ui.page == PageId::Looper && pad % 16 >= 8 && pad % 16 < 12) return C::LoopNow;
-    if (ui.shift) return C::Shift;
+    if (ui.shift && shift_jobs) return C::Shift;
     if (ui.page == PageId::Patterns) return C::SeqLayer; // Patterns' pads are the track's patterns, as Seq held's
     if (ui.page == PageId::Scenes) return C::Page;       // Scenes' pads launch scenes; Erase + pad clears one
     if (ui.resample_pick) return C::ResamplePick;
     if (facts.kit_pads && ui.copying == UiState::Copying::Pads) return C::PadCopy;
-    if (ui.copying == UiState::Copying::Keys && (facts.key_pads || ui.page == PageId::Roll || (ui.page == PageId::StepEdit && !ui.step_pads)))
+    if (ui.copying == UiState::Copying::Keys && (facts.key_pads || ui.page == PageId::Roll || (ui.page == PageId::StepEdit && !ui.step_pads())))
         return C::KeyCopy;
-    if (ui.copying == UiState::Copying::Steps && ui.page == PageId::StepEdit && ui.step_pads) return C::StepCopy;
+    if (ui.copying == UiState::Copying::Steps && ui.page == PageId::StepEdit && ui.step_pads()) return C::StepCopy;
     if (facts.kit_pads && ui.erase) return C::PadErase;
     if (facts.key_pads && ui.erase) return C::KeyErase;
     return C::Page;

@@ -21,9 +21,11 @@
 // Push or B3 moves, B1 backs out). K1 jumps, K2 sorts. B2 picks the drive:
 // the card, or the internal one (the stock app's projects, its Autosave and
 // the factory Demos and Kits, read only: Load and Load kit).
+#include "melodee/shell/app_profile.h"
 #include "melodee/pages/common.h"
 #include "melodee/pages/project_sheet.h"
 #include "melodee/pages/pages.h"
+#include "melodee/shell/ask.h"
 #include "melodee/shell/key_pick.h"
 #include "melodee/shell/project_store.h"
 #include "melodee/ui/widgets.h"
@@ -98,19 +100,21 @@ void draw_tiles(Paint& p, const Snapshot& s, const ProjectStore::View& v) {
     else if (!s.project_path.empty()) h.left.push_back(pill(Icon::Check, "SAVED", colour::play));
     h.right.push_back(label(s.project.name));
     unsigned pick = s.ui.project_pick % 3; // the wheel's tile, raised; Push presses its key
-    // The project saves itself: B1 saves it under a new name. Autosave Off (issue 18): B1 saves it to its file
-    // (SAVE AS while it has none), Shift + B1 SAVE AS (issue 63: B1 SAVE alone left no way to a new name here).
-    bool by_hand = !s.ui.settings.autosave && !s.project_path.empty() && !s.ui.shift;
-    SoftKeys keys {{by_hand ? "SAVE" : "SAVE AS", "OPEN", "NEW"}, int(pick), colour::text};
-    keys.glyphs = {Icon::Save, Icon::Folder, Icon::Plus};
+    // B1 saves the project to its file (SAVE AS while it has none), Shift + B1 SAVE AS, with Autosave on or off (D5-A;
+    // issue 63). Shift + B2: Autosave on or off, here beside the saves (step 8; Settings keeps the value).
+    bool by_hand = !s.project_path.empty() && !s.ui.shift;
+    const bool autosave = s.ui.shift; // Shift held: B2 is Autosave's
+    SoftKeys keys {{by_hand ? "SAVE" : "SAVE AS", autosave ? "AUTOSAVE" : "OPEN", "NEW"}, int(pick), colour::text};
+    keys.glyphs = {Icon::Save, autosave ? Icon::Check : Icon::Folder, Icon::Plus};
     frame(p, s, keys, h);
     unsigned projects = 0;
     for (const auto& e : v.entries) projects += e.kind == ProjectEntry::Kind::Project;
     juce::String fresh = !s.dirty ? juce::String() : s.project_path.empty() ? juce::String("CHANGES LOST")
-                       : !s.ui.settings.autosave ? juce::String("DISCARDS") : juce::String("SAVES FIRST");
+                       : saves_by_hand(s.ui.settings.autosave, s.project_path) ? juce::String("DISCARDS") : juce::String("SAVES FIRST");
     key_tiles(p, {by_hand ? word_sub_tile(Icon::Save, "SAVE", s.dirty ? "UNSAVED" : "SAVED", pick == 0)
                           : word_sub_tile(Icon::Save, "SAVE AS", "NEW NAME", pick == 0),
-                  word_sub_tile(Icon::Folder, "OPEN", v.root.empty() ? juce::String("NO CARD") : count_text(projects, "PROJECT", "PROJECTS"), pick == 1),
+                  autosave ? word_sub_tile(Icon::Check, "AUTOSAVE", s.ui.settings.autosave ? "ON" : "OFF", pick == 1)
+                           : word_sub_tile(Icon::Folder, "OPEN", v.root.empty() ? juce::String("NO CARD") : count_text(projects, "PROJECT", "PROJECTS"), pick == 1),
                   word_sub_tile(Icon::Plus, "NEW", fresh, pick == 2)});
 }
 
@@ -163,7 +167,7 @@ void draw_row(Paint& p, const Snapshot& s, const ProjectStore::View& v, unsigned
 
 void draw(Paint& p, const Snapshot& s) {
     auto v = s.projects;
-    sort_view(v, s.ui.project_sort);
+    sort_view(v, s.ui.settings.project_sort);
     if (!s.ui.project_list) { draw_tiles(p, s, v); return; }
     Header h = header_of(s);
     const bool inside = on_internal(s.project_folder);
@@ -228,25 +232,31 @@ void draw(Paint& p, const Snapshot& s) {
 ProjectStore::View view_of(Context& c) {
     ProjectStore::View v;
     if (c.store) c.store->view(v);
-    sort_view(v, c.ui.project_sort);
+    sort_view(v, c.ui.settings.project_sort);
     c.ui.project_rows = uint16_t(project_rows(v.entries.size()));
     return v;
 }
 
-void close_sheet(Context& c) { c.ui.sheet_open = false; c.ui.delete_armed = false; }
+void close_sheet(Context& c) { c.ui.sheet_open = false; }
 
 void act(Context& c, Action action) {
     auto v = view_of(c);
     const auto* e = entry_at(v, c.ui.project_cursor);
     if (!e || e->kind != ProjectEntry::Kind::Project || !c.store) return;
-    bool open = e->path == c.project_path;
-    // Delete, REVERT and (Autosave Off, with changes) Load ask once more: the second press does it
-    bool twice = action == Delete || action == Revert || (action == Load && !c.ui.settings.autosave && c.dirty);
-    if (!twice) c.ui.delete_armed = false;
-    else if (!c.ui.delete_armed) { c.ui.delete_armed = true; return; }
+    // Delete, REVERT and Load with changes it would lose (Autosave Off, or no file yet): undo can't bring them back, so
+    // the Ask sheet first (D1-A, one confirm style); its B3 does it (project_ask_yes).
+    const bool loses = action == Load && leaving_loses_changes(c.ui.settings.autosave, c.dirty, c.project_path);
+    if (action == Delete || action == Revert || loses) {
+        c.load_asked = action == Revert ? c.project_path : e->path;
+        std::snprintf(c.ui.ask_name.data(), c.ui.ask_name.size(), "%s", e->name.c_str());
+        ask(c, action == Delete ? UiState::Ask::DeleteProject : action == Revert ? UiState::Ask::RevertProject : UiState::Ask::LoadLoses,
+            loses ? (c.project_path.empty() ? 2 : 3) : 0);
+        return;
+    }
     switch (action) {
     case Load:
-        if (e->mpc()) c.notice("Opening " + e->name);
+        if (saves_before_leaving(c.ui.settings.autosave, c.dirty, c.project_path)) c.save_project(); // as NEW: written before the load (one queue)
+        if (e->mpc()) c.notice(ui::Icon::Folder, "Opening " + notice_name(e->name));
         c.store->load(e->path);
         break;
     case LoadKit: close_sheet(c); c.load_kit_file(e->path, e->name); return;
@@ -255,12 +265,7 @@ void act(Context& c, Action action) {
     case Duplicate: c.store->duplicate(e->path); break;
     case NewFolder: c.store->new_folder(); break;
     case OpenAtStart: c.store->open_at_start(e->path); break;
-    case Revert: c.store->load(c.project_path); c.notice("Reverted to saved"); break; // switch_to() clears dirty
-    case Delete:
-        c.store->remove(e->path);
-        if (open) c.project_path.clear(); // still open, but no longer on the card
-        c.ui.delete_armed = false;
-        break;
+    case Revert: case Delete: break; // asked first, above
     case Rename: close_sheet(c); c.rename_project(e->path, e->name); return;
     case MoveTo: close_sheet(c); c.ui.move_open = true; c.ui.move_cursor = 0; return;
     }
@@ -320,7 +325,6 @@ void wheel(Context& c, int delta) {
         std::array<Action, 9> list {};
         unsigned n = actions(e && e->path == c.project_path, list, e && e->mpc(), can_revert(c.dirty, c.project_path));
         c.ui.sheet_row = uint8_t(std::clamp<int>(c.ui.sheet_row + delta, 0, int(n) - 1));
-        c.ui.delete_armed = false;
         return;
     }
     auto v = view_of(c);
@@ -340,7 +344,7 @@ void open_row(Context& c) {
         if (c.store) c.store->list(c.project_folder);
         return;
     }
-    c.ui.sheet_open = true; c.ui.sheet_row = 0; c.ui.delete_armed = false; // the likely job (Save or Load) is the first card
+    c.ui.sheet_open = true; c.ui.sheet_row = 0; // the likely job (Save or Load) is the first card
 }
 
 void soft(Context& c, int key);
@@ -354,9 +358,13 @@ void push(Context& c) {
 
 void soft(Context& c, int key) {
     if (!c.ui.project_list) { // SAVE, OPEN, NEW
-        if (key == 0 && !c.ui.settings.autosave && !c.project_path.empty() && !c.ui.shift) { c.save_project(); c.notice("Saved"); } // Autosave Off: SAVE
-        else if (key == 0) c.name_project(true); // SAVE AS: the Name sheet, then a file of its own (the project saves itself otherwise)
-        if (key == 1) open_list(c);
+        if (key == 0 && !c.project_path.empty() && !c.ui.shift) { c.save_project(); c.notice(ui::Icon::Save, c.project.name[0] ? notice_name(c.project.name) : std::string("Saved")); } // SAVE: to its file now (D5-A)
+        else if (key == 0) c.name_project(true); // SAVE AS: the Name sheet, then a file of its own
+        if (key == 1 && c.ui.shift) { // AUTOSAVE: on or off, kept in the settings (Settings::Autosave)
+            c.ui.shift_used = true;
+            c.change_setting(Settings::Autosave, 1);
+            c.notice(ui::Icon::Save, c.ui.settings.autosave ? "Autosave on" : "Autosave off");
+        } else if (key == 1) open_list(c);
         if (key == 2) c.ask_new_project(); // asks first, as the MPC does; the open one is saved first if it has a file
         return;
     }
@@ -421,8 +429,8 @@ void project_listed(Context& c) {
     c.project_row_path.clear();
 }
 
-// Erase tapped on the list (shell/erase_copy.h): the project under the cursor's sheet open on DELETE, armed; tapped
-// again, deleted (as Push on DELETE twice). False on a folder, SD card access or the MPC's own file.
+// Erase tapped on the list (shell/erase_copy.h): the project under the cursor's sheet open on DELETE, and its question
+// (as Push on DELETE). False on a folder, SD card access or the MPC's own file.
 bool project_erase(Context& c) {
     if (!c.ui.project_list || c.ui.move_open) return false;
     auto v = view_of(c);
@@ -432,9 +440,29 @@ bool project_erase(Context& c) {
     unsigned n = actions(e->path == c.project_path, list, e->mpc(), can_revert(c.dirty, c.project_path)), row = n;
     for (unsigned k = 0; k < n; ++k) if (list[k] == Delete) row = k;
     if (row == n) return false;
-    if (!c.ui.sheet_open || c.ui.sheet_row != row) { c.ui.sheet_open = true; c.ui.sheet_row = uint8_t(row); c.ui.delete_armed = false; }
+    c.ui.sheet_open = true; c.ui.sheet_row = uint8_t(row); // CANCEL comes back to it
     act(c, Delete);
     return true;
+}
+
+// B3 on the Project list's questions (shell/ask.cpp): the project deleted, reverted to its file, or another loaded
+// with the open one's changes left behind.
+void project_ask_yes(Context& c, UiState::Ask kind) {
+    const std::string path = std::move(c.load_asked);
+    c.load_asked.clear();
+    if (path.empty() || !c.store) return;
+    if (kind == UiState::Ask::DeleteProject) {
+        c.store->remove(path);
+        if (path == c.project_path) c.project_path.clear(); // still open, but no longer on the card
+    } else if (kind == UiState::Ask::RevertProject) {
+        c.store->load(path); // switch_to() clears dirty
+        c.notice(ui::Icon::Undo, "Reverted to saved");
+    } else if (kind == UiState::Ask::LoadLoses) {
+        if (path.size() > 4 && !path.compare(path.size() - 4, 4, ".xpj")) c.notice(ui::Icon::Folder, "Opening " + notice_name(c.ui.ask_name.data())); // the MPC's own
+        c.store->load(path);
+    } else return;
+    close_sheet(c);
+    c.store->list(c.project_folder);
 }
 
 // Shift + Erase on the list: the project under the cursor duplicated (DUPLICATE). False where there is none.
@@ -444,7 +472,7 @@ bool project_copy(Context& c) {
     const auto* e = entry_at(v, c.ui.project_cursor);
     if (!e || e->kind != ProjectEntry::Kind::Project || e->mpc()) return false;
     act(c, Duplicate);
-    c.notice("Duplicated " + e->name);
+    c.notice(ui::Icon::Copy, notice_name(e->name));
     return true;
 }
 
@@ -453,7 +481,7 @@ const PageSpec project_page {draw, play_pad, wheel, push, soft, wheel}; // Minus
 
 ProjectStore::View sorted_projects(const Snapshot& s) {
     auto v = s.projects;
-    sort_view(v, s.ui.project_sort);
+    sort_view(v, s.ui.settings.project_sort);
     return v;
 }
 
@@ -468,15 +496,16 @@ bool project_sheet(const Snapshot& s, ui::CardSheet& m) {
     unsigned n = actions(open_one, list, mpc, can_revert(s.dirty, s.project_path));
     m.chip = open_one ? "OPEN" : "PROJECT"; m.title = e->name;
     if (open_one && s.dirty) { m.detail = "UNSAVED"; m.detail_colour = amber; }
-    else if (mpc) { m.detail = "OPENS AS A COPY"; m.detail_colour = colour::mid; }
+    else if (mpc && !app_profile().stock_projects) { m.detail = "OPENS AS A COPY"; m.detail_colour = colour::mid; } // an .xpj as itself: no copy
     for (unsigned k = 0; k < n; ++k) {
         bool start = v.start == e->path;
         switch (list[k]) {
-        case Load: // Autosave Off (issue 18): the open project's changes are left behind, so it asks once more
-            m.items[k] = card_item(Icon::Folder, "LOAD", !s.ui.settings.autosave && s.dirty
-                                   ? (s.ui.delete_armed && k == s.ui.sheet_row ? "PRESS AGAIN" : "CHANGES LOST") : "");
+        case Load: // the open project's changes are saved first, as NEW saves them; Autosave Off (issue 18) or no
+                   // file yet: they are left behind, so it asks first
+            m.items[k] = card_item(Icon::Folder, "LOAD", leaving_loses_changes(s.ui.settings.autosave, s.dirty, s.project_path) ? "CHANGES LOST"
+                                   : saves_before_leaving(s.ui.settings.autosave, s.dirty, s.project_path) ? "SAVES FIRST" : "");
             break;
-        case Revert: m.items[k] = card_item(Icon::Undo, "REVERT", s.ui.delete_armed && k == s.ui.sheet_row ? "PRESS AGAIN" : "TO SAVED"); break;
+        case Revert: m.items[k] = card_item(Icon::Undo, "REVERT", "TO SAVED"); break;
         case LoadKit: m.items[k] = card_item(Icon::Pads, "LOAD KIT", "NO PATTERNS"); break;
         case Save: m.items[k] = card_item(Icon::Save, "SAVE"); break;
         case SaveAsNew: m.items[k] = card_item(Icon::File, "SAVE AS NEW"); break;
@@ -484,8 +513,8 @@ bool project_sheet(const Snapshot& s, ui::CardSheet& m) {
         case Duplicate: m.items[k] = card_item(Icon::Copy, "DUPLICATE"); break;
         case MoveTo: m.items[k] = card_item(Icon::ArrowRight, "MOVE TO FOLDER"); break;
         case NewFolder: m.items[k] = card_item(Icon::Plus, "NEW FOLDER HERE"); break;
-        case OpenAtStart: m.items[k] = card_item(Icon::Flag, "OPEN AT START", start ? "ON" : "OFF", start); break;
-        case Delete: m.items[k] = card_item(Icon::Trash, "DELETE", s.ui.delete_armed && k == s.ui.sheet_row ? "PRESS AGAIN" : "", false, true); break;
+        case OpenAtStart: m.items[k] = card_toggle(Icon::Flag, "OPEN AT START", start); break;
+        case Delete: m.items[k] = card_item(Icon::Trash, "DELETE", "", false, true); break;
         }
     }
     m.count = n; m.current = s.ui.sheet_row % n;

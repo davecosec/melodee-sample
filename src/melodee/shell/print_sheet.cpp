@@ -6,6 +6,7 @@
 #include "melodee/shell/ask.h"
 #include "melodee/shell/context.h"
 #include "melodee/shell/print_engine.h"
+#include "melodee/shell/pattern_name.h"
 #include <cstring>
 #include <string>
 
@@ -13,7 +14,6 @@ namespace melodee {
 
 namespace {
 std::string track_word(unsigned t) { return "Track " + std::to_string(t % track_count + 1); }
-std::string pattern_word(unsigned p) { return "P" + std::to_string(p % pattern_count + 1); } // as the Seq layer names them
 
 // Every pattern of track `t` holding notes, a bit each.
 std::array<uint64_t, (pattern_count + 63) / 64> with_notes(const PatternBank& bank, unsigned t) {
@@ -94,7 +94,7 @@ bool Context::edit_gate(void* owner, Edit& edit) {
 void Context::open_print_sheet() {
     const unsigned t = ui.track % track_count;
     const auto& tr = project.tracks[t];
-    if (!tr.used()) { notice("Empty track"); return; }
+    if (!tr.used()) { notice(ui::Icon::Ban, "Empty track"); return; }
     auto& sheet = ui.print_sheet;
     if (!(sheet.track == t && sheet.printing)) { // a sheet under way comes back as it is
         sheet = UiState::PrintSheet {};
@@ -115,7 +115,7 @@ void Context::print_sheet_pad(unsigned pad) {
     auto& sheet = ui.print_sheet;
     if (sheet.printing) return;
     unsigned p = ui.pad_pattern(pad);
-    if (patterns.at[sheet.track % track_count][p].empty()) { notice(pattern_word(p) + " is empty"); return; }
+    if (patterns.at[sheet.track % track_count][p].empty()) { notice(ui::Icon::Ban, pattern_name(p) + " empty"); return; }
     sheet.pick(p, !sheet.picked(p));
 }
 
@@ -130,14 +130,14 @@ void Context::print_sheet_go(bool deep_freeze) {
     auto& sheet = ui.print_sheet;
     const unsigned t = sheet.track % track_count;
     if (sheet.printing) return;
-    if (project.tracks[t].engine == EngineKind::Midi) { notice("MIDI tracks: later"); return; }
-    if (project_path.empty()) { notice("Save the project first"); return; }
+    if (project.tracks[t].engine == EngineKind::Midi) { notice(ui::Icon::Ban, "Not for MIDI"); return; }
+    if (project_path.empty()) { notice(ui::Icon::Ban, "Save first"); return; }
     if (!printer) return;
-    if (deep_freeze && deep(t)) { notice(track_word(t) + " is deep frozen"); return; }
+    if (deep_freeze && deep(t)) { notice(ui::Icon::DeepSnow, "Deep frozen"); return; }
     // Nothing lit on a frozen track: it plays live again, as Seq held + Sample Record does with no pattern left.
     if (!deep_freeze && frozen(t) && none_of(sheet.picks)) { print_sheet_unfreeze(); return; }
     // Freeze plan F2d: a deep freeze takes every pattern with notes, lit or not, at Post FX.
-    if (none_of(deep_freeze ? with_notes(patterns, t) : sheet.picks)) { notice(deep_freeze ? "No pattern with notes" : "No pattern lit"); return; }
+    if (none_of(deep_freeze ? with_notes(patterns, t) : sheet.picks)) { notice(ui::Icon::Ban, deep_freeze ? "No notes" : "No pattern lit"); return; }
     print_was = prints.freeze[t];
     PrintAsk ask;
     ask.track = uint8_t(t);
@@ -169,7 +169,7 @@ void Context::print_sheet_cancel() {
     if (print_was.frozen()) prints.freeze[t] = print_was;
     else go_live(t); // nothing was let go yet (freeze plan F2d: a deep freeze's plug-ins wait for its print)
     sheet.printing = false;
-    notice("Print called off");
+    notice(ui::Icon::Stop, "Print called off");
     back();
 }
 
@@ -178,10 +178,10 @@ void Context::print_sheet_unfreeze() {
     auto& sheet = ui.print_sheet;
     const unsigned t = sheet.track % track_count;
     if (sheet.printing) return;
-    if (!frozen(t)) { notice(track_word(t) + " is live"); return; }
+    if (!frozen(t)) { notice(ui::Icon::Ban, "Already live"); return; }
     bool thaw = deep(t) && !((deep_hold >> t) & 1); // freeze plan F2d: its plug-ins load first
     unfreeze(t);
-    notice(thaw ? "Thawing " + track_word(t) : track_word(t) + " live");
+    if (!thaw) notice(ui::Icon::Check, track_word(t) + " live"); // a thaw: the header's job pill shows it while it runs (Context::job_tick)
     back();
 }
 
@@ -191,9 +191,9 @@ void Context::seq_print_start() {
     const unsigned t = ui.track % track_count;
     const auto& tr = project.tracks[t];
     ui.seq_used = true;
-    if (!tr.used() || tr.engine == EngineKind::Midi) { notice(tr.used() ? "MIDI tracks: later" : "Empty track"); return; }
-    if (project_path.empty()) { notice("Save the project first"); return; }
-    if (deep(t)) { notice(track_word(t) + " is deep frozen: whole track"); return; } // freeze plan F2d: no pattern alone
+    if (!tr.used() || tr.engine == EngineKind::Midi) { notice(ui::Icon::Ban, tr.used() ? "Not for MIDI" : "Empty track"); return; }
+    if (project_path.empty()) { notice(ui::Icon::Ban, "Save first"); return; }
+    if (deep(t)) { notice(ui::Icon::DeepSnow, "Deep frozen"); return; } // freeze plan F2d: the whole track, no pattern alone
 
     ui.seq_print = true;
     ui.seq_frozen = frozen(t) ? prints.freeze[t].patterns : decltype(ui.seq_frozen) {};
@@ -202,7 +202,7 @@ void Context::seq_print_start() {
 void Context::seq_print_pad(unsigned pad) {
     const unsigned t = ui.track % track_count, p = ui.pad_pattern(pad);
     ui.seq_used = true;
-    if (patterns.at[t][p].empty()) { notice(pattern_word(p) + " is empty"); return; }
+    if (patterns.at[t][p].empty()) { notice(ui::Icon::Ban, pattern_name(p) + " empty"); return; }
     uint64_t bit = uint64_t(1) << (p % 64);
     ui.seq_frozen[p / 64] ^= bit;
 }
@@ -216,7 +216,7 @@ void Context::seq_print_end() {
     for (size_t n = 0; n < want.size(); ++n) want[n] &= notes[n];
     if (frozen(t) && want == prints.freeze[t].patterns) return; // as it was
     if (none_of(want)) {
-        if (frozen(t)) { unfreeze(t); notice(track_word(t) + " live"); }
+        if (frozen(t)) { unfreeze(t); notice(ui::Icon::Check, track_word(t) + " live"); }
         return;
     }
     const auto& f = frozen(t) ? prints.freeze[t] : freeze_last[t];
@@ -228,7 +228,7 @@ void Context::seq_print_end() {
     ask.mode = PrintAsk::Freeze;
     if (!frozen(t)) live_load[t] = host.track_load(t);
     freeze(ask);
-    if (frozen(t)) { freeze_last[t] = prints.freeze[t]; notice("Printing " + track_word(t)); }
+    if (frozen(t)) freeze_last[t] = prints.freeze[t]; // the header's job pill shows it while it runs (Context::job_tick)
 }
 
 // ---- freeze plan F2d: Shift + B3 DEEP FREEZE on a frozen track's Stage
@@ -236,10 +236,10 @@ void Context::seq_print_end() {
 void Context::deep_freeze(unsigned track) {
     const unsigned t = track % track_count;
     const auto& tr = project.tracks[t];
-    if (!tr.used() || tr.engine == EngineKind::Midi) { notice(tr.used() ? "MIDI tracks: later" : "Empty track"); return; }
-    if (project_path.empty()) { notice("Save the project first"); return; }
-    if (deep(t)) { notice(track_word(t) + " is deep frozen"); return; }
-    if (none_of(with_notes(patterns, t))) { notice("No pattern with notes"); return; }
+    if (!tr.used() || tr.engine == EngineKind::Midi) { notice(ui::Icon::Ban, tr.used() ? "Not for MIDI" : "Empty track"); return; }
+    if (project_path.empty()) { notice(ui::Icon::Ban, "Save first"); return; }
+    if (deep(t)) { notice(ui::Icon::DeepSnow, "Deep frozen"); return; }
+    if (none_of(with_notes(patterns, t))) { notice(ui::Icon::Ban, "No notes"); return; }
     const auto& f = frozen(t) ? prints.freeze[t] : freeze_last[t];
     PrintAsk ask;
     ask.track = uint8_t(t);
@@ -249,7 +249,7 @@ void Context::deep_freeze(unsigned track) {
     ask.deep = true;
     if (!frozen(t)) live_load[t] = host.track_load(t);
     freeze(ask);
-    if (deep(t)) { freeze_last[t] = prints.freeze[t]; notice("Deep freezing " + track_word(t)); }
+    if (deep(t)) freeze_last[t] = prints.freeze[t]; // the header's job pill shows it while it runs (Context::job_tick)
 }
 
 } // namespace melodee

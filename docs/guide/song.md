@@ -17,12 +17,12 @@ cursor's bar and time, and the loop.
 | **K1** | Zoom (4–64 bars). |
 | **K2** / **K3** | The next clip's pattern and length (1–128 bars), or those of the clip under the cursor. **K2** steps through the track's patterns that hold notes and the next empty one (A1, A2 … H16). |
 | **PAD BANK** | Show all 16 tracks at once, or the selected track's lanes again. With all tracks shown, copy, paste and erase of a loop range work on every track. |
-| **B3** | Place a clip of the pattern and length on **K2** and **K3**. On a clip: duplicate it after itself. |
+| **B3** | Place a clip of the pattern and length on **K2** and **K3** at the cursor. The cursor moves to the clip's end, where the next one goes. On a clip: duplicate it after itself, the cursor on the copy. |
 | **B2** | Mute or unmute the clip. |
 | **SHIFT** + **B2** (**MOTION**) | Open the clip's pattern on the Motion page. |
 | **SHIFT** + **B3** (**OWN PATTERN**) | Make the clip's pattern its own copy. |
 | **SHIFT** + **B1** (**JAMS**) | The jams you played outside Song, to put after the end of the song (see [Jam capture](#jam-capture)). |
-| Encoder push | Open the clip's notes: Roll, or Step Edit on a kit. On empty time, place a clip. After a copy of bars: paste them at the cursor. |
+| Encoder push | Open the clip's notes: Roll, or Step Edit on a kit. On empty time, place a clip, as **B3** does. After a copy of bars: paste them at the cursor. |
 | **CHOP** | Split the clip at the cursor. |
 | **ERASE** | Delete the clip. With a loop range: take its bars out (see [Sections](#sections)). |
 | **SHIFT** + **ERASE** | Copy the clip, placed after itself. With a loop range: copy its bars. |
@@ -31,12 +31,17 @@ cursor's bar and time, and the loop.
 | **SHIFT** + encoder push | Add a marker. On a marker: name it. |
 | **−** / **+** | Jump between markers (with no markers, between clip edges). |
 | **PLAY** | Play the song from the cursor. |
-| **SHIFT** + **PLAY** | After the song stopped: continue it from the bar where it stopped. |
+| **SHIFT** + **PLAY** | After the song stopped: continue it from the bar where it stopped. After the song played to its end: play it from bar 1. |
 
 Each clip edit is one undo step. While the loop plays, each time it comes
 round every track's clip plays its pattern from where the song is, so a
 loop inside a longer clip stays in time. A clip you change while it plays
 is heard from the next bar.
+
+A clip that ends part way through its pattern stops its sounds at its end:
+one-shot samples and held notes do not play on into the next bar. A clip
+that ends at the end of its pattern lets them ring out. A muted clip after
+it stops them.
 
 **Tempo lane**: **SHIFT** + **K1** (**BAR TEMPO**) sets the tempo from the
 cursor's bar. Turn it below 30 (**Off**) to remove that point. **SHIFT** +
@@ -76,7 +81,10 @@ becomes a clip.
 1. Press **PLAY** on Song. The song plays from the cursor.
 2. Press **SEQ RECORD**.
 3. Launch patterns or sequences: on Patterns, on Sequences, or with **SEQ**
-   held. Each launch starts a clip on that track's lane at the next bar.
+   held. Each launch starts a clip on that track's lane where it starts: at
+   the next bar, or with Settings > **SEQ** > **Launch** on **Pattern end**
+   when the clip playing on the track (for a sequence, the longest clip
+   playing) ends its pattern. Until then the clip playing goes on.
    The clip grows a bar at a time while the pattern plays. After 128 bars a
    new clip carries on.
 4. Press **SEQ RECORD** again, or **STOP**. Each clip ends with the bar that
@@ -185,8 +193,8 @@ is pad A01 of track 3, named after its sample.
 - A pad that stays silent in the song gets no WAV. A frozen kit's pads are
   not split.
 - When there are more stems than one play of the song can write to the card,
-  **STEMS** plays the song again for the rest of the pads. The message says
-  which pass runs (*Stems: pass 2 of 3*). Each play has the same hits.
+  **STEMS** plays the song again for the rest of the pads. The header's job
+  pill says which pass runs (**STEMS 2/3**). Each play has the same hits.
 
 ### MPC 3 project
 
@@ -200,11 +208,13 @@ folder with the samples. MPC One, Live, Key, X and the MPC 3 software open it.
   track of its own. Its notes go with it.
 - A keygroup track becomes an MPC keygroup track.
 - An audio track becomes an MPC audio track. Each pattern's take becomes an
-  audio region in its sequence.
+  audio region in each sequence that plays it.
 - A plug-in track becomes an audio track of its prints. The export prints
   each pattern with notes first, skipping prints that are up to date. The
   project needs a file for its prints: save it first.
-- Each pattern number becomes a sequence. The song becomes one sequence,
+- Each sequence becomes a sequence. Each track plays the pattern the
+  sequence keeps for it, nothing where it keeps the track off, and pattern 3
+  in sequence 3 where it keeps nothing. The song becomes one sequence,
   **Song**, in the first free number, and MPC 3 opens on it.
 - A MIDI track becomes an MPC MIDI track on its channel, with its bank and
   program. Pick its output port on the MPC.
@@ -213,7 +223,7 @@ folder with the samples. MPC One, Live, Key, X and the MPC 3 software open it.
 - Effects, sends, the mixer's strips (trim, EQ, compressor, width), a
   submix's name, muted buses, the song's tempo changes and samples that are
   not WAV files are left out. The message after the export says what was
-  (*mixer settings left out* for the mixer).
+  (**MIXER LEFT OUT** for the mixer).
 
 ### Ableton Live Set
 
@@ -221,9 +231,9 @@ folder with the samples. MPC One, Live, Key, X and the MPC 3 software open it.
 it and a copy of every sample in `Samples/Imported/`. Copy the whole folder
 to a computer and open the `.als` in Ableton Live 12.1 or later.
 
-- Each pattern becomes a clip in Session View, in the scene of its number:
-  A1 is the first scene, B1 the seventeenth. Scenes keep their names and
-  tempos.
+- Each sequence becomes a scene in Session View, with its name and tempo.
+  A track's clip in it is the pattern the sequence keeps for it, none where
+  it keeps the track off, and pattern 3 in scene 3 where it keeps nothing.
 - The song is laid out in Arrangement View. Its markers become locators,
   its loop becomes Live's loop and its tempo changes become tempo
   automation.
@@ -244,7 +254,7 @@ to a computer and open the `.als` in Ableton Live 12.1 or later.
   send to become return tracks.
 - Effects, Motion, pad filters, pad sends, the mixer's strips, the
   submixes and muted buses are left out: a track sent to a submix plays to
-  the master. The message after the export says *mixer settings left out*
+  the master. The message after the export says **MIXER LEFT OUT**
   when the mixer had any of them.
 
 ---

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 #pragma once
+#include "melodee/engine/dsp.h"
 #include "melodee/shell/bindings.h"
 #include "melodee/model/slice_banks.h"
 #include <algorithm>
@@ -38,7 +39,7 @@ inline int zoom_for_width(uint32_t span, uint32_t width) {
 // next pad, Minus / Plus or K1 / K2 open it again (chop_unfollow), so the pots cover the whole region.
 constexpr uint32_t follow_view = 5292; // 120 ms, as the project counts frames (44.1 kHz)
 constexpr uint32_t chop_heard_ms = 150; // a moved cut is heard once it has been still this long
-constexpr uint32_t heard_lead = 13230, heard_tail = 44100; // with 300 ms before a start; an end, the slice's last second
+constexpr uint32_t heard_lead = 13230, heard_tail = uint32_t(dsp::model_rate); // with 300 ms before a start; an end, the slice's last second
 inline void chop_follow(UiState& ui, uint32_t span) {
     if (ui.chop_zoom && !ui.chop_zoom_auto) return; // a zoom set by Shift + K stays as it is
     const int z = zoom_for_width(span, follow_view);
@@ -108,6 +109,10 @@ inline Binding handle_card(Binding::Kind kind, int id, uint32_t value, uint32_t 
 
 // The wheel's step on a handle: a 1024th of the view, a frame at the closest zoom.
 inline uint32_t fine_step(const FrameView& view) { return std::max<uint32_t>(1, view.width() / 1024); }
+// The stock MPC Sample app's step on Trim's handles (app_profile.h stock_trim_wheel): a hundredth of the view, rounded
+// down, at least a frame; the same a detent however fast the wheel turns. Stock 1.4.0.8, unzoomed: 151 frames of a
+// 15128-frame sample, 3175 of 317519.
+inline uint32_t stock_trim_step(const FrameView& view) { return std::max<uint32_t>(1, view.width() / 100); }
 
 // The wheel turned fast goes further a detent, as the MPC's encoder does: its pace in detents a second, eased over
 // the last few, and up to 64 steps a detent from 12 a second up; slow turns stay a step each. A pause or a turn the

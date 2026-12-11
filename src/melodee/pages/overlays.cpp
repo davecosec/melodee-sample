@@ -17,7 +17,10 @@
 #include "melodee/shell/pad_bank.h"
 #include "melodee/shell/seq_layer.h"
 #include "melodee/shell/update.h"
+#include "melodee/ui/app_look.h"
 #include "melodee/ui/widgets.h"
+#include "melodee/shell/pattern_name.h"
+#include "melodee/shell/notice.h"
 #include <algorithm>
 #include <cstring>
 
@@ -87,7 +90,8 @@ void draw_overlays(Paint& p, const Snapshot& s) {
     if (!sheet && s.ui.menu && s.ui.ask == UiState::Ask::None) draw_menu(p, s); // the MENU over the page (shell/menu.h)
     else if (!sheet && s.ui.history && s.ui.ask == UiState::Ask::None) draw_history(p, s); // the undo list (shell/history_list.h)
     else if (!sheet && s.ui.options != UiState::Options::None && s.ui.ask == UiState::Ask::None) draw_options(p, s); // a device's options
-    else if (!sheet && !tracks && !seq && !sound && s.ui.ask == UiState::Ask::None && !s.ui.shift && s.now - s.ui.key_list_at < key_list_ms) draw_key_list(p, s);
+    else if (!sheet && !tracks && !seq && !sound && s.ui.ask == UiState::Ask::None && !s.ui.shift && s.now - s.ui.key_list_at < key_list_ms
+             && !app_look().soft_keys) draw_key_list(p, s); // an app's own key row shows a key's pages its own way (ui/app_look.h)
     if (s.ui.name.open()) draw_name_sheet(p, s);
     if (s.ui.exit_open) draw_exit_sheet(p, s);
     else if (s.ui.shift && !s.ui.shift_used && !s.ui.name.open()) draw_shift_layer(p, s);
@@ -149,6 +153,7 @@ void draw_shift_layer(Paint& p, const Snapshot& s) {
 // notices go. A filled chip once the fader has the value, hollow until it
 // reaches it (takeover). The Fader page says it on the page.
 void draw_fader_header(Paint& p, const Snapshot& s) {
+    if (app_look().header) return; // an app with a header row of its own (ui/app_look.h) has no line for it there
     if (!fader_moved(s) || fader_card(s) >= 0) return;
     auto shown = fader_shown(s);
     auto c = colour_of(s);
@@ -188,51 +193,90 @@ void draw_key_list(Paint& p, const Snapshot& s) {
 }
 
 void draw_notice(Paint& p, const Snapshot& s) {
+    if (app_look().header) return; // an app with a header row of its own (ui/app_look.h) shows notices its own way
+    // N9-A: a notice is a glyph and one to three words on one line (shell/notice.h). Copy, Move, Capture and mute mode
+    // say so the same way while they last, in the track's colour.
     juce::String text;
-    bool copying = s.ui.copying != UiState::Copying::Off, timed = false;
-    if (!copying && s.ui.captured_at && s.now - s.ui.captured_at < 3000) { // Capture (capture C): what landed, and the undo keys
+    Icon glyph = Icon::None;
+    unsigned words = 0;
+    bool mode = s.ui.copying != UiState::Copying::Off;
+    if (!mode && s.ui.captured_at && s.now - s.ui.captured_at < 3000) { // Capture (capture C): what landed, and the undo keys
         p.fill(0, zone::header_y, zone::width, zone::header_h, colour::bg);
         Header h = header_of(s);
-        h.left.push_back(chip(Icon::Check, "P" + juce::String(s.ui.captured_pattern + 1), colour_of(s)));
+        h.left.push_back(chip(Icon::Check, juce::String(pattern_name(s.ui.captured_pattern)), colour_of(s)));
         if (s.ui.captured_tracks > 1) h.left.push_back(pill("+" + juce::String(s.ui.captured_tracks - 1), colour::text)); // roadmap P5: other tracks too
         h.left.push_back(pill(Icon::Undo, juce::String::fromUTF8("SHIFT \xe2\x88\x92")));
         h.right.push_back(tag_of(s, s.ui.track));
         header(p, h);
         return;
     }
+    // Copy and Move: what is picked first, then where it goes.
+    auto picking = [&](Icon g, const char* what, const juce::String& from) {
+        glyph = g;
+        text = s.ui.copy_from < 0 ? juce::String("Pick ") + what : from + juce::String::fromUTF8(" \xc2\xb7 pick");
+    };
+    const unsigned from = unsigned(std::max<int>(s.ui.copy_from, 0));
     if (s.ui.scene_capture && s.ui.page == PageId::Scenes) {
-        text = "Capture: pick a sequence"; // Scenes' Shift + B2: a pad takes what plays
+        glyph = Icon::Pads; text = "Capture to SEQ"; // Scenes' Shift + B2: a pad takes what plays
+        mode = true;
     } else if (s.ui.copying == UiState::Copying::Pads) {
-        char label[4]; pad_label(unsigned(std::max<int>(s.ui.copy_from, 0)), label);
-        text = s.ui.copy_from < 0 ? juce::String("Copy: pick a pad") : "Copy " + juce::String(label) + ": pick where";
+        char label[4]; pad_label(from, label);
+        picking(Icon::Copy, "pad", label);
     } else if (s.ui.copying == UiState::Copying::Patterns) {
-        text = s.ui.copy_from < 0 ? juce::String("Copy: pick a pattern") : "Copy P" + juce::String(s.ui.copy_from + 1) + ": pick where";
+        picking(Icon::Copy, "pattern", pattern_name(from));
     } else if (s.ui.copying == UiState::Copying::Scenes) {
-        text = s.ui.copy_from < 0 ? juce::String("Copy: pick a sequence") : "Copy SEQ " + juce::String(s.ui.copy_from + 1) + ": pick where";
+        picking(Icon::Copy, "SEQ", "SEQ " + juce::String(from + 1));
     } else if (s.ui.copying == UiState::Copying::Tracks) {
-        juce::String verb = s.ui.moving ? "Move" : "Copy";
-        text = s.ui.copy_from < 0 ? verb + ": pick a track" : verb + " track " + juce::String(s.ui.copy_from + 1) + ": pick where";
+        picking(s.ui.moving ? Icon::Swap : Icon::Copy, "track", "T" + juce::String(from + 1));
     } else if (s.ui.copying == UiState::Copying::Keys) {
-        text = s.ui.copy_from < 0 ? juce::String("Copy: pick a key") : "Copy " + juce::String(key_label(s.track(), s.ui.copy_from)) + ": pick where";
+        picking(Icon::Copy, "key", key_label(s.track(), from));
     } else if (s.ui.copying == UiState::Copying::Steps) {
-        text = s.ui.copy_from < 0 ? juce::String("Copy: pick a step") : "Copy step " + juce::String(s.ui.copy_from + 1) + ": pick where";
+        picking(Icon::Copy, "step", "Step " + juce::String(from + 1));
+    } else if (s.ui.notice[0] && s.ui.notice_undo != UiState::NoticeUndo::None && s.now - s.ui.notice_at < 3000) {
+        // D1-A: what an erase or change took (an erase with the bin glyph), and the undo keys, as Capture shows them.
+        p.fill(0, zone::header_y, zone::width, zone::header_h, colour::bg);
+        Header h = header_of(s);
+        h.left.clear(); // the header has room for two: what went and the undo keys
+        const auto gone = juce::String::fromUTF8(s.ui.notice).toUpperCase();
+        const Icon said_glyph = s.ui.notice_icon != Icon::None ? s.ui.notice_icon
+                              : s.ui.notice_undo == UiState::NoticeUndo::Erased ? Icon::Trash : Icon::Check;
+        h.left.push_back(chip(said_glyph, gone, colour::text));
+        auto keys = pill(Icon::Undo, juce::String::fromUTF8("SHIFT \xe2\x88\x92"));
+        keys.spare = true; // a long name (a plug-in's) keeps its room: the keys give way rather than run under the tag
+        h.left.push_back(keys);
+        auto tag = tag_of(s, s.ui.track);
+        tag.engine = {}; tag.text = {};
+        h.right.push_back(tag);
+        if (s.ui.notice_words > notice_words_max)
+            report_text_issue({gone, type::floor, float(s.ui.notice_words), float(notice_words_max), "notice over three words"});
+        header(p, h);
+        return;
     } else if (s.ui.notice[0] && s.now - s.ui.notice_at < 1500) {
         text = juce::String::fromUTF8(s.ui.notice); // notices may hold an en dash or a middle dot
-        timed = true;
+        glyph = s.ui.notice_icon;
+        words = s.ui.notice_words;
     } else if (s.ui.mute_mode() && !tracks_on_pads(s.ui)) { // mute mode: what the pads mute here
         const auto& t = s.track();
         bool kit = mute_on_kit(s.ui, t.engine == EngineKind::Sampler && !t.levels && pad_job(s.ui) == play_pad);
-        text = kit ? "Mute: pads" : mute_on_others(s.ui) ? "Mute: submixes, buses" : "Mute: tracks";
-        copying = true; // in the track's colour, as a mode
+        glyph = Icon::SpeakerOff;
+        text = kit ? "Mute pads" : mute_on_others(s.ui) ? "Mute submixes, buses" : "Mute tracks";
+        mode = true; // in the track's colour, as a mode
     } else {
         return;
     }
     p.fill(0, zone::header_y, zone::width, zone::header_h, colour::bg);
     Header h = header_of(s);
-    h.left.push_back(chip(text.toUpperCase(), copying ? colour_of(s) : colour::text));
+    // The header shows two chips: the first state chip and the notice. The state chip is left out when the notice
+    // needs its room; the notice itself always fits one line (the preview's text audit reports one that does not).
+    if (h.left.size() > 1) h.left.erase(h.left.begin() + 1, h.left.end());
+    for (auto& it : h.left) it.spare = true;
+    const auto upper = text.toUpperCase();
+    if (!words) words = notice_words(text.toStdString());
+    h.left.push_back(chip(glyph, upper, mode ? colour_of(s) : colour::text));
+    if (words > notice_words_max) report_text_issue({upper, type::floor, float(words), float(notice_words_max), "notice over three words"});
     auto tag = tag_of(s, s.ui.track);
-    if (timed) { tag.engine = {}; tag.text = {}; } // its number alone: notices one after another (a run of program
-    h.right.push_back(tag);                        // changes, each name its own width) never move it
+    tag.engine = {}; tag.text = {}; // its number alone: notices one after another (a run of program changes, each
+    h.right.push_back(tag);         // name its own width) never move it
     header(p, h);
 }
 

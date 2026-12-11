@@ -141,7 +141,7 @@ unsigned hints(const Snapshot& s, const View& v, const SoftRow& row, const std::
         }
         add(out, n, {}, arm_left | arm_right, "Step");
         add(out, n, {}, arm_up | arm_down, "Lane");
-        add(out, n, "A", 0, s.ui.step_pads ? "Step on/off" : "Write");
+        add(out, n, "A", 0, s.ui.step_pads() ? "Step on/off" : "Write");
         add(out, n, "Y", 0, "Hear");
         add(out, n, "R", 0, card);
         if (row.cycle_key() >= 0) add(out, n, "L1 R1", 0, "Sets");

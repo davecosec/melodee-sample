@@ -77,17 +77,17 @@ bool MoveLayer::rest_job(Job job, const Use& u, const Where& w, uint32_t now) {
             auto& t = c.track();
             auto& ui = c.ui;
             if (t.engine == EngineKind::Sampler) {
-                if (ui.pitches) { step_bank(c, way); c.notice(std::string("Bank ") + char('A' + t.bank % sampler_banks)); return; } // the left 16 a bank
+                if (ui.pitches) { step_bank(c, way); c.notice(ui::Icon::Pads, std::string("Bank ") + char('A' + t.bank % sampler_banks)); return; } // the left 16 a bank
                 constexpr int rows = int(sampler_banks) * 4; // four pads a row, round the kit
                 const int at = ((int(t.bank % sampler_banks) * 4 + ui.kit_rows % 4 + way) % rows + rows) % rows;
                 t.bank = uint8_t(at / 4);
                 ui.kit_rows = uint8_t(at % 4);
-                c.notice(std::string("Pads from ") + char('A' + t.bank) + std::to_string(ui.kit_rows * 4 + 1));
+                c.notice(ui::Icon::Pads, std::string("Pads from ") + char('A' + t.bank) + std::to_string(ui.kit_rows * 4 + 1));
                 return;
             }
             if (!t.used()) return;
             ui.pad_shift = int8_t(std::clamp(ui.pad_shift + way, -48, 48));
-            c.notice(std::string("Pads from ") + note_name(shifted_pad_note(c.project, t, 0, ui.pad_shift).key));
+            c.notice(ui::Icon::Pads, std::string("Pads from ") + note_name(shifted_pad_note(c.project, t, 0, ui.pad_shift).key));
         });
         return true;
 
@@ -100,7 +100,7 @@ bool MoveLayer::rest_job(Job job, const Use& u, const Where& w, uint32_t now) {
         look(now, [&](Context& c) {
             const int banks = int(pattern_banks / 2), bank = std::clamp(int(c.ui.pattern_bank / 2) + way, 0, banks - 1);
             c.ui.pattern_bank = uint8_t(bank * 2);
-            c.notice("Patterns " + std::to_string(bank * 32 + 1) + "-" + std::to_string(bank * 32 + 32));
+            c.notice(ui::Icon::Pattern, "Patterns " + std::to_string(bank * 32 + 1) + "-" + std::to_string(bank * 32 + 32));
         });
         return true;
 
@@ -111,7 +111,7 @@ bool MoveLayer::rest_job(Job job, const Use& u, const Where& w, uint32_t now) {
             bool there = false;
             look(now, [&](Context& c) {
                 there = c.project.song.clip_at(lane % track_count, bar) >= 0;
-                if (!there) c.notice("No clip there");
+                if (!there) c.notice(ui::Icon::Ban, "No clip there");
             });
             if (there) copy_from = u.index;
             return true;

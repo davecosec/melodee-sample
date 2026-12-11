@@ -4,6 +4,7 @@
 #include "melodee/model/jam_log.h"
 #include "melodee/model/project.h"
 #include "melodee/shell/chop.h"
+#include "melodee/shell/notice.h"
 #include <deque>
 #include <memory>
 #include <string>
@@ -112,6 +113,9 @@ struct MasterState {
     std::array<int16_t, 3> knob_a {}, knob_b {}; // Knob FX C: its two settings and the fader's place between them
     uint8_t knob_morph = 0;
     MasterComp compressor {};
+    Project::StockComp stock_comp {}; // the stock app's Compressor (sample-purist's Purist)
+    Project::StockPadFx stock_pad_fx {}; // the stock app's Pad FX values (sample-purist's Purist)
+    Project::StockKnob stock_knob {};    // the stock app's Knob FX insert (sample-purist's Purist)
     PadFxParams pad_fx {};
     FlexSettings flex {};
     uint8_t punch_depth = 0, punch_snap = 0, punch_tail = 0;
@@ -124,7 +128,8 @@ struct MasterState {
         return knob_choice == o.knob_choice && knob_kind == o.knob_kind && knob_bypass == o.knob_bypass && knob_params == o.knob_params
             && knob_a == o.knob_a && knob_b == o.knob_b && knob_morph == o.knob_morph
             && c.on == d.on && c.color == d.color && c.attack == d.attack && c.release == d.release && c.amount == d.amount && c.boost == d.boost
-            && c.sidechain == d.sidechain && c.key == d.key && c.key_pad == d.key_pad
+            && c.sidechain == d.sidechain && c.key == d.key && c.key_pad == d.key_pad && stock_comp == o.stock_comp && stock_pad_fx == o.stock_pad_fx
+            && stock_knob == o.stock_knob
             && pad_fx == o.pad_fx && flex.mode == o.flex.mode && flex.mix == o.flex.mix && flex.quantize == o.flex.quantize
             && punch_depth == o.punch_depth && punch_snap == o.punch_snap && punch_tail == o.punch_tail && punch_quantize == o.punch_quantize
             && modulators == o.modulators && macros == o.macros && knob_pads == o.knob_pads;
@@ -158,6 +163,15 @@ struct PluginSwap {
     uint8_t entry = 0;
     PluginRef before, after;
     std::vector<uint8_t> state_before, state_after;
+};
+
+// A plug-in an edit let go of (an effect erased, a track or a kit pad cleared): its entry, the plug-in it named and its
+// state as last heard (Context::keep_let_go). Undo opens it again with that state (Context::undo, PluginRack::restore)
+// while the entry still names the same plug-in; redo takes the state again first.
+struct KeptPlugin {
+    uint8_t entry = 0;
+    PluginRef ref;
+    std::vector<uint8_t> state;
 };
 
 // A sequence: its name, tempo and colour, and what it keeps for each track (model/scene_links.h): CAPTURE and ERASE
@@ -202,10 +216,27 @@ struct Edit {
     std::unique_ptr<ChopState> chop_before, chop_after;
     std::unique_ptr<TempoState> tempo_before, tempo_after; // the wheel, K1, B1 / B3, Minus / Plus and Tap Tempo
     std::unique_ptr<PluginSwap> plugin; // a plug-in replaced (its track's name and pads in track_before / after)
+    std::vector<KeptPlugin> kept_plugins; // plug-ins the edit let go of, each with its state (Context::keep_let_go)
     std::unique_ptr<SceneState> scene_before, scene_after; // a sequence kept or cleared
     std::unique_ptr<JamList> jams_before, jams_after;      // a jam deleted (JAMS' ERASE)
     size_t bytes = 0;                                      // what it holds, as History counted it when kept (edit_bytes)
 };
+
+// A preset loaded into a plug-in (shell/plugin_jobs.cpp): one undo step, kept as a plug-in replace keeps one, with the
+// same plug-in on both sides: the entry with the preset's name before and after, and the plug-in's state before the
+// load. Undo opens the plug-in again with that state (Context::swap_plugin), edits made by hand included.
+inline Edit preset_edit(const std::string& preset, unsigned track, unsigned entry, const PluginRef& before, const PluginRef& after,
+                        std::vector<uint8_t> state) {
+    Edit e;
+    e.what = "Load preset " + notice_name(preset); // the name one word in Undo's notice (shell/notice.h)
+    e.track = uint8_t(track % track_count);
+    e.plugin = std::make_unique<PluginSwap>();
+    e.plugin->entry = uint8_t(entry % max_plugins);
+    e.plugin->before = before;
+    e.plugin->after = after;
+    e.plugin->state_before = std::move(state);
+    return e;
+}
 
 // The memory an edit holds: itself and the copies it keeps, their notes, Motion and plug-in states included. Counted
 // once, when it is kept (a take that grows its edit afterwards is not counted again).
@@ -230,6 +261,7 @@ inline size_t edit_bytes(const Edit& e) {
        + (e.master_before ? sizeof(MasterState) : 0) + (e.master_after ? sizeof(MasterState) : 0)
        + (e.chop_before ? sizeof(ChopState) : 0) + (e.chop_after ? sizeof(ChopState) : 0);
     if (e.plugin) n += sizeof(PluginSwap) + e.plugin->state_before.size() + e.plugin->state_after.size();
+    for (const auto& k : e.kept_plugins) n += sizeof(KeptPlugin) + k.state.size();
     for (const auto* j : {e.jams_before.get(), e.jams_after.get()})
         if (j) for (const auto& log : j->jams) n += sizeof(log) + log.bars.size() * sizeof(JamBar);
     return n;
@@ -257,6 +289,14 @@ public:
     // The edit to take back (or do again), moved to the other list; nullptr when there is none.
     Edit* undo() { return step(undo_, redo_); }
     Edit* redo() { return step(redo_, undo_); }
+    // The newest edit took on `more` bytes after it was kept (a plug-in's state, Context::keep_let_go): counted, and
+    // the oldest steps go while the budget is passed (the newest always stays).
+    void grew(size_t more) {
+        if (undo_.empty()) return;
+        undo_.back().bytes += more;
+        bytes_ += more;
+        while (bytes_ > budget && undo_.size() > 1) { bytes_ -= undo_.front().bytes; undo_.pop_front(); }
+    }
     bool can_undo() const { return !undo_.empty(); }
     bool can_redo() const { return !redo_.empty(); }
     void clear() { undo_.clear(); redo_.clear(); bytes_ = 0; }

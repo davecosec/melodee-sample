@@ -12,6 +12,8 @@
 #include "melodee/pages/common.h"
 #include "melodee/pages/pages.h"
 #include "melodee/shell/looper_jobs.h"
+#include "melodee/shell/loop_sheet.h"
+#include "melodee/shell/pattern_name.h"
 #include "melodee/ui/widgets.h"
 #include "melodee/engine/engine_host.h"
 #include <cmath>
@@ -179,7 +181,9 @@ std::array<SheetKey, 3> sheet_keys(const Snapshot& s) {
     const auto& v = s.loops[loop].view;
     const auto& t = s.track();
     int pad = commit_pad(t);
-    auto can = [&](LoopJob job) { return loop_job_can(job, v, pad >= 0); };
+    const bool saved = !s.project_path.empty();
+    const CommitTo to = commit_to(t, saved);
+    auto can = [&](LoopJob job) { return loop_job_can(job, v, to); };
     bool going = loop_going(v);
     auto key = [](Icon i, juce::String k, juce::String word, juce::String sub, bool able) {
         SheetKey out; out.icon = i; out.key = std::move(k); out.word = std::move(word); out.sub = std::move(sub); out.can = able; return out;
@@ -195,8 +199,11 @@ std::array<SheetKey, 3> sheet_keys(const Snapshot& s) {
     char label[4] {};
     if (pad >= 0) pad_label(unsigned(pad), label);
     keys[0] = key(Icon::Back, "BACK", {}, {}, true);
-    keys[1] = key(Icon::Pads, "COMMIT", "COMMIT", t.engine != EngineKind::Sampler ? juce::String("PICK A KIT") : pad < 0 ? juce::String("KIT FULL")
-                                                                                     : "TO " + juce::String(label), can(LoopJob::Commit));
+    juce::String where; // the pad, or (D13-A) the audio track and its pattern in hand: "TO 13 · A1"
+    if (t.is_audio()) where = saved ? "TO " + juce::String(s.ui.track % track_count + 1) + juce::String::fromUTF8(" \xc2\xb7 ") + juce::String(pattern_name(t.pattern))
+                                    : juce::String("SAVE FIRST");
+    else where = t.engine != EngineKind::Sampler ? juce::String("KIT OR AUDIO") : pad < 0 ? juce::String("KIT FULL") : "TO " + juce::String(label);
+    keys[1] = key(Icon::Pads, "COMMIT", "COMMIT", where, can(LoopJob::Commit));
     auto q = looper::Quantize(s.project.looper.quantize);
     juce::String when = q == looper::Quantize::Bar ? "NEXT BAR" : q == looper::Quantize::Beat ? "NEXT BEAT" : "AT ONCE";
     bool queued = v.pending == Looper::Pending::Play || v.pending == Looper::Pending::Stop; // pressed again, it cancels

@@ -33,6 +33,7 @@
 #include "melodee/ui/widgets.h"
 #include "melodee/ui/waveform.h"
 #include "melodee/pages/sampler_common.h"
+#include "melodee/ui/pad_grid.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -49,7 +50,7 @@ juce::String key_name(const Snapshot& s, int key, bool with_name) {
     juce::String label = key_label(t, key);
     if (with_name && t.engine == EngineKind::Sampler && key >= int(sampler_first_note) && key <= int(sampler_last_key)) {
         unsigned kit = unsigned(key) - sampler_first_note;
-        if (t.pads[kit % sampler_pads].used()) label += " " + pad_name(s, kit % sampler_pads, true);
+        if (t.pads[kit % sampler_pads].used()) label += " " + pad_name(s, kit % sampler_pads);
     }
     return label;
 }
@@ -96,7 +97,7 @@ void draw_bar(Paint& p, const Snapshot& s, unsigned caret, juce::Colour c) {
     const auto& pattern = s.pattern;
     unsigned steps = pattern.steps(), first = caret / bar_steps * bar_steps;
     int lane = steps_lane(s.track());
-    bool lane_only = s.ui.step_pads && lane >= 0; // STEPS on a kit: the lane's notes, the others quiet
+    bool lane_only = s.ui.step_pads() && lane >= 0; // STEPS on a kit: the lane's notes, the others quiet
     // Pitch as rows of the project's scale, five of them centred on the bar's notes.
     std::array<uint8_t, 12> degrees {};
     unsigned count = std::max(1u, scale_degrees(s.project.scale, degrees));
@@ -122,7 +123,7 @@ void draw_bar(Paint& p, const Snapshot& s, unsigned caret, juce::Colour c) {
     constexpr int rows = 5;
     int base = (lo + hi) / 2 - rows / 2;
     constexpr float top = zone::picture_y + 8, ch = 64, colw = 15.6f, stepw = 18.0f, beat_gap = 2.2f; // room at the right for +▸
-    unsigned spare = spare_end(s.project, pattern); // the steps the caret may walk to, the spare ones past `steps`
+    unsigned spare = spare_end(s.project, pattern, s.track().pattern); // the steps the caret may walk to, the spare ones past `steps`
     auto x_of = [&](unsigned k) { return zone::pad + k * stepw + float(k / 4) * beat_gap; };
     uint32_t loop = lane >= 0 ? pattern.lane_length(unsigned(lane)) : pattern.length;
     unsigned lane_steps = std::max(1u, (loop + pattern.q() - 1) / pattern.q());
@@ -309,9 +310,11 @@ void draw_sounds(Paint& p, const Snapshot& s, juce::Colour c) {
     }
     constexpr float gap = 4, top = zone::picture_y + 4, grid_w = zone::width - 2 * zone::pad;
     constexpr float w = (grid_w - 3 * gap) / 4, ch = (zone::picture_h - 8 - 3 * gap) / 4;
+    constexpr PadGrid grid {zone::pad, top, w, ch, gap, gap};
     for (unsigned k = 0; k < 16; ++k) {
-        const unsigned kit = bank * 16 + k, row = 3 - k / 4, column = k % 4;
-        const float x = zone::pad + column * (w + gap), y = top + row * (ch + gap);
+        const unsigned kit = bank * 16 + k;
+        const PadCell at = grid.at(k);
+        const float x = at.x, y = at.y;
         const bool keygroup = source.engine == EngineKind::Keygroup;
         const auto& sound = source.pads[keygroup ? 0 : kit % sampler_pads];
         const bool used = sound.used() && (!keygroup || kit == 0);
@@ -329,7 +332,8 @@ void draw_sounds(Paint& p, const Snapshot& s, juce::Colour c) {
                 p.fill(wx + b * bw, wy + (wh - bh) / 2, std::max(1.0f, bw - 0.6f), bh, ink, 0.5f);
             }
         }
-        const auto name = juce::String::fromUTF8(s.project.samples[sound.sample % sample_slots].name);
+        // Its name as Pads gives it: a sample on several pads (a chop's slices) numbered, "Break 5".
+        const auto name = pad_name(s, source, keygroup ? 0 : kit % sampler_pads);
         auto style = plain(picked ? ink_on(pc) : colour::text, type::small, Weight::SemiBold);
         p.text(name, x + 5, y + ch - 15, w - 10, 13, p.fit(name, style, w - 10, type::floor));
         if (s.project.chops[sound.sample % sample_slots].slices.count > 1) // chopped: its slices (B2 SLICES)
@@ -349,7 +353,7 @@ void draw(Paint& p, const Snapshot& s) {
     // Past the last step: NEW BAR, a step here makes the pattern longer.
     juce::String bar_name = spare ? juce::String("NEW BAR") : "BAR " + juce::String(caret / bar_steps + 1);
     juce::String where = "STEP " + juce::String(caret + 1) + juce::String::fromUTF8(" \xc2\xb7 ") + bar_name;
-    if (s.ui.step_pads) { // STEPS: the sound the pads step
+    if (s.ui.step_pads()) { // STEPS: the sound the pads step
         int key = lane >= 0 ? lane : int(s.track().step_note());
         where = (spare ? bar_name : juce::String("STEPS")) + juce::String::fromUTF8(" \xc2\xb7 ") + key_name(s, key, true);
     }
@@ -370,7 +374,7 @@ void draw(Paint& p, const Snapshot& s) {
     keys.dots[0] = uint8_t(sets); keys.dot_at[0] = uint8_t(step_set_place(s.track(), s.ui.step_cards));
     if (s.ui.shift) { // PADS (STEPS lit), TIE, INSERT
         keys = SoftKeys {{"PADS", "TIE", "INSERT"}, -1, c};
-        keys.toggles = 1; keys.lit = s.ui.step_pads ? 1 : 0;
+        keys.toggles = 1; keys.lit = s.ui.step_pads() ? 1 : 0;
         keys.glyphs = {Icon::Pads, Icon::Tie, Icon::Plus};
     }
     frame(p, s, keys, h);
@@ -412,8 +416,8 @@ void draw(Paint& p, const Snapshot& s) {
     }
     if (keys_shown.size() > 3) p.text("+" + juce::String(int(keys_shown.size()) - 3), ix, cy - 9, 30, 18, plain(colour::mid, type::body));
     if (keys_shown.empty()) p.text("Rest", ix, cy - 9, 80, 18, plain(colour::dim, type::body));
-    if (s.ui.step_pads) return; // STEPS: the caret goes where a pad is held, not on
-    unsigned end = spare_end(s.project, pattern); // on into the spare steps while it can grow, else round
+    if (s.ui.step_pads()) return; // STEPS: the caret goes where a pad is held, not on
+    unsigned end = spare_end(s.project, pattern, s.track().pattern); // on into the spare steps while it can grow, else round
     juce::String next = juce::String((caret + 1 >= end ? 0 : caret + 1) + 1);
     auto next_style = plain(colour::amber, type::body, Weight::Bold);
     float nw = p.width(next, next_style) + 14;
@@ -458,7 +462,7 @@ void steps_pad(Context& c, unsigned pad, uint8_t velocity, bool down) {
             uint8_t v = uint8_t(std::max<int>(velocity, 64));
             if (lane >= 0) {
                 if (add_lane_note(pattern, st, uint8_t(lane), v)) c.sync_pattern(ui.track, c.track().pattern);
-                else c.notice("The pattern is full");
+                else c.notice(ui::Icon::Pattern, "Pattern full");
             } else {
                 Step step;
                 step.notes[0] = {c.track().step_note(), v};
@@ -508,7 +512,7 @@ void tie(Context& c) {
     auto& ui = c.ui;
     unsigned caret = edit_caret(ui, c.pattern());
     int lane = steps_lane(c.track());
-    if (in_spare(ui, c.pattern()) || c.pattern().step(caret).empty()) { c.notice("Nothing to tie on step " + std::to_string(caret + 1)); return; }
+    if (in_spare(ui, c.pattern()) || c.pattern().step(caret).empty()) { c.notice(ui::Icon::Ban, "Step " + std::to_string(caret + 1) + " empty"); return; }
     bool on = false;
     c.edit_pattern(ui.track, c.track().pattern, "Tie", [&] {
         auto& p = c.pattern();
@@ -526,13 +530,13 @@ void tie(Context& c) {
         }
     });
     c.sync_pattern(ui.track, c.track().pattern);
-    c.notice(on ? "Tied into the next step" : "Tie off");
+    c.notice(ui::Icon::Tie, on ? "Tie on" : "Tie off"); // on: tied into the next step
 }
 
 void insert(Context& c) {
     auto& ui = c.ui;
     unsigned q = c.pattern().q(), caret = edit_caret(ui, c.pattern());
-    if (in_spare(ui, c.pattern())) { c.notice("Step " + std::to_string(caret + 1) + " is past the end"); return; }
+    if (in_spare(ui, c.pattern())) { c.notice(ui::Icon::Ban, "Past pattern end"); return; }
     uint32_t at = caret * q;
     c.edit_pattern(ui.track, c.track().pattern, "Insert step", [&] {
         auto& p = c.pattern();
@@ -545,12 +549,12 @@ void insert(Context& c) {
         for (auto& m : p.motion) if (m.tick >= at) m.tick = std::min<uint32_t>(m.tick + q, p.length - 1);
     });
     c.sync_pattern(ui.track, c.track().pattern);
-    c.notice("Step " + std::to_string(caret + 1) + " inserted");
+    c.notice(ui::Icon::Plus, "Step " + std::to_string(caret + 1) + " inserted");
 }
 
 void pad(Context& c, unsigned pad, uint8_t velocity, bool down) {
     if (sounds_open(c.ui)) { if (down) sounds_pad(c, pad); return; } // the sounds on the pads
-    if (c.ui.step_pads) { steps_pad(c, pad, velocity, down); return; }
+    if (c.ui.step_pads()) { steps_pad(c, pad, velocity, down); return; }
     int key = pad_key(c.project, c.track(), pad);
     if (down && c.ui.erase) { // Erase + pad: all of that pad's events, once B3 says so
         if (key >= 0) ask(c, UiState::Ask::EraseKeyEvents, key);
@@ -561,7 +565,7 @@ void pad(Context& c, unsigned pad, uint8_t velocity, bool down) {
 
 void wheel(Context& c, int delta) {
     if (sounds_open(c.ui)) { sounds_walk(c, delta); return; } // the next sound of them all
-    if (c.ui.step_pads && held_wheel(c, delta)) return;
+    if (c.ui.step_pads() && held_wheel(c, delta)) return;
     if (seq_following(c)) return; // Settings > SEQ > Follow has the caret while it plays
     entry_move(c, delta);
 }
@@ -576,7 +580,7 @@ void soft(Context& c, int key) {
     auto& ui = c.ui;
     if (ui.shift) {
         ui.shift_used = true;
-        if (key == 0) { ui.step_pads = !ui.step_pads; ui.held_step = -1; c.notice(ui.step_pads ? "Pads: the bar's steps" : "Pads: play to write"); }
+        if (key == 0) { ui.set_step_pads(!ui.step_pads()); ui.held_step = -1; c.notice(ui::Icon::Pads, ui.step_pads() ? "Steps on" : "Steps off"); } // STEPS: the pads the bar's steps; off, they play to write
         if (key == 1) tie(c);
         if (key == 2) insert(c);
         return;

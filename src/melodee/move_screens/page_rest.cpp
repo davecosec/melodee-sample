@@ -154,7 +154,7 @@ void draw_roll(Screen& s, const Snapshot& snap) {
         const int pad = pad_of(k);
         if (pad < 0) return note_name(k);
         if (t.engine != EngineKind::Sampler) return key_label(t, k);
-        const auto name = melodee::pad_name(snap, unsigned(pad) % sampler_pads, !long_form);
+        const auto name = melodee::pad_name(snap, unsigned(pad) % sampler_pads);
         if (long_form) return pad_label(unsigned(pad)) + (name.isEmpty() ? std::string() : " " + name_case(name).toStdString());
         // The gutter's: the name, else without its spaces ("Brk9"), else the pad's label: never two rows alike.
         std::string shown = name.isEmpty() ? pad_label(unsigned(pad)) : name_case(name).toStdString();
@@ -406,10 +406,10 @@ void draw_stems(Screen& s, const Snapshot& snap) {
     detail(s, "Onto four pads", "PUSH");
 }
 
-// About: the version, the machine's load, the card's room and the plug-ins.
+// System: the version, the machine's load, the card's room and the plug-ins.
 void draw_about(Screen& s, const Snapshot& snap) {
     const auto& m = snap.machine;
-    rail(s, "ABT", {}, "SETP");
+    rail(s, "SYS", {}, "SETP");
     std::vector<Row> rows;
     rows.push_back({"Version", melodee_version(), false, false, false});
     rows.push_back({"Audio", pct(int(std::lround(m.render_load * 100))), false, false, false});

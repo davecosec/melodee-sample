@@ -2,6 +2,11 @@
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 #pragma once
 #include "melodee/model/sound_file.h"
+#include "melodee/shell/mpc_project_save.h"
+#include "melodee/shell/project_samples.h"
+#include "melodee/shell/xpj_document.h"
+#include "melodee/shell/xpj_upgrade.h"
+#include "melodee/ui/icon.h"
 #include "surface/midi.h"
 #include <atomic>
 #include <cstdint>
@@ -48,15 +53,40 @@ inline bool on_card_top(const std::string& folder) { return folder.compare(0, 5,
 // projects as "MPC Sample...", anything else ":card/...". `card` is the card's path, `root` Melodee/Projects.
 std::string card_folder_of(const std::string& card, const std::string& root, const std::string& dir);
 
+// The values an MPC project's pads with no sample hold (core mpc_project.h MpcProjectMap::Pad::empty, read with
+// stock_steps), their amp and filter envelopes' Attack and Decay at the stock settings' Project Defaults: what the stock
+// app gives a pad a sample is loaded onto (1.4.0.8; sample-purist reference/session-1/FINDINGS.md).
+struct StockEmptyPads {
+    std::array<std::array<PadSound, sampler_pads>, track_count> pad {};
+    std::array<std::array<bool, sampler_pads>, track_count> known {};
+};
+
 struct LoadedProject {
     std::string path, error;
     std::vector<uint8_t> bytes;
     bool imported = false; // from an MPC project: the bytes are a Melodee project, with no file of its own yet
-    std::string note;      // what the import did, or why it could not
+    std::string note;      // what the import did, or that it could not: a notice's words, its glyph note_glyph
     // Freeze plan F3: an import's audio takes, copied beside the projects as "<audio_from without .mldp> Audio" (a
     // hidden folder) until the project is first saved: Save copies them in as a Save As would ("" none).
     std::string audio_from;
     std::string card;      // the card's top when it was read: files saved on another card are looked for there (shell/card_paths.h)
+    // The MPC's own project opened as itself (shell/app_profile.h stock_projects): `path` is its .xpj, which SAVE
+    // writes back into; the store keeps the file's text and where each part came from.
+    bool stock = false;
+    // Which opening of an MPC project this is (stock): the background saves made from it name it (save_temp).
+    uint32_t serial = 0;
+    // stock_projects, Load: the sample files the project's layers name that its data folder does not have. The
+    // project is not opened yet: the store waits for settle_missing(), as the stock app asks "Sample not found".
+    std::vector<std::string> missing = {};
+    // stock: what a sample put on one of its empty pads starts from (Context::empty_pad).
+    std::shared_ptr<const StockEmptyPads> empty_pads = {};
+    ui::Icon note_glyph = ui::Icon::None; // the note's glyph (a notice, shell/notice.h)
+};
+
+// A notice the store has for the shell (an export's outcome): its glyph and one to three words (shell/notice.h).
+struct StoreNote {
+    ui::Icon glyph = ui::Icon::None;
+    std::string words;
 };
 
 class ProjectStore {
@@ -70,7 +100,18 @@ public:
     void save(const std::string& path, std::vector<uint8_t> bytes, const std::string& from = "");
     // A file of project bytes that is not the open project (Save Kit): written as save() writes, not the one to resume.
     void save_copy(const std::string& path, std::vector<uint8_t> bytes);
+    // Issue 90: a save that copies the samples in `collect` into the project's own folder (shell/project_samples.h)
+    // first, `bytes` naming the copies. A copy that cannot be made: `linked` (the project naming the files where they
+    // are) is written instead. `chops`: slices to write into a copy once made (Chop's, written this save).
+    void save_collected(const std::string& path, std::vector<uint8_t> bytes, std::vector<uint8_t> linked, std::vector<CollectedSample> collect,
+                        std::vector<std::pair<std::string, SampleChop>> chops, const std::string& from = "");
     void load(const std::string& path);
+    void new_stock(); // stock_projects: the MPC's blank project, unsaved (shell/app_profile.h)
+    // stock_projects: the open project as it is now (save_project's bytes) into the stock app's temp project
+    // (/data/TempProjects), as the stock app's background save keeps it. Its own file is not touched. `serial`: the
+    // opening the project came from (LoadedProject::serial); a save made from another (the project in hand before
+    // the one now open, such as the empty one while the start's is still loading) is left out.
+    void save_temp(std::vector<uint8_t> bytes, uint32_t serial);
     // Any thread: how many loads have been asked for. The app reads the card's folders ahead before it serves each
     // (shell/card_warm.h), so a project's plug-ins and samples never meet folders that have gone from memory.
     unsigned loads_asked() const { return load_count.load(std::memory_order_acquire); }
@@ -91,14 +132,34 @@ public:
     // copying its samples can take a while. One export at a time. What came of it comes back through take_note().
     void export_mpc3(const std::string& path, std::vector<uint8_t> bytes, const std::string& name);
     void export_live(const std::string& path, std::vector<uint8_t> bytes, const std::string& name);
-    std::unique_ptr<std::string> take_note(); // MIDI thread: an export's outcome, if one is waiting
+    std::unique_ptr<StoreNote> take_note(); // MIDI thread: an export's outcome, if one is waiting
+    // Issue 90: the sample files `missing` of the project `project` opened looked for on the card by name, on a thread
+    // of its own (shell/project_samples.h find_moved_samples); a newer ask ends one still looking. What it found
+    // comes back through take_relinked().
+    struct Relinked {
+        std::string project;
+        std::vector<RelinkedSample> found;
+        unsigned missing = 0; // asked for in all
+    };
+    void relink(const std::string& project, std::vector<std::string> missing);
+    std::unique_ptr<Relinked> take_relinked(); // MIDI thread
     bool exporting() const { return export_busy.load(std::memory_order_acquire); }
     // A project path in the folder in view for a typed name: the name itself,
     // or with " 2", " 3"... when a project has it already.
     std::string named_path(const std::string& name) const;
     // The same in the projects' Kits folder (Save Kit; Load Kit finds them there).
     std::string kit_path(const std::string& name) const;
+    // stock_projects: where the stock app's Save puts a typed name: the internal drive's projects
+    // (/data/UserContent/Projects/User) or the card's MPC-Sample/Projects, "<name>.xpj" there ("" with no card).
+    std::string stock_path(const std::string& name, bool internal) const;
+    static bool internal_path(const std::string& path); // on the internal drive's projects (stock_path's Internal)
+    // stock_projects: the answer to a Load's samples not found (LoadedProject::missing): RESOLVE opens the project
+    // with them taken out of it, as the stock app does (core drop_mpc_samples); ABORT leaves the project open as it is.
+    void settle_missing(bool resolve);
     std::unique_ptr<LoadedProject> take_loaded(); // a loaded project, if one is waiting
+    // Any thread: the project opened at start not handed over by take_loaded() yet (false too once the store found
+    // none to open). An app without the boot animation draws no page meanwhile (shell/ui_state.h starting).
+    bool start_waits() const { return start_waiting.load(std::memory_order_acquire); }
     // A free name in the folder in view: "Project 3", or "<base> copy".
     std::string free_path(const std::string& base) const;
 
@@ -107,6 +168,9 @@ public:
     // Melodee/settings: its start= and last= lines, and the rest, which Settings::read() takes.
     struct SettingsFile { std::string start, last, settings; };
     static std::string projects_root(const std::vector<StorageSpace>& storage);
+    // Any thread: the app's own folder (shell/app_profile.h card_folder) on the first card, where its crash reports
+    // and usage logs go: Melodee/ (empty with no card); with $MELODEE_PROJECTS, the folder that holds it.
+    static std::string own_root(const std::vector<StorageSpace>& storage);
     static SettingsFile read_settings_file(const std::string& root);
 
     // Service thread.
@@ -133,29 +197,68 @@ public:
 
 private:
     struct Request {
-        enum class Kind : uint8_t { List, Save, SaveCopy, Pad, Load, Duplicate, Remove, NewFolder, OpenAtStart, Opened, Settings, Rename, SaveSound, Move, ExportMpc3, Usage, ExportLive } kind;
+        enum class Kind : uint8_t { List, Save, SaveCopy, Pad, Load, Duplicate, Remove, NewFolder, OpenAtStart, Opened, Settings, Rename, SaveSound, Move, ExportMpc3, Usage, ExportLive, NewStock, SaveTemp, Settle, Relink } kind;
         std::string path;
         std::vector<uint8_t> bytes;
         std::string from = {}; // Save: the project's file before (Save As), whose prints come along; ExportMpc3, ExportLive: its file
         int pad = -1;          // Duplicate, Pad: the Set Overview's pad (shell/set_overview.h)
+        uint32_t serial = 0;   // SaveTemp: the opening the bytes were made from; Settle: 1 RESOLVE, 0 ABORT
+        // Save (issue 90): the samples copied in first, the project naming the files where they are if they cannot
+        // be, and slices for the copies (ProjectStore::save_collected).
+        std::vector<CollectedSample> collect = {};
+        std::vector<uint8_t> linked = {};
+        std::vector<std::pair<std::string, SampleChop>> chops = {};
+        std::vector<std::string> missing = {}; // Relink: the files looked for
     };
+    // Issue 90: the copies a save's project names made in its folder, the files no slot names taken out; false (and
+    // nothing taken out) when a copy could not be made.
+    bool collect_samples(const Request& r);
     void push(Request* request);
     void run(Request& request);
     void scan();
     void publish_message(const std::string& message);
+    // Service thread: the MPC project open as itself (stock_projects): its text, where each part came from, and the
+    // project as last read or saved, which the next SAVE compares with.
+    struct StockOpen;
+    std::unique_ptr<StockOpen> stock_open;
+    uint32_t stock_serial = 0; // openings so far (LoadedProject::serial)
+    std::unique_ptr<xpj::UpgradeSchema> upgrade_schema; // app_profile.h upgrade_schema, read once
+    bool upgrade_schema_read = false;
+    const xpj::UpgradeSchema* stock_layout();
+    // `blank`: the app's blank (app_profile.h blank_project), given the stock settings' Project Defaults as the stock
+    // app's New Project gives them.
+    void load_stock(LoadedProject& l, const std::string& read_from = {}, bool blank = false);
+    bool save_stock(const Request& r);
+    // The name a WAV file put on a pad takes in the open MPC project (core mpc_sample_name), the same at each save.
+    std::string stock_sample_name(const std::string& path);
+    // A Load whose samples were not all found (LoadedProject::missing), until settle_missing() answers.
+    struct HeldLoad { std::string path; std::vector<uint8_t> bytes; std::vector<std::string> missing; };
+    HeldLoad held;
+    // Load of an .xpj: read, the temp project made from it, handed to the app; `ask`: held first while samples are missing.
+    void open_stock(LoadedProject* l, bool ask = true);
+    // `document` gets the stock app's MIDI settings first, as the stock app writes them into every project. `copy`:
+    // sample files put on pads since, each into the temp project's data folder under its name there.
+    void write_temp(xpj::Document& document, const std::string& copy_all_from, const std::vector<MpcSave::Copy>& copy, bool start_again = false);
 
     MidiQueue<32, Request*> requests;           // MIDI thread produces
     MidiQueue<4, LoadedProject*> loaded;        // service thread produces
-    MidiQueue<4, std::string*> notes;           // the export thread produces
+    MidiQueue<4, StoreNote*> notes;             // the export thread produces
     std::thread exporter;                       // service thread starts and joins it
     std::atomic<bool> export_busy {false};
+    std::thread relinker;                       // service thread starts and joins it (issue 90)
+    std::atomic<bool> relink_stop {false};
+    std::mutex relink_lock;
+    std::unique_ptr<Relinked> relinked;         // the relinker's answer, under relink_lock
+    void start_relink(Request& request);        // service thread
     void start_export(Request& request);        // service thread
     std::string root, folder, start, settings;  // service thread
+    std::string own;                            // service thread: own_root()
     std::string last;                           // service thread: the project last opened or saved
     void remember(const std::string& path);     // service thread: `last`, written to the card when it changes
     void write_settings(std::error_code& error);
     void scan_sounds();
     bool started = false;
+    std::atomic<bool> start_waiting {true};
     unsigned ticks = 0;
     // Service thread: what scan() read out of each project file, by its path, kept while the file's time and size
     // stand, so a scan does not parse every project of the folder again.
@@ -166,6 +269,12 @@ private:
     std::atomic<unsigned> changes {0}, saved {0};
     std::atomic<unsigned> load_count {0};
 };
+
+// The stock app's temp project's data folder (app_profile stock_projects): its samples while it is open, where the
+// stock app writes a sample's slices and an edit's new files (Normalize, Resample Pad).
+const char* stock_temp_data();
+// A project file's data folder: "<folder>/<name>_[ProjectData]".
+std::string mpc_data_folder(const std::string& project);
 
 // The Project list's rows, the one count its list, K1's range and the shell agree on: SD card access at the
 // top of every folder, then the folder's entries (New project and Save are tiles before the list).

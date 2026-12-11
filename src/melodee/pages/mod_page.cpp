@@ -60,8 +60,10 @@ void draw_mods(Paint& p, const Snapshot& s, juce::Colour c) {
         p.g.setColour(c);
         p.g.strokePath(wave, juce::PathStrokeType(1.8f, juce::PathStrokeType::mitered, juce::PathStrokeType::rounded));
         p.fill(wx, cy - value * amp - 1, ww, 2, colour::text.withAlpha(0.5f));
-        juce::String rate = m.sync ? juce::String(lfo_division_name(m.division)) : juce::String(lfo_hertz(m.rate), 2) + " Hz";
-        p.text(rate, x + 8, y + h - 20, lw - 16, 16, plain(colour::sec, type::small, Weight::Medium));
+        if (s.ui.shift) { // K2's RATE card says it; Shift's row puts other cards there
+            juce::String rate = m.sync ? juce::String(lfo_division_name(m.division)) : juce::String(lfo_hertz(m.rate), 2) + " Hz";
+            p.text(rate, x + 8, y + h - 20, lw - 16, 16, plain(colour::sec, type::small, Weight::Medium));
+        }
     } else if (m.kind == ModKind::Follower) {
         unsigned src = m.source % (track_count + bus_count);
         juce::String name = src < track_count ? juce::String(src + 1) : juce::String::charToString(juce::juce_wchar('A' + src - track_count));
@@ -136,7 +138,7 @@ void draw(Paint& p, const Snapshot& s) {
         h.left.push_back(pill(mod_kind_name(m.kind), m.kind == ModKind::Off ? colour::dim : c));
     }
     h.right.push_back(tag_of(s, s.ui.track));
-    SoftKeys keys {{"SEQUENCES", "ROLL", macros ? "MACRO" : "MOD"}, 2, c}; // the hub's row: B3's cycle is MOTION, MOD, MACRO
+    SoftKeys keys {{seq_b1_key(s), "ROLL", macros ? "MACRO" : "MOD"}, 2, c}; // the hub's row: B3's cycle is MOTION, MOD, MACRO
     keys.dots[2] = 3; keys.dot_at[2] = macros ? 2 : 1;
     if (s.ui.shift) { // Shift + B3: the lane last turned onto the one in hand
         keys = SoftKeys {{"", "", "ADD"}, -1, c};

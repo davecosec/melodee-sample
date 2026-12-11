@@ -199,7 +199,7 @@ void draw_stage(Screen& s, const Snapshot& snap) {
         s.text(width - w + 2, 11, on ? "ON" : "OFF", Face::Narrow, 1, !on);
     }
     cells(s, body_x, 20, body_w, 34, knob_cells(snap));
-    detail(s, kit ? pad_name(snap, t.last_pad) : track_name(snap, snap.ui.track));
+    detail(s, kit ? kit_pad_name(snap, t.last_pad) : track_name(snap, snap.ui.track));
 }
 
 } // namespace melodee::move_screens

@@ -2,6 +2,243 @@
 
 Changes in Melodee for the Akai MPC Sample. Install and update steps, and the notes of earlier versions, are on the [releases page](https://github.com/keremimo/melodee-sample/releases).
 
+## 0.14.2 (2026-12-10)
+
+### Changed
+
+- **SELECT on Roll: mark notes one at a time.** Tap **SHIFT** twice quickly to turn **SELECT** on (the header shows **SELECT**). The encoder and **−** / **+** then move the cursor while the marked notes stay where they are, and a push of the encoder marks or unmarks the note under the cursor, so you can mark notes that are not next to each other. Tap **SHIFT** once to leave **SELECT**; the marked notes then move, nudge, mute, copy and erase together as before. Notes you had marked stay marked when **SELECT** starts.
+
+## 0.14.1 (2026-12-10)
+
+### Changed
+
+- **NUDGE moves all the marked notes on Roll.** With notes marked (**SHIFT** + wheel), **SHIFT** + **K1** (**NUDGE**) moves every marked note by the same number of ticks, off the grid, on kits and on synths. Before, it moved only the note in focus. The card shows how far the note in focus sits from its grid line, or the first marked note when the focus is not marked. When a note would leave the pattern or land on a note of its row, nothing moves and the screen says **No room to move**.
+- **Select a pad's notes on Roll** (#110). Hold one or more pads, then press **SHIFT**: every note of those pads in the pattern is selected, added to notes already selected. Do it again to take them out. The selected notes then move, nudge, mute, copy and erase together, and **K1**–**K3** set them all. With a chopped pad, when the note at the cursor plays a slice, the first **SHIFT** selects that slice's notes, the second all of the pad's notes, the third none. A pad pressed on an empty place writes no note when **SHIFT** follows while it is held. **SHIFT** + pad keeps its printed jobs.
+
+### Fixed
+
+- **STEMS left out buses and submixes that only pads feed** (#163). A bus got its file only when a track's own send went into it, and a submix only when a whole track played into it. A kit pad's send to a bus and a pad's **OUTPUT** to a submix now count too, so the bus's and the submix's files are written.
+- **A cleared track kept its mute** (#161). Clearing a muted or soloed track kept the mute or solo on the empty track, with no way to turn it off, so the new sound's preview was silent. A cleared track keeps its strip and colour as before, but not its mute or solo. Undo brings them back.
+- **A removed plug-in effect came back in the saved project.** Removing a VST2 or other plug-in from a chain left its plug-in, path and state in the project file, and the next save wrote them again. A project now saves only the plug-ins a track, a chain or the Knob FX insert plays. While the project is open, undo still brings a removed effect back with its state.
+
+## 0.14.0 (2026-12-10)
+
+### Changed
+
+- **One swing on the pattern pages.** **K3** on Patterns, with **SEQ** held and on Basic Sequences now sets the swing of the selected track's pattern, the same value as Time Correct's **K3**. That swing now plays at any Time Correct strength. The swing for every track is **K2** on the Tempo page only. Projects saved before sound the same: each pattern's swing loads scaled by its strength, as it was heard (a swing set at strength 0 loads as 50 %).
+- **One name for a pattern.** Every page and notice names a pattern by its bank and pad, **A1** to **H16**, as Song, Time Correct and prints did: the Patterns cells, the pattern cards (**A2 LENGTH**, **A2 Q**), the editors' header, the SEQ sheet and the notices. Before, most of them read P1 to P128. A queued cell on Patterns shows a clock in place of NEXT. Files, MIDI and exports keep the numbers 1–128.
+- **SEQ held: each pad launches, a held pad makes a chain.** With **SEQ** held, each pad you press launches its pattern and the last one pressed plays. Before, the pads after the first in one hold made a chain, so changing your mind (4, then 2) made the chain 4, 2. To make a chain now, hold its first pad and press the others in order; with **SHIFT**, the same for sequences. A held pad + pad with **SEQ** held no longer copies a pattern: copy with **SHIFT** + **ERASE**, or hold a pad and press another on Patterns.
+- **Step Edit keeps STEPS for each track.** The pads' mode (**SHIFT** + **B1** **PADS**: PLAY or STEPS) is kept a track at a time: Step Edit opens in the mode you left on the selected track. Before, one mode served every track.
+- **The header names the pattern you hear.** On Roll, Motion and Step Edit, while a launch waits for the pattern's end, the amber chip of the pattern you edit has the pattern you hear beside it: **B5** **▶A1**. While **SEQ RECORD** is armed, a red chip in the header says what the take does: a magnet and **Q 1/16** (Rec Quantize on the pattern's Q) or **Q OFF**; on an audio track **FREE** for an empty pattern, **1 PASS**, or **REPLACES TAKE** when the pattern has a take (on Stage the pattern's pill adds **FREE** or **REPLACES**).
+- **Song: PLACE moves the cursor to the clip's end.** After **B3** (**PLACE**), or a push on empty time, the cursor is at the end of the new clip, so the next **B3** places the next clip after it, as **DUPLICATE** does.
+- **Settings rows in one place each.** The takeover rows are in Settings > **KNOBS** only; MIDI Config no longer lists them. **File sharing** moved from **AUDIO** and **Reset factory settings** from MIDI Config to **SYSTEM**. Saved settings keep their values.
+- **B1 SAVE with Autosave on.** The Project page's **B1** (**SAVE**) saves the project to its file at once, with Autosave on or off; **SHIFT** + **B1** is **SAVE AS**. A project with no file yet keeps **SAVE AS** on **B1**.
+- **Autosave moved to the Project page.** **SHIFT** + **B2** (**AUTOSAVE**) turns it on or off. Settings > **SEQ** no longer lists it; the value you had is kept.
+- **MENU shows unsaved changes.** On MENU's **GO**, the **PROJECT** tile has an amber edge and dot while the project has changes not on the card.
+- **The Project list asks on the Ask sheet.** **DELETE**, **REVERT** and a **LOAD** that loses changes no longer say PRESS AGAIN: each opens the question sheet, which says what is lost. **B3** does it, **B1** cancels. **ERASE** on a project asks the same way.
+- **Erases that undo brings back no longer ask.** Clearing a pattern or a track, erasing a pad's or a key's notes, a Motion lane or kept punches, replacing a plug-in and a rechop now happen at once. The header names what went, with **SHIFT** + **−** beside it for 3 seconds; **SHIFT** + **−** brings it back. Melodee still asks before a loss undo can't bring back: a file deleted from the card, a project's unsaved changes, Looper audio, settings.
+- **The browser's trim view: START on K1, END on K2.** In the trim view **K1** is **START** and **K2** **END**, as on Trim, and **K3** jumps to another file. In the list **K1** still jumps; **K2** (**END**) on a sample opens the trim view. **SHIFT** + **K1** / **K2** zoom on the start or the end. Before, **K2** and **K3** were the start and end.
+- **Save Sample names itself.** **SHIFT** + **SAMPLE SELECT** on a kit saves the pad's region at once, named after its sample, as Trim Sample does. Before, a Name sheet opened first.
+- **LOAD KIT on an empty kit.** On a kit with no sounds yet, an MPC kit or a file of several banks loads at once as **WHOLE KIT**, without the sheet. **UNDO** takes it back.
+- **TO PADS in one press.** On Chop, a press on **B3** (**TO PADS**) puts the slices on pads at once with your last choice, opens Stage and says where they went and how they play (**B01 · 12 POLY**, or **B01 · 12 → A2** with the pattern written). **UNDO** takes it back. Hold **B3** to open the **TO PADS** sheet as before.
+- **Chop's B1 is CANCEL.** **B1** (**CANCEL**) leaves Chop with the slices as they were when you opened it, in the sample's WAV file too. **UNDO** brings the cuts back. To keep the cuts, leave with **CHOP** or any other page, as before.
+- **Record and Input Config are one page.** **SHIFT** + **SAMPLE** and the mixer's input channel open Record. Before a take, and while you turn **K1** (**SOURCE**), it shows the inputs as sockets, as Input Config did; with a take, the take. **B2** is **INPUT FX**. On a track that is not a kit, the pads play the track.
+- **The pad a sound goes onto pulses first.** On Record, the pad the encoder push records onto pulses while Record waits; with **SHIFT** held, the pad Audio Recall goes onto. In the browser with **SHIFT** held on a sample, the pad **SHIFT** + pad loads onto pulses.
+- **Record and Resample say when a pad's settings go.** A take or Resample onto a pad that had a sound gives the pad the default settings, as before; the message now says **pad reset**, and **UNDO** brings them back.
+- **Sounds: STARRED and RECENT rows.** The Sounds list starts with **STARRED** and **RECENT**, as the sample browser does; the encoder push opens them and **B1** (**BACK**) comes back. The **ALL**, **FAVOURITES** and **RECENT** keys are gone.
+- **Pads play the trimmed sample in the browser** (#150). While the trim view is open, a pad plays the part you keep instead of its own sound, and becomes the pad the encoder push loads onto. From Layers' **LOAD**, you hear the part going onto the layer before you load it. With **SEQ RECORD**, 16 Levels, Note Repeat or the arp on, pads play as before.
+- **A kit's FX on Stage, one FILTER page.** A kit's **B3** goes **MIX**, **SENDS**, **FX**, **FILTER**, **FILT ENV**. **FX** is the last pad's own chain, the same as the Pad FX chain page: **K1**–**K3** the effect, **SHIFT** its second row, the encoder push the next effect or, on the plus, the effect list. **KIT FILT** is gone: the kit filter is **SHIFT** + **K1**–**K3** on **FILTER** (in Full), named as a pad's filter (**CUTOFF**, **RESO**, **TYPE** LPF2, BPF2 or HPF2). The band draws both filters, the one the knobs set solid, the other dashed. Projects sound the same. In Basic a kit pad shows **FX** too.
+- **The project's key has two homes.** Set it on Keys (**SAMPLE** held on a synth track, **K1** / **K2**) or with 16 Levels of type Scale (**K2** / **K3**). **SHIFT** + **K1** / **K2** on Tempo and on Pads no longer set it. Tempo shows the key in its header; on Pads it shows while **SHIFT** is held.
+- **One way through an effect chain.** On a chain page (Pad FX, **SHIFT** + **KNOB FX**), on the mixer's **FX** and on Stage's **FX**, **−** / **+** move to the effect before or after and to the **+**, a tap on **MUTE** turns the effect off or on, **ERASE** removes it and **SHIFT** + **ERASE** copies it. Undo takes each back. On a chain page the encoder now steps the effect's rows (before, **−** / **+** did) and **SHIFT** + **K1**–**K3** set its second row. On Stage's **FX** the encoder push opens the chain page on the effect, or the effect list on the **+**; once you add an effect or press **B1** (**BACK**) you come back to Stage, as you come back to the mixer from its **FX**.
+- **The same knob for the same job.** **START** is **K1** and **END** **K2** on an audio track's **CLIP** too (**LEVEL** moved to **K3**). Time Correct's grid (**Q**) is **K2**, as on Patterns, and the strength **K1**. A Compressor in a chain has the mixer **COMP**'s order: **K1** **THRESH**, **K2** **RATIO**, **K3** **ATTACK**, then **RELEASE**, **MIX**, **MAKEUP**; **RATIO** reads **4:1**. The Filter effect's types are **LPF2**, **BPF2** and **HPF2**, as a pad's filter. **PREVIEW** in the sample browser is **B2**, as on Chop, and the drive (**CARD** / **INTERNAL**) **B3**. A pad's level and the kit's are **LEVEL** and **KIT LEVEL** (the fader's Pad Level and Kit Level); the MIDI track's and Auto Sample's input is **SOURCE**, as on Record. Saved projects keep their values and sound the same. With the stock app's controls on, the browser keeps **PREVIEW** on **B3**, the pads say **VOLUME**, and Time Correct keeps the stock app's knobs.
+- **Knob FX uses the effect list's names.** Knob FX names each effect as the effect picker does: **Room** for Reverb Small, **Plate**, **Echo** for Delay, **Gate** for Noise Gate; the filters read **Filter LPF2**, **Filter HPF2** and **Filter BPF2**. With the stock app's controls on, Knob FX keeps the MPC's names.
+- **Keygroup envelopes have a Shift row.** On a keygroup track's **AMP ENV** and **FILT ENV**, **SHIFT** + **K1** sets the sustain, **SHIFT** + **K2** decay from the start or the end, **SHIFT** + **K3** the release (the decay in Note On mode), as on a kit.
+- **An empty audio pattern grows as you record.** On an audio track, recording into an empty pattern works as Free length does on other tracks: the take starts at the pattern's top, the pattern grows a bar at a time, and **SEQ RECORD** or **STOP** ends it at the end of the bar playing (in a bar's first eighth, at the bar line just passed). Stage counts **BAR 3** and **INPUT** says **RECORDS A1 BAR BY BAR**. A pattern with a length set on Patterns, or with a take, records one pass as before. One undo makes the pattern Free again.
+- **Looper COMMIT into an audio track.** With an audio track selected, the loop's sheet **B2** (**COMMIT**) puts the loop into the pattern in hand as its take, and names it: **TO 13 · A1**. The pattern takes the loop's length in whole bars; one undo puts it back. The project must have been saved (**SAVE FIRST**); **+ NOTE** stays for kits. Before, COMMIT worked on kits only.
+- **Notices are a symbol and up to three words.** Every message in the header is one line: a symbol for its kind and one to three words, with the names and numbers it is about (**A01**, **Break 5**, **B5**, **12**). A tick is a result (**B01 · 3 CUTS**), a struck-through ring a press that does nothing here (**SEQUENCES OFF**), and a limit shows the symbol of what it is about (scissors and **128 MAX**). Erases keep **SHIFT** **−** beside them. Before, a message could take two lines. With the stock app's controls on, the messages the stock app shows keep its words.
+- **Jobs show in the header while they run.** A print, a freeze or thaw, Resample and the song's mixdown, Stems, Export, Flatten, Clean, Auto Sample, a take being written, and a kit, bank or plug-in loading have a grey pill with a ring in the header until they end: **PRINTING T3**, **STEMS 45%**. A render adds its time. The job's own page shows it there instead. Before, a message said when the job started and went after a few seconds.
+- **Each fact once on screen.** A number that other numbers on screen give is no longer drawn: the slice length on Chop and the kept length on Trim and in the browser's trim view (END − START; still shown while **SHIFT** hides the cards), the row count in the browser (kept when the list is cut short), the counts beside Zones' **ZONE** card. The SEQ sheet drops the NOW / NEXT / AFTER column: the cells show what plays (lit), what waits (blinking) and a chain's order; **NOW OFF** and **OWN** stay. Sequences names the track and pattern its follow cards set instead of repeating them. Record no longer writes **AT ONCE** or **SEQ** over the take or the source in the header, Flex Beat drops its **LOOP** pill, and the Mod LFO's rate shows on **K2** only (under the wave while **SHIFT** is held). With the stock app's controls on, these keep the stock app's words.
+- **On/off as lights.** **FOLLOW** and **CLOUD** on a kit, and **ARP** and **CHORD** on a synth, light the LED on their page key while on, in place of a header pill. On a card sheet, **ACCENT**, **SLIDE**, **TIE**, **BYPASS**, **TRANSPORT**, **PATTERN** and **OPEN AT START** have an LED after the word, in place of ON / OFF.
+- **Pictures for values.** Print shows **CARD** and **CPU** as bars, with the prints' part and what freezing saves in ice. A kit's **PLAY** page draws its three cards under the wave: the voices as heads, the mute group as the bank's pads with the group lit, the start offset on a ruler of a sixteenth. MIDI **PROGRAM** shows the 128 programs with the one sent lit, and **CC** each controller's name over a bar of its level. While 16 Levels is on, the Pads page shows each pad's level (a ramp for Velocity and Filter, **+3 st** for Tune, the note for Scale) in place of the kit's names. Step Edit's **SOUND** cards name a sound by its pad's name.
+- **Colours with one meaning.** Amber now only means waiting: a sequence's own tempo, the SEQ sheet's tempo and the Patterns sequence chip are white. An ask that loses nothing (New project with the project saved first, Update) has a white ring, not red. Auto Sample uses the track's colour, not the freeze colour. With the track off, the edited pattern's chip is an outline while another pattern plays, so it reads in the LCD palette too.
+- **VARY as a card sheet.** **SHIFT** + **B3** (**VARY**) keeps the **K1** card in view, and its title names the pattern the result goes into (**Into A3**).
+
+### Fixed
+
+- **The Project list forgot its sort** (#152). Sorting by **Name** with **K2** went back to **Newest** each time a project was loaded. The sort is now kept through loads and restarts.
+- **A sequence's tempo came back when turned past none** (#153). On Sequences, turning the encoder back past no tempo of its own (**—**) set the tempo playing now again. The encoder now stops there; turning it forward starts from the tempo playing now.
+- **SHIFT + Pad 16 and SHIFT + Pad 8 did nothing in a new project**. While an empty track's types were on screen, the printed Shift jobs waited, so Project and Settings were reached only through the MENU. **SHIFT** + **Pad 16** now opens Project and **SHIFT** + **Pad 8** Settings there too.
+- **Undo brought plug-ins back at their defaults**. Undo after removing a plug-in effect, or after clearing a track or a pad that used a plug-in, opened the plug-in again with its default settings. It now opens with the settings it had.
+- **LOAD did not save the open project first**. With Autosave on, loading another project from the Project list lost the changes of the last 3 seconds, or the changes made while playing. **LOAD** now saves the open project first, as **NEW** does, and its card says **SAVES FIRST**. A project not saved yet says **CHANGES LOST**, and **LOAD** asks once more.
+- **Plug-in presets had no undo**. Loading a preset (Stage's **PRESETS**, the preset list, the preset knob, a plug-in's own screen) replaced the plug-in's sound and the edits made to it. Each preset load is now one undo step: **Undo** brings the sound back as it was, after the plug-in opens again. A program change received by MIDI is not an undo step.
+- **Latched Note Repeat took over B1-B3 on every page**. With Note Repeat latched, **B1**-**B3** picked its rate on the browser, Project, Settings, the mixer and Patterns, so **B1** no longer went back. Latched, **B1**-**B3** now pick the rate only on Roll and on Step Edit with the pads on PLAY. On other pages, hold **NOTE REPEAT** and press **B1**-**B3**.
+- **SEQ + STOP named a sequence with Sequences Off**. The notice read "T1 off in SEQ 1", and the SEQ sheet showed **SEQ 1** under **OFF**. With **Sequences** Off the notice now reads "T1 off" and the sheet shows **OFF** alone.
+- **A new take waited for the end of the pattern**. **SEQ** + **SEQ RECORD** while playing started recording at once, but the new take started only when the playing pattern ended. It now starts at the next bar, as the guide says. While recording, notes played before a launched pattern starts now land before its start (in its last bar), not at the place the old pattern was playing.
+- **CHOP said nothing on an empty pad**. **CHOP** on a pad with no sample, or on a track that is not a kit, did nothing. It now says "Chop: no sample", as **LOOP** and **SHIFT** + **CHOP** do.
+- **Chop's B1 read CANCEL**. **B1** leaves Chop and keeps the cuts, so it now reads **BACK**. While **CLEAN** separates a sample, it still reads **CANCEL** and stops it.
+- **No knob for a strip's trim or width on the mixer**. Tracks, submixes and buses had trim and width in their strip, but no knob set them. On **EQ**, **SHIFT** + **K1** now sets the trim and **SHIFT** + **K2** the width. On the input and the master, **SHIFT** + **K2** sets the width; their trim stays on **INPUT**'s **K1** and on the master fader.
+- **No sustain on Stage's AMP ENV and FILT ENV**. On a kit pad, Stage had no knob for the envelopes' sustain or for the second of decay and release, so a Note On pad's sustain could not be set. **SHIFT** + **K1** now sets the sustain and **SHIFT** + **K3** the release (the decay in Note On mode), on both pages.
+- **History drew over the knob cards**. The undo list's last two rows ran under the **K1**-**K3** cards, which do nothing while it is open. The cards are gone and the list has the room.
+- **Sequence names cut short**. A cell on Sequences showed the first letters of a long name ("BREA" for BREAK). A cell now shows its name only when it fits whole; the sequence in hand is named in full beside the grid.
+- **Pad names shortened**. Long pad names lost letters ("Brk 5" for Break 5) on Pads, in the header and in the other pad grids. Names are now whole, on two lines where one is too short. A muted pad keeps its name, dimmed, with a speaker-off mark in place of MUTE.
+- **New-track cards cut mid-word**. On an empty track's Stage, the cards either side of the one in hand showed parts of words at the screen's edge ("ut jack", "Keygrou"). Their words now fade out before the edge; the glyph stays.
+- **PAD FX named twice**. The PAD FX header read PAD FX PAD FX. It now names the page once, with the effect bank beside it.
+- **Compressor's B3 lit when it was off**. **B3** read BYPASS and lit while the compressor was bypassed, while the header's LED lit while it worked. **B3** now reads ON and lights while the compressor works, as the header's LED does.
+- **Settings and MIDI Config cards restated the row**. The **K1** card repeated the highlighted row's name, in mixed case or on two lines when it was long ("CV/sync division"). It now reads VALUE; the row in hand names the setting.
+- **Keys showed knobs that do nothing**. On the Drums layout, **K1** ROOT and **K2** SCALE did not change the pads. With Chromatic, **K2** SCALE did not, and the header read "D Chromatic" beside SCALE Dorian. Drums now shows LAYOUT alone, and Chromatic ROOT and LAYOUT.
+- **Cut text in effect chains and the mixer**. An effect chain's Compressor slot read "Comp" when six slots were shown; a slot whose name does not fit now shows its glyph alone, and the effect in hand is named in full under the strip. On the mixer, a neighbour strip at the screen's edge no longer shows a cut number.
+
+## 0.13.2 (2026-12-08)
+
+### Changed: read this first
+
+- **Spring Reverb on firmware 1.4.0.7 has no spring.** Melodee no longer carries the stock app's spring sound: it reads it from the stock app on your MPC when it starts. On firmware 1.3.0.12 and 1.4.0.8 Spring Reverb sounds as before. On 1.4.0.7 its wet sound is silent; update the firmware to 1.4.0.8 to get it back.
+
+### Fixed
+
+- **Instrument notes cut out in busy projects**. All tracks together could read 96 instrument notes from the card at once; past that, a new note played about a third of a second and stopped, and released notes kept their place until their tails ended. Now 256 read at once, and past that a new note takes the place of the oldest note already released, which fades out.
+- **Trim knobs jumped back on long samples** (#136). On a sample longer than about 6 minutes, **K1**-**K3** on Trim jumped back to the start past two thirds of their travel. They now follow the knob across samples up to 6 hours.
+- **Programs missing in big folders** (#140). The browser read only the first 4000 files of a folder, so programs and folders after them were not listed. It now lists them first, before the samples. A folder of more than 16384 rows shows its count with a **+**.
+- **Plug-in parameter names stayed after a preset** (#138). A CLAP plug-in that renames its parameters when a preset loads (Surge XT's macros) now shows the new names on **EDIT**, also when the project opens again.
+- **Pasting marked notes on Roll** (#137). After **SHIFT** + **ERASE** copied the marked notes, the encoder moved the notes with the cursor, so **Push** pasted them onto themselves. The encoder now moves only the cursor.
+- **Audio patterns could not be cleared** (#135). Clearing a pattern of an audio track (**Seq** + **ERASE** + pad) now clears its audio too, and the question says so. **Undo** brings it back.
+- **Sequence pad did not follow a follow action** (#132). When follow actions move the tracks into another sequence, that sequence becomes the one in hand and its pad lights.
+- **Clip Matrix imports: tempo and clip lengths** (#131). With the master tempo off, a Clip Matrix project now opens at its sequence's tempo, not the master tempo the MPC keeps beside it. A clip with Loop on is as long as its loop, not its start to end.
+- **K1 JUMP went past a one-row list** (#147). In a list with one row, on the browser, the plug-in picker and the Project list, turning **K1** right showed `02/1` and **Push** loaded nothing. **K1** now stays on the last row.
+- **Shift + wheel on a plug-in's own page** fine-edited the last knob turned. It now reaches the plug-in's page, as the wheel does.
+- **Empty pages at start with the boot animation off**. The pages of an empty project showed for a moment before the start project opened. Nothing is drawn now until it is in.
+- **Reinstalling an expansion kept changed files** (#146). Installing an updated `.xpn` again skipped every file already on the card at the same size, so a changed mute group or a sample rendered again at the same length did not land. Files are now compared by their contents (CRC-32), and only the changed ones are written.
+
+## 0.13.1 (2026-12-06)
+
+### Fixed
+
+- **CV/sync out gave a steady voltage, not a clock** (#108). In 0.13.0, with MIDI Config's **CV/sync out** On, the SYNC OUT jack went high at **PLAY** and low at **STOP**, as stock 1.4 does. It now gives a clock, as stock 1.3 does: **CV/sync base** × **CV/sync division** pulses a quarter note, each pulse high for half its length, and low at **STOP**. At 2 pulses a quarter and 100 BPM, every pulse reached the jack. High rates may skip pulses: the MPC's panel drops changes that come too quickly.
+
+## 0.13.0 (2026-12-06)
+
+### Changed: read this first
+
+- **A project keeps its own copies of its samples** (#90), as the stock app does. Each save copies the samples the project plays into `<name> Samples` beside it, and the project plays those copies, so moving, renaming or deleting sample packs no longer breaks it. Rename, Move and Duplicate take the folder along. Instruments (`.sfz`, `.xpm`, `.sf2`) stay where they are. An older project whose samples moved finds them on the card by name when it opens, and takes its copies at its next save. See [A project's samples](https://github.com/keremimo/melodee-sample/blob/main/docs/guide/projects-and-files.md#a-projects-samples).
+- **Settings' ABOUT page is now SYSTEM.** It shows the same load, dropouts and card space, and **B3** still shows the version.
+- **Step entry: each pad's own values** (#125). On Step Edit in step entry, after a pad writes, **K1**-**K3** set that pad's note on its step: its own length, velocity and chance. A piano at 100 % and a voice at 50 % can share a step. The next pad starts from the entry values again; moving the caret with the encoder, **REST** or **BACKSPACE** brings them back on the cards. See [Step Edit](https://github.com/keremimo/melodee-sample/blob/main/docs/guide/sequencing.md).
+
+### New
+
+- **A time signature for each pattern** (#93). With a tempo for each pattern (push the encoder on the Tempo page), **SHIFT** + **K2** on Patterns sets the selected pattern's own time signature, the same pattern number on every track. The pattern launched last sets the metronome's beats and bars. A pattern you never set plays in the project's time signature, and the Song counts in the project's. MPC projects open and save each sequence's own. See [Tempo](https://github.com/keremimo/melodee-sample/blob/main/docs/guide/sequencing.md#tempo).
+- **Slice fade** (#82). Settings > **PADS** > **Slice fade**: how long a slice or trimmed sample fades in and out where it is cut, 2 (as before), 5, 10 or 20 ms. Set it longer if cuts in bass or noise still click.
+- **Plug-ins light the pads** (#99). A plug-in can set the 16 pads' colours while its track is selected, for example to show which pads hold a sample, and its own screen is told which pad bank is in view. Melodee's own pad jobs keep their lights. For plug-in makers: Sample Plugin SDK 0.2.0, `pads()` in `sample.screen-host/2`.
+- **USB host on the USB-C port.** Settings > **SYSTEM** > **USB HOST**: **Minus**/**Plus** make the port a USB host for MIDI controllers and other USB devices. The port gives no power: use a powered hub or a device with its own power. While it is On, USB audio, MIDI and file access to a computer are off. It is Off at every start. Contributed by @makusuko in #44.
+- **USB audio devices.** With **USB HOST** On, a device that is audio and MIDI in one works both ways: its MIDI is a **USB** port in MIDI Config, and Input Config's **USB** source records its audio, by the device's name. **DEVICES** shows the first device's name and how many more; **Push** opens **USB DEVICE**: in and out meters, **K1 OUT TO** (the main mix on the **Jacks**, the device, or **Both**), **K2 OUT LEVEL** (−24 to +6 dB, after **MAIN VOLUME**) and **K3 IN GAIN** (−24 to +24 dB). The settings are kept per device name. See [Settings](https://github.com/keremimo/melodee-sample/blob/main/docs/guide/settings.md).
+
+### Fixed
+
+- **CV/sync out sent no clock** (#108). With MIDI Config's **CV/sync out** On, the SYNC OUT jack now gives clock pulses while the transport plays, as on the stock app.
+- **A chain of sequences cut a bar.** With Sequences On, the next sequence of a chain could start one bar early, so 4-bar drums played 3 bars, then 1. Now each plays to its end.
+- **Song end.** A song that plays to its end keeps the playhead at the end. **SHIFT** + **PLAY** after the end plays it from bar 1.
+- **Pad FX: LATCH let the punch go** (#122). With pad pressure on, lifting the finger took a latched punch's depth down to nothing, so it stopped with **LATCH** lit. A latched punch now keeps its depth.
+- **Tuner on a keygroup** (#127). A keygroup track of one sample shows the tuner on **TUNE**, and **SHIFT** + **B1** tunes it, as on a kit pad.
+- **Playhead behind the sound** (#128). The playhead on a sample's waveform trailed what was heard. It now allows for the time the screen takes to draw and send a frame.
+- **MPC One Clip Matrix projects** (#96). A project saved in Clip Matrix mode opened with its kits only. Each Clip Matrix row now opens as a sequence with its name, and its clips in it: audio clips as takes on an audio track, drum and keygroup clips as patterns, each at its own length. Tracks on AIR plug-ins are still left out.
+- **Follow stretched drum hits** (#43). With **FOLLOW** on, a kit's drum hits that ring on (a tom, a cymbal) were stretched to the tempo as if they were loops. Now only samples with a steady beat follow; to fit another pad, set its Warp.
+- **Knob FX took a plug-in's knobs** (#130). With Knob FX on, **K1**-**K3** on a plug-in's own full page turned the Knob FX effect. They now turn the plug-in's parameters there, and are Knob FX's again when you leave the page.
+- **Soft key labels** (#120). With Sequences Off, **B1** on Roll, Motion and MOD reads **PATTERNS**, as it does on Patterns. On Song, **SHIFT** shows **JAMS** before any jam is kept. Labels no longer move up when you go to a page with page dots. On Patterns, **SHIFT** + **K1** reads **STEPS** and shows the length in sixteenths, so it no longer looks the same as **K1**.
+- **Shift + encoder changed a knob's value** (#119). After a knob was turned, **SHIFT** + encoder fine-edited that knob's value, also on another page and on Sequences, where it should set the sequence's colour. It now fine-edits only a knob turned on the page you are on, and on Sequences always sets the colour.
+
+## 0.12.0 (2026-12-03)
+
+### Changed: read this first
+
+- **A pattern launched while playing starts when the pattern playing ends** (#103, #106), as on the stock app. A sequence starts when the longest pattern playing ends. A blink means the pad waits for its launch. To change at the next bar as before, set Settings > **SEQ** > **Launch** to **Next bar**. When stopped, a launch starts at once. See [When a launch starts](https://github.com/keremimo/melodee-sample/blob/main/docs/guide/sequencing.md#when-a-launch-starts).
+- **Sequences are off by default.** Settings > **SEQ** > **Sequences**: **Off**, each track plays the pattern you put it on and nothing else changes it; **SEQ** opens Patterns and there is no Sequences page. To use sequences as before, set it to **On**. A project's sequences stay in its file either way.
+
+### New
+
+- **Tuner on TUNE** (#100). Under a pad's waveform on **TUNE**, the tuner shows the note a hit of the pad plays and how many cents it is off (amber off, green within 3 cents). **SHIFT** + **B1** (**TUNE**) sets **K2** so that note is in tune; undo takes it back. A drum, a phrase or a chord shows **No note**. **K2** (fine tune) now goes to ±90 cents, as on the stock app.
+- **Roll zoom** (#92, #10). On Roll, **SHIFT** + **K3** (**ZOOM**) sets the view's width: 1 or 2 beats, 1, 2, 4 or 8 bars, or **ALL**, the whole pattern. Each track keeps its own. Q still sets the wheel's steps and the note lengths.
+- **Roll shows every note.** Its rows reach from the pattern's lowest note to its highest (12 to 31 rows). The wheel stops a quarter of Q at a time and on every note start between them. Turned fast, it crosses empty stops and halts on the first one with a note.
+- **Expansion view in any folder.** A folder whose rows are at least half expansions (folders with an `Expansion.xml`, or `.xpn` files) shows its expansions one cover at a time, as `Samples/Expansions` does. See [Expansions and covers](https://github.com/keremimo/melodee-sample/blob/main/docs/guide/kits-and-sampling.md#expansions-and-covers).
+- **Expansions order** (#105). Settings > **SCREEN** > **Expansions**: **Track type** (as before), **Name**, or **Maker** (the maker in `Expansion.xml`, then the name).
+
+### Fixed
+
+- **Keygroups: two keys held.** On a keygroup of WAV samples, letting go of one of two held keys stopped both (#102). Now only that one stops.
+- **Pattern queue with a pattern twice in a row.** **SEQ** + pads queued as 1, 1, 4 played pattern 1 forever (#107). Now it plays 1, 1, then 4.
+- **Auto chop: the number of slices.** On a sample whose beats were not a power of two, **SLICES** 8 gave 10 slices and 16 gave 20 (#104). Auto now gives the number asked for, with every cut on a beat.
+- **Copying a pattern to another track** onto a track with no sound, or of another track type, now says so in the notice (#97).
+
+## 0.11.0 (2026-12-01)
+
+### New
+
+- **Screen Mirror on firmware 1.4.** With Settings > **SCREEN** > **Screen mirror** on, firmware 1.4 sends the MPC's screen over the USB-C network. Open **melodee.local/mirror** in a browser on the computer, or in OBS add a **Media Source** with `http://melodee.local:8090/stream.mjpg` as its input. The row shows **READY** or **LIVE** and the address. On firmware 1.3.0.12 the MPC is a USB camera, as before. See [Over the network](https://github.com/keremimo/melodee-sample/blob/main/docs/guide/settings.md#over-the-network-firmware-14).
+- **Sample Plugin SDK.** The formats for a plug-in's own screen, companion screens and page files now have their own MIT repository, [sample-plugin-sdk](https://github.com/keremimo/sample-plugin-sdk): the headers, a host library other apps on the MPC Sample can use, Screen Example, and a preview tool that draws a screen on a Mac or Linux computer. Melodee loads plug-ins and screens built against the SDK (`sample.screen/1`, `sampleScreen`, `sample_companion_entry`) and those built against Melodee's earlier header. Page files can be named `sample-pages.json` as well as `melodee-pages.json`. Plug-ins and screens you have work as before.
+
+### Faster
+
+- **The Expansions folder lists at once.** Each expansion's maker, program counts and cover fill in after.
+- **Folders of MPC 3 kits list sooner.** Melodee reads only the start of each `.xty` or `.xtd` kit, and does not open files that are not MPC programs.
+
+### Fixed
+
+- **Firmware 1.4: a moving play head no longer tears** on the screen.
+- **Firmware 1.4 with Developer Mode: the USB-C network and melodee.local stay up.** They were lost when Melodee set up its USB audio. melodee.local also answers when the MPC gets its network address after Melodee has started.
+- **MPC Sample projects from firmware 1.4: Note On pads.** A pad on Note On in the stock app opens with **NOTE ON** on. It opened as a one-shot pad.
+- **MPC Sample projects keep more.** A project opened in Melodee keeps its pads' **PAD LINK** and **OFFSET**, and notes recorded with 16 Levels Tune play at their tuned pitch.
+- **Fine Tune past ±50 cents.** A pad from an MPC Sample project with Fine Tune past ±50 cents (the stock app goes to ±90) keeps its tuning, also through saves. It was cut to ±50. **FINE** still turns within ±50.
+- **Presets in `.xpl` files** with the plug-in's ID written as a decimal number, as inMusic's MPC plug-in SDK writes them, show only for their own plug-in. They showed for every plug-in.
+
+## 0.10.8 (2026-11-30)
+
+### New
+
+- **Expansion covers.** In `Samples/Expansions` the sample browser shows one expansion at a time: its cover, its name, its maker, and how many kits (pads icon) and keygroups (keyboard icon) it holds. Turn the encoder to go through them and push it to open one; an expansion without a picture shows its initials. Inside an expansion, a band of its cover runs over the list. With the cursor on an `.xpn`, a sheet under its row shows its cover, name, maker, programs and size before you install it. The cover also shows on **LOAD KIT**, beside a keygroup's facts on **ZONES**, and on the rows of **STARRED** and **RECENT**. Covers come from the picture an expansion's `Expansion.xml` names, any picture at its top, a picture named `cover`, `folder` or `artwork` in any folder, or a DecentSampler preset's background. See [Expansions and covers](https://github.com/keremimo/melodee-sample/blob/main/docs/guide/kits-and-sampling.md#expansions-and-covers).
+- **Keygroups first on a keygroup track.** On a **KEYGROUP** track the browser lists the expansions that hold keygroups first, and in a folder keygroup programs before kits. On any other track kits come first. Melodee reads each program to tell a kit from a keygroup.
+- **Screensaver art.** Settings > **SCREEN** > **Screensaver art**: **Logo**, or **Cover**, the cover of the selected track's kit or keygroup. A track without a cover shows the logo. See [Screensaver](https://github.com/keremimo/melodee-sample/blob/main/docs/guide/settings.md#screensaver).
+- **Recall length.** Settings > **SAMPLING** > **Recall length**: 25 s, 1, 2 or 4 min, how far back Audio Recall reaches. A longer buffer takes more memory (4 minutes at 48 kHz: about 92 MB), and a new length starts the buffer empty. With **Resample** as the Input Config source, the buffer keeps the mix while you monitor an input through an audio track, a loop or a MIDI track's **AUDIO** input. See [Audio Recall and Resample](https://github.com/keremimo/melodee-sample/blob/main/docs/guide/kits-and-sampling.md#audio-recall-and-resample).
+- **Chop: slices into any bank.** On the **TO PADS** sheet, **PAD BANK** (**SHIFT** + **PAD BANK** for the bank before) picks the bank the slices start in; the sheet shows the first empty pad from there, such as **from C01**. Filled pads are skipped. With no empty pad from that bank on, the sheet says so and stays open. See [Slices on pads](https://github.com/keremimo/melodee-sample/blob/main/docs/guide/kits-and-sampling.md#slices-on-pads).
+- **Chop: B2 PREVIEW.** **B2** (**PREVIEW**) turns off hearing a cut after you move it; the choice is kept. On Auto, **B2** stays **CLEAN**. See [Chop](https://github.com/keremimo/melodee-sample/blob/main/docs/guide/kits-and-sampling.md#chop).
+- **The mixer names the selected channel** (#88). Its name shows in its colour next to **SELECT**. A pad on an empty track only selects it there; push the encoder for its new track cards. See [The mixer](https://github.com/keremimo/melodee-sample/blob/main/docs/guide/mixer-and-effects.md#the-mixer).
+
+### Faster
+
+- **MPC 3 expansions open sooner.** A folder of `.xty` programs opens about 4 seconds sooner, and the browser no longer reads them again while you stay in the folder.
+
+### Fixed
+
+- **Long names show in full in the browser.** File and folder names were cut after 26 characters.
+- **A long folder name no longer runs into the track number** at the top of the browser. The pad it loads onto, then the folder's item count, make room for it.
+
+## 0.10.7 (2026-11-29)
+
+### Fixed
+
+- **Pad pressure records.** With **SEQ RECORD** on, pad pressure on a plug-in or MIDI track is recorded into the pattern and played back. Each note gets its own **PRESSURE** lane on Motion (**PRESSURE C4**), which goes back to none when you let go of the pad. Pressure from a MIDI keyboard records the same way. A MIDI track sends it out as its **PRESSURE** setting says. Kits record no pressure lane: there pressure sets Note Repeat's velocity and Pad FX depth, which the repeats and the punches keep. A project with pressure lanes opened in 0.10.6 or earlier keeps them but does not play them. See [The pattern editors](https://github.com/keremimo/melodee-sample/blob/main/docs/guide/sequencing.md#the-pattern-editors).
+
+## 0.10.6 (2026-11-29)
+
+### New
+
+- **Draw Motion by hand.** On Motion, **SHIFT** + **B3** (**DRAW**) turns draw mode on or off; the header shows **DRAW** and where the cursor is. Turn the encoder to move the cursor a step of **Q** at a time, and push it to add a point on the lane in hand. The lane goes in a straight line from each point to the next, and before the first point it holds that point's value. With **SEQ RECORD** off, the lane's knob sets the point's value (so does the fader when it follows that knob), **SHIFT** + encoder moves the point, a push on a point switches it between a line and a step that holds, and **ERASE** takes it out. To start a new lane, turn its parameter on any page first: Motion lists it while drawing. Points recorded with **SEQ RECORD** hold as before. A project with drawn lines opened in 0.10.5 or earlier plays each drawn point as a step that holds. See [The pattern editors](https://github.com/keremimo/melodee-sample/blob/main/docs/guide/sequencing.md#the-pattern-editors). Contributed by Maarten O. (@mo-66-gh) in #58 and keremimo/ellic-core#2.
+
+### Fixed
+
+- **The fader follows Motion's knobs again.** Since 0.10.5, turning **K1**–**K3** on Motion left the fader where it was. It moves onto that knob's lane again, as on other pages.
+- **Messages in the header show in full.** A long message was cut short. The transport and tempo now make room for it, and it wraps onto up to three lines.
+
+## 0.10.5 (2026-11-29)
+
+### New
+
+- **Save several banks in one file.** In the sample browser, **SHIFT** + **SAMPLE SELECT** opens **SAVE BANK** with the bank in view picked. Push a bank's card to add it or leave it out, or use **WHOLE KIT** for every filled bank, then push **SAVE** and name the file. A kit with one filled bank goes straight to the name. Push the encoder on a file of several banks and **LOAD KIT** opens, each bank going into the bank it was saved from. Earlier versions load the first bank of such a file. See [Banks](https://github.com/keremimo/melodee-sample/blob/main/docs/guide/kits-and-sampling.md#banks).
+- **Motion lists every lane.** Motion now shows every lane of the pattern that holds recorded movement, one row each with its name and line, so a movement recorded by accident is easy to find. Before, it showed three lanes and left the rest out. The header shows how many lanes there are; seven rows show at a time and the list scrolls past that. **K1**–**K3** are the lane in hand and the two beside it in its group of three, marked in their knob colours. **−** / **+** step through the lanes, a knob turn takes its lane, and on a kit a pad takes its first lane; pads with Motion are lit, the pad of the lane in hand white. A lane left from an effect that has since been removed is listed by its slot (**FX 2 PARAM 1**). Lanes no longer appear for knobs that hold no movement, so an empty pattern shows **No motion**. See [The pattern editors](https://github.com/keremimo/melodee-sample/blob/main/docs/guide/sequencing.md#the-pattern-editors).
+- **Erase Motion.** On Motion, turn the encoder to walk through the points of the lane in hand; the header shows where the point under the cursor is and its value, and **ERASE** takes it out. Hold **ERASE** while the pattern plays to erase the lane in hand's points as the playhead passes them. **ERASE** + **K1**–**K3** erases that lane at once, without a question. Each is one undo. See [The pattern editors](https://github.com/keremimo/melodee-sample/blob/main/docs/guide/sequencing.md#the-pattern-editors).
+- **Fader lock.** On the Fader page (**SHIFT** + **Pad 9**), **B1** (**LOCK**) locks the fader to the volume of the last pad you played, on every page except the mixer, where it still controls the selected channel's level. On a track without pads it controls the track level. Fader lock is also in Settings > **KNOBS**. See [Fader](https://github.com/keremimo/melodee-sample/blob/main/docs/guide/mixer-and-effects.md#fader).
+
+### Fixed
+
+- **A song clip cut short stops its sounds** (#85). When a clip ends part way through its pattern, its one-shot samples and held notes stop at its end instead of playing on into the next clip. A clip that plays its whole pattern lets them ring out, and a muted clip after it stops them. See [Song](https://github.com/keremimo/melodee-sample/blob/main/docs/guide/song.md).
+
 ## 0.10.4 (2026-11-28)
 
 ### Changed: read this first

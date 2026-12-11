@@ -45,7 +45,8 @@ mixer. It is also pad 9 (**MIXER**) on the Menu's **GO**.
 
 The mixer opens on the strips: every channel of the row side by side, each
 with its number, a stereo meter, its fader and **M** or **S** when on. The
-selected channel's strip is lit.
+selected channel's strip is lit. Its name shows in its colour next to
+**SELECT**.
 
 Hold **+** to open the selected channel's card. Hold **−** to go back to the
 strips. The mixer stays on the view you left it on until Melodee restarts.
@@ -61,7 +62,7 @@ its pan and one block: the one **B1**–**B3** light. On the strips,
 | --- | --- | --- |
 | **B1** | **SENDS**: the four sends, with each bus's first effect. | Send A, B, C. **SHIFT**: pan, output, send D. |
 | **B1** again | **FX**: the channel's effect chain. | The lit effect's values. **SHIFT**: its second row. |
-| **B2** | **EQ**: the nine bands as a curve. **B2** again: the next three bands. | The three bands in hand. |
+| **B2** | **EQ**: the nine bands as a curve. **B2** again: the next three bands. | The three bands in hand. **SHIFT**: trim, width. |
 | **B3** | **COMP**: the compressor's curve and its gain reduction. | Amount, ratio, speed. **SHIFT**: key, mix, gain. |
 
 Each key's dots show which page of it is in view. The block you pick stays
@@ -71,9 +72,9 @@ when you pick another channel.
 
 | Control | Does |
 | --- | --- |
-| Pads | Select a channel. No sound. An empty track opens its [new track cards](tracks.md#make-a-new-track). |
+| Pads | Select a channel. No sound. An empty track is only selected: push the encoder for its [new track cards](tracks.md#make-a-new-track). **B1** (**CANCEL**) there comes back to the mixer. |
 | Encoder | Turn: select the next channel. |
-| Encoder push | EQ or COMP: on or off. FX: edit the lit effect on its FX page; on the **+**, the effect picker. |
+| Encoder push | EQ or COMP: on or off. FX: edit the lit effect on its FX page; on the **+**, the effect picker. An empty track: its new track cards. |
 | **SHIFT** + encoder push | Name the selected track (see [Naming](projects-and-files.md#naming)). |
 | **−** / **+** | Move through the lit block: SENDS and COMP their first and second row, EQ its three groups, FX its effects and the **+**. Acts when you let go. |
 | Hold **+** | The card. |
@@ -82,7 +83,7 @@ when you pick another channel.
 | Fader | The level of the selected channel. |
 | **PAD BANK** | The tracks, or the submixes, buses, input and master (see [Submixes, buses, input and master](#submixes-buses-input-and-master)). |
 | **MUTE** | As printed. Held or latched: a pad mutes its channel, **SHIFT** + pad solos it. **SHIFT** + **MUTE**: unmute all. On FX, a tap turns the lit effect off or on. |
-| **ERASE** + pad | Clear that track (asks first). |
+| **ERASE** + pad | Clear that track (one undo). |
 | **ERASE** | On FX: remove the lit effect. **SHIFT** + **ERASE** copies it. |
 | **SHIFT** + **KNOB FX** | The selected channel's full effect page. **B1** (**MIXER**) comes back. |
 
@@ -134,6 +135,10 @@ and 16 kHz, each ±12 dB. **K1**–**K3** set three bands at a time:
 | **B2** again, or **+** | 4, 8, 16 kHz (**EQ HIGH**) |
 
 ![EQ](../images/screens/mixereq.png)
+
+**SHIFT** + **K1** sets the channel's trim (before the EQ) and **SHIFT** +
+**K2** its width. On the input and the master, **SHIFT** + **K1** does
+nothing: the input's trim is **INPUT**'s **K1**, the master's is its fader.
 
 The curve shows the nine bands; the three in hand are shaded and drawn in
 the knobs' colours. Behind the curve, in grey, is what the channel plays
@@ -272,7 +277,7 @@ page shows the submix under the pad's name, in the submix's colour.
 - Soloing the submix keeps the kit heard.
 - **STEMS** writes the pad in the submix's WAV, not the kit's. An **MPC 3**
   export sends it to the same submix in MPC 3. A **LIVE SET** plays it in
-  the kit and says *mixer settings left out*.
+  the kit and says **MIXER LEFT OUT**.
 - A kit with pads sent to submixes cannot be frozen: set them to **KIT**
   first.
 
@@ -286,7 +291,10 @@ mixer press **B1** again for the selected channel's chain in the card (see
 On the FX page, **B1** (**MIXER**) goes back to the mixer on that channel.
 **B3** (**FX**) goes to the next chain: the track's, a bus's (the one last
 in view), the master's and, on a kit, the last pad's own chain (four slots). The header
-names the chain in view, and the dots under **FX** show where you are.
+names the chain in view, and the dots under **FX** show where you are. A kit
+pad's chain is also on the kit's Stage: press **SAMPLE**, then **B3** until
+**FX** (see [Kits and sampling](kits-and-sampling.md)). A synth or keygroup
+track's Stage **FX** shows the track's chain.
 
 ![A track's effect chain](../images/screens/rack.png)
 
@@ -294,17 +302,28 @@ names the chain in view, and the dots under **FX** show where you are.
 
 ![A pad's effect chain](../images/screens/padfx.png)
 
-- Turn the encoder to select a slot.
+- **−** / **+** select the effect before or after and the **+**, as on the
+  mixer's FX and Stage's **FX**: one map on every door to a chain.
+- Turn the encoder for the selected effect's rows: its second row and, on a
+  Compressor or Gate, **KEY**. On a plug-in effect it steps the plug-in's
+  rows.
 - Push the encoder on the **+** to open the effect picker. Choose a family,
   then an effect.
 - Push the encoder on an effect to open its sheet: change, presets, bypass,
-  move and remove as cards, with bypass picked. Turn the encoder to pick one
+  move and remove as cards, with bypass picked. The light after **BYPASS**
+  (and **TRANSPORT**) is lit while it is on. Turn the encoder to pick one
   and push it. **B1** closes it. A plug-in effect's sheet also has
   **TRANSPORT**: whether the plug-in hears **PLAY** and **STOP** (see
   [Plug-in effects](plug-ins.md#plug-in-effects)).
+- Tap **MUTE** to turn the selected effect off or on (held, it mutes as
+  everywhere).
 - **ERASE** pressed alone removes the selected effect. **SHIFT** +
   **ERASE** copies it, placed after itself.
-- **K1**–**K3** set the effect's values. **−** / **+** show its second row.
+- **K1**–**K3** set the effect's values; **SHIFT** + **K1**–**K3** its
+  second row. On a Compressor the knobs go as on the mixer's COMP: **K1**
+  **THRESH**, **K2** **RATIO** (as **4:1**), **K3** **ATTACK**; the second
+  row **K1** **RELEASE**, **K2** **MIX**, **K3** **MAKEUP**. The Filter's
+  **TYPE** is LPF2, BPF2 or HPF2, as a pad's filter.
 
 ![The effect picker](../images/screens/fxpick.png)
 
@@ -355,7 +374,10 @@ performance effect on any page until you press **KNOB FX** again.
 ![Knob FX](../images/screens/knobfx.png)
 
 - Turn the encoder or press **−** / **+** to choose the effect: the MPC's 28,
-  then Melodee's 15. Push the encoder to load it.
+  then Melodee's 15. Push the encoder to load it. The effects have the names
+  the effect picker gives them (**Room**, not Reverb Small); a filter adds
+  its type (**Filter LPF2**). With the stock app's controls on, Knob FX
+  keeps the MPC's names.
 - **B1** (**A**) and **B2** (**B**) hold two settings of the knobs. The
   fader moves the effect from A to B.
 - Press pads to send kit pads (on a kit) or tracks through the effect.
@@ -380,7 +402,7 @@ pattern is in: a row for each punch, where it sounds.
 - **B3** (**KEEP**) records the punches of the last pass into the pattern.
   They play back with it and end where the pattern ends. **ERASE** + pad
   removes a pad's kept punches.
-  **ERASE** + **B3** removes them all (asks first). Punches kept on a track
+  **ERASE** + **B3** removes them all (one undo). Punches kept on a track
   go with it when you move the track (see
   [Select a track](tracks.md#select-a-track)).
 - **SHIFT** + **B3** (**QUANTIZE**) turns quantize on or off. On (the
@@ -404,7 +426,7 @@ master's **B3** in the mixer.
 ![Compressor](../images/screens/compressor.png)
 
 - **K1** attack, **K2** release, **K3** amount. **SHIFT** + **K3** In Boost.
-- **B1** Sidechain, **B2** Color, **B3** Bypass.
+- **B1** Sidechain, **B2** Color, **B3** On (lit while the compressor works).
 - With Sidechain on, the pads select the track that triggers the
   compressor. On a kit, push the encoder to select a single pad (for example
   the kick).
@@ -429,11 +451,16 @@ to close it.
 - **K1**–**K3** are the track's favourite values. Turn one and the fader
   takes it. Any knob on any page does the same while the fader is not
   pinned.
+- **B1** (**LOCK**) locks the fader to the level of the last pad you
+  played, on every page except the mixer, where it still controls the
+  selected channel's level. Knobs and fader targets do not change it. On a
+  track without pads it controls the track level. The lock applies to all
+  tracks and is also in Settings, **KNOBS**, Fader lock.
 - **B2** (**PIN**) keeps the fader on its current target.
 - **B3** (**FADER**) turns the fader on or off.
 - Turn the encoder to choose a fader target. The target you choose is
-  pinned: **B2** unpins it. On a kit track: Pad Volume,
-  Pad Pan, Pad Tune, Pad Attack, Pad Decay, Pad Cutoff, Kit Volume. On
+  pinned: **B2** unpins it. On a kit track: Pad Level,
+  Pad Pan, Pad Tune, Pad Attack, Pad Decay, Pad Cutoff, Kit Level. On
   every track: Mod Wheel, Track Level, Track Pan, Send A, Send B, Send C,
   Send D. On a plug-in, keygroup or MIDI track: Pitch Bend, after Mod Wheel.
 

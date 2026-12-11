@@ -6,6 +6,7 @@
 #include "melodee/pages/common.h"
 #include "melodee/pages/pages.h"
 #include "melodee/shell/track_colours.h"
+#include "melodee/ui/pad_grid.h"
 
 namespace melodee {
 
@@ -30,9 +31,9 @@ void draw_colour_sheet(ui::Paint& p, const Snapshot& s) {
 
     constexpr float cell = 31, gap = 3, grid = 4 * cell + 3 * gap;
     const float gx = zone::pad, gy = zone::picture_y + (zone::picture_h - grid) / 2;
+    const PadGrid pads {gx, gy, cell, cell, gap, gap};
     for (unsigned k = 0; k < 16; ++k) {
-        const unsigned row = 3 - k / 4, column = k % 4;
-        const float x = gx + column * (cell + gap), y = gy + row * (cell + gap);
+        const auto [x, y] = pads.at(k);
         p.fill(x, y, cell, cell, slot_colour(k), 5);
         if (int(k) == slot) p.ring(x - 2.5f, y - 2.5f, cell + 5, cell + 5, colour::text, 7, 2);
     }

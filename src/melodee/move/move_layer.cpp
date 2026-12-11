@@ -119,7 +119,7 @@ Where MoveLayer::where_in(const Context& c) {
         case PageId::Looper: w.screen = Screen::Looper; return;
         case PageId::Song: w.screen = Screen::Song; return;
         case PageId::Print: w.screen = Screen::Print; return;
-        case PageId::SettingsPage: case PageId::MidiConfig: case PageId::Tempo: case PageId::Keys: case PageId::About:
+        case PageId::SettingsPage: case PageId::MidiConfig: case PageId::Tempo: case PageId::Keys: case PageId::System:
         case PageId::TimeCorrect: case PageId::FaderPage: case PageId::CardAccess: case PageId::AutoSample:
         case PageId::Stems: case PageId::InputConfig:
             w.screen = Screen::List;

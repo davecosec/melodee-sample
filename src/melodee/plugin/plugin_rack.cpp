@@ -5,7 +5,7 @@
 #include "melodee/engine/dsp.h"
 #include "melodee/engine/engine_host.h"
 #include "melodee/plugin/clap_instance.h"
-#include "melodee/plugin/companion_host.h"
+#include <sample_host/companion_host.h>
 #include "melodee/plugin/companion_package.h"
 #include "melodee/plugin/companion_screen.h"
 #include "melodee/plugin/idle_gate.h"
@@ -21,8 +21,9 @@
 #include "melodee/plugin/vst2_bridge_instance.h"
 #include "melodee/plugin/vst2_instance.h"
 #include "melodee/plugin/xpl_preset.h"
+#include "melodee/shell/app_profile.h"
 #include <juce_audio_processors_headless/juce_audio_processors_headless.h>
-#include <melodee_screen.h>
+#include "melodee/plugin/screen_ids.h"
 #include <algorithm>
 #include <array>
 #include <chrono>
@@ -230,13 +231,14 @@ bool hidden(const juce::AudioProcessorParameter& p) {
 }
 
 // Where a plug-in's own page file is (docs/PLUGIN_PAGES.md): in its VST3 bundle's Resources, its LV2 bundle or MPC
-// plug-in folder, else beside its .clap or .so as <name>.melodee-pages.json.
-fs::path package_page_file(const PluginFile& file) {
+// plug-in folder, else beside its .clap or .so as <name>.sample-pages.json. `base`: "sample-pages" (the plug-in
+// SDK's name) or "melodee-pages" (Melodee's earlier one).
+fs::path package_page_file(const PluginFile& file, const std::string& base) {
     fs::path at(file.path);
     std::error_code e;
-    if (file.format == PluginFormat::Vst3) return at / "Contents" / "Resources" / "melodee-pages.json";
-    if (fs::is_directory(at, e)) return at / "melodee-pages.json";
-    return at.parent_path() / (at.stem().string() + ".melodee-pages.json");
+    if (file.format == PluginFormat::Vst3) return at / "Contents" / "Resources" / (base + ".json");
+    if (fs::is_directory(at, e)) return at / (base + ".json");
+    return at.parent_path() / (at.stem().string() + "." + base + ".json");
 }
 
 std::string text_of(const fs::path& file, size_t most) {
@@ -295,8 +297,9 @@ std::vector<PluginPage> file_pages(juce::AudioPluginInstance& instance, ClapInst
         for (const auto& path : found)
             if (auto pages = use(text_of(path, 64 << 10), path.filename().string(), true, path.parent_path()); !pages.empty()) return pages;
     }
-    if (auto own = package_page_file(file); !text_of(own, 64 << 10).empty())
-        if (auto pages = use(text_of(own, 64 << 10), own.string(), true, own.parent_path()); !pages.empty()) return pages;
+    for (const char* base : {"sample-pages", "melodee-pages"})
+        if (auto own = package_page_file(file, base); !text_of(own, 64 << 10).empty())
+            if (auto pages = use(text_of(own, 64 << 10), own.string(), true, own.parent_path()); !pages.empty()) return pages;
     for (const char* json : page_library)
         if (auto pages = use(json, "", false, {}); !pages.empty()) return pages;
     return {};
@@ -929,7 +932,7 @@ void PluginRack::watch_files() {
         if (!watch_look(entry.watch, l.stamp, now)) continue;
         keep_state(entry);
         entry.reload = true; // the next sync() opens it again
-        const std::string said = "Reloaded " + entry.file.name; // (once for tracks that share it)
+        const std::string& said = entry.file.name; // (once for tracks that share it)
         if (std::find(reload_notices.begin(), reload_notices.end(), said) == reload_notices.end())
             reload_notices.push_back(said);
         std::fprintf(stderr, "plugins: %s changed on the card, opened again\n", entry.file.path.c_str());
@@ -944,6 +947,12 @@ std::vector<uint8_t> PluginRack::state(unsigned entry) const {
     juce::MemoryBlock block;
     e.live->instance->getStateInformation(block);
     return {static_cast<const uint8_t*>(block.getData()), static_cast<const uint8_t*>(block.getData()) + block.getSize()};
+}
+
+bool PluginRack::holds(unsigned entry) const {
+    if (entry >= max_plugins) return false;
+    std::lock_guard<std::mutex> held(lock);
+    return !entries[entry].path.empty();
 }
 
 void PluginRack::restore(unsigned entry, std::vector<uint8_t> state) {
@@ -1143,6 +1152,26 @@ void PluginRack::set_param_index(unsigned entry, uint32_t generation, int index,
     if (index < 0 || index >= params.size()) return;
     params[index]->setValue(std::clamp(value, 0, plugin_param_max) / float(plugin_param_max));
     h->poked.store(true, std::memory_order_release);
+}
+
+bool PluginRack::param_values(unsigned entry, std::vector<float>& out) const {
+    out.clear();
+    if (entry >= max_plugins) return false;
+    std::lock_guard<std::mutex> held(lock);
+    const auto& e = entries[entry];
+    if (!e.live || e.status != PluginStatus::Ready) return false;
+    for (auto* p : e.live->instance->getParameters()) out.push_back(p->getValue());
+    return true;
+}
+
+std::string PluginRack::param_text(unsigned entry, int index) const {
+    if (entry >= max_plugins) return {};
+    std::lock_guard<std::mutex> held(lock);
+    const auto& e = entries[entry];
+    if (!e.live || e.status != PluginStatus::Ready) return {};
+    const auto& params = e.live->instance->getParameters();
+    if (index < 0 || index >= params.size()) return {};
+    return params[index]->getText(params[index]->getValue(), 64).trim().toStdString();
 }
 
 uint32_t PluginRack::live_generation(unsigned entry) const {
@@ -1592,7 +1621,9 @@ void PluginRack::load(const Job& job) {
     } else if (file.format == PluginFormat::Clap) {
         instance = ClapInstance::load(juce::File(library), job.id, rate, block, why);
     } else if (file.format == PluginFormat::Vst2) {
-        instance = Vst2Instance::load(juce::File(library), rate, block, why);
+        auto vst2 = Vst2Instance::load(juce::File(library), rate, block, why);
+        if (vst2 && stock_knob_fx()) vst2->useFxbState(true); // Purist: its state as the stock app's files keep it
+        instance = std::move(vst2);
     } else {
         auto bridged = Vst2BridgeInstance::load(juce::File(library), juce::File(plugin_support_folder() + "/bridge32"), rate, block, why);
         if (bridged) bridged->setProcessTimeout(bridge_block_ms);
@@ -1823,7 +1854,7 @@ void PluginRack::write_screen_problems(const std::string& top) {
     screen_problems_written = text;
 }
 
-// A companion screen for a plug-in just opened that has no screen of its own (sdk/melodee-screen/melodee_companion.h):
+// A companion screen for a plug-in just opened that has no screen of its own (sdk/sample-plugin-sdk/include/sample_companion.h):
 // each folder in the card's Melodee/Plugin Screens with a screen.json, checked against the plug-in. The one that fits
 // (not one that stopped earlier this run) gets a copy of its library in the plug-in's RAM stage (the card is mounted
 // noexec) and becomes its screen; several that fit: none, and problems.txt says which. Rack's thread.
@@ -1921,7 +1952,7 @@ void PluginRack::restart(PluginHandle* handle) {
         }
         keep_state(entry);
         entry.reload = true; // the next sync() opens it again
-        const std::string said = "Reloaded " + entry.file.name;
+        const std::string& said = entry.file.name;
         if (std::find(reload_notices.begin(), reload_notices.end(), said) == reload_notices.end())
             reload_notices.push_back(said);
         std::fprintf(stderr, "plugins: %s asked to restart, opened again\n", entry.file.name.c_str());
@@ -1929,7 +1960,7 @@ void PluginRack::restart(PluginHandle* handle) {
     }
 }
 
-// --- A plug-in's own screen (plugin/plugin_screen.h, sdk/melodee-screen/melodee_screen.h) ---
+// --- A plug-in's own screen (plugin/plugin_screen.h, sdk/sample-plugin-sdk/include/sample_screen.h) ---
 
 void PluginRack::screen_view(const ScreenView& view) {
     bool poke = false;
@@ -1977,6 +2008,14 @@ void PluginRack::take_screen_actions(std::vector<std::pair<unsigned, ScreenActio
     screen_actions.clear();
 }
 
+bool PluginRack::screen_pads(unsigned entry, std::array<uint32_t, 16>& out) const {
+    if (entry >= max_plugins) return false;
+    std::lock_guard<std::mutex> held(lock);
+    const auto& e = entries[entry];
+    if (!e.live || e.status != PluginStatus::Ready || !e.live->waker) return false;
+    return e.live->waker->screenPads(out); // the plug-in's own (a companion screen sets none)
+}
+
 void PluginRack::screen_input(unsigned entry, const ScreenInput& input) {
     {
         std::lock_guard<std::mutex> held(screen_lock);
@@ -2001,12 +2040,13 @@ void PluginRack::screen_run() {
     using std::chrono::milliseconds;
     constexpr milliseconds gap {16}, tick {16}, missing {100}, rest {500};
     const auto start = Clock::now();
-    std::vector<uint32_t> canvas(size_t(picture_width) * picture_page_rows, 0);
+    std::vector<uint32_t> canvas(size_t(picture_width) * picture_rows_most, 0);
     std::array<std::shared_ptr<ScreenPicture>, 3> pool {};
     std::deque<std::pair<unsigned, ScreenInput>> inputs;
     const PluginHandle* drawn = nullptr;
     unsigned drawn_entry = no_plugin;
     uint8_t drawn_area = 0;
+    uint16_t drawn_rows = 0;
     uint32_t serial = 0;
     bool whole = true, owed = false, ask_controls = false;
     Clock::time_point last = start - std::chrono::seconds(1);
@@ -2051,8 +2091,8 @@ void PluginRack::screen_run() {
         }
         if (!h || !h->screen_source) { wait = missing; continue; }
         auto* source = h->screen_source;
-        // A companion that crashed, hung or misbehaved (plugin/companion_screen.h): its plug-in's pages again, and the
-        // shell says why once.
+        // A companion that crashed, hung or misbehaved (plugin/companion_screen.h): its plug-in's pages again, the
+        // shell says whose once, the log why.
         auto stopped = [&] {
             if (!h->companion || h->companion->hasScreen()) return false;
             const auto& package = h->companion->package();
@@ -2061,21 +2101,22 @@ void PluginRack::screen_run() {
             if (h->has_screen) {
                 h->has_screen = h->screen_drawn = false;
                 companion_stopped.insert(package.folder);
-                screen_notices.push_back(package.manifest.name + " stopped: " + why);
+                screen_notices.push_back(package.manifest.name);
+                std::fprintf(stderr, "plugins: %s screen stopped: %s\n", package.manifest.name.c_str(), why.c_str());
                 changed();
             }
             return true;
         };
         if (stopped()) { drawn = nullptr; wait = missing; continue; }
-        if (h != drawn || view.entry != drawn_entry || view.area != drawn_area) {
-            drawn = h; drawn_entry = view.entry; drawn_area = view.area;
+        if (h != drawn || view.entry != drawn_entry || view.area != drawn_area || view.rows != drawn_rows) {
+            drawn = h; drawn_entry = view.entry; drawn_area = view.area; drawn_rows = view.rows;
             whole = owed = ask_controls = true;
         }
         if (source->takeRedraw()) owed = true;
         while (!inputs.empty()) {
             const auto& in = inputs.front().second;
-            static_assert(uint32_t(ScreenKey::Mute) == MELODEE_SCREEN_MUTE && uint32_t(ScreenKey::Erase) == MELODEE_SCREEN_ERASE
-                          && screen_key_mute == MELODEE_SCREEN_KEY_MUTE && screen_key_erase == MELODEE_SCREEN_KEY_ERASE);
+            static_assert(uint32_t(ScreenKey::Mute) == SAMPLE_SCREEN_MUTE && uint32_t(ScreenKey::Erase) == SAMPLE_SCREEN_ERASE
+                          && screen_key_mute == SAMPLE_SCREEN_KEY_MUTE && screen_key_erase == SAMPLE_SCREEN_KEY_ERASE);
             bool used = false;
             if (!source->screenEvent(in, used)) break; // busy: the next tick
             if ((in.key == ScreenKey::Back && !used) || source->screenLeft()) { // at its top: the shell leaves the page
@@ -2099,12 +2140,12 @@ void PluginRack::screen_run() {
         if (owed && now - last < gap) {
             wait = std::chrono::duration_cast<milliseconds>(gap - (now - last)) + milliseconds(1);
         } else if (owed) {
-            uint32_t width = picture_width, height = view.area ? picture_strip_rows : picture_page_rows;
-            source->screenSize(view.area, width, height); // its own size, within the MPC's page
+            uint32_t width = picture_width, height = std::clamp<unsigned>(view.rows, 1, picture_rows_most);
+            source->screenSize(view.area, width, height); // its own size (a Schwung module's), within the most there is
             width = std::clamp<uint32_t>(width, 1, picture_width);
-            height = std::clamp<uint32_t>(height, 1, picture_page_rows);
+            height = std::clamp<uint32_t>(height, 1, picture_rows_most);
             if (whole) std::fill(canvas.begin(), canvas.end(), 0u);
-            melodee_screen_frame_t frame {};
+            sample_screen_frame_t frame {};
             frame.pixels = canvas.data();
             frame.width = width;
             frame.height = height;
@@ -2115,6 +2156,7 @@ void PluginRack::screen_run() {
             frame.time_ms = uint64_t(std::chrono::duration_cast<milliseconds>(now - start).count());
             frame.playing = view.playing ? 1 : 0;
             frame.shift = view.shift ? 1 : 0;
+            frame.bank = view.bank;
             for (unsigned k = 0; k < 3; ++k) { frame.pots[k] = view.pots[k]; frame.pots_live[k] = view.live[k]; }
             bool changed = false;
             const bool done = source->screenDraw(frame, changed);

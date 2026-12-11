@@ -24,7 +24,7 @@ it is held, on any page.
   to copy the track there.
 - During a move or copy the screen shows the tracks. **B1** (**BACK**) steps
   back.
-- Press **ERASE** + pad to clear that track (asks first).
+- Press **ERASE** + pad to clear that track (one undo).
 - Turn the encoder or press **−** / **+** to change the kit's bank.
 
 ![Moving a track](../images/screens/movetrack.png)
@@ -77,9 +77,9 @@ playing pattern's cell.
 
 A new project has no tracks: it opens on track 1 with the track types.
 
-Select an empty track with **PAD BANK** + pad, or press **SAMPLE** on an
-empty track. Stage shows the track types as on the MPC: **Drum**,
-**Keygroup**, **Plugin**, **MIDI** and **Audio**. Turn the encoder to move along the
+Select an empty track with **PAD BANK** + pad (on the mixer, then push the
+encoder), or press **SAMPLE** on an empty track. Stage shows the track types
+as on the MPC: **Drum**, **Keygroup**, **Plugin**, **MIDI** and **Audio**. Turn the encoder to move along the
 cards and push it to pick the card in the middle. Making a track is one undo
 step.
 
@@ -109,9 +109,8 @@ Drum and MIDI show their sources next. Push makes the card in the middle.
 
 Until the track is made, the other buttons wait. **PLAY**, **STOP** and
 **TAP TEMPO** still work, and **PAD BANK** + pad selects another track.
-To reach Project or Settings, hold the encoder for the
-[Menu](basics.md#the-menu), press **B3** (**GO**), then pad 14 (Project)
-or pad 15 (Settings).
+**SHIFT** + **Pad 16** opens Project and **SHIFT** + **Pad 8** opens
+Settings, as printed. The [Menu](basics.md#the-menu) reaches them too.
 
 On the types, **B1** (**CANCEL**) selects the nearest track that is not
 empty. When every track is empty, **B1** has no job.
@@ -140,8 +139,10 @@ chain. This saves CPU. The pads still play the sound live.
 
 ![The PRINT sheet](../images/screens/print.png)
 
-Beside the pads the sheet shows how many patterns are lit, the space the
-prints take on the card, and the CPU the freeze saves. While the prints
+Beside the pads two bars show the card and the CPU. **CARD**: the card's
+used space, with the part the prints take in ice and their size in MB.
+**CPU**: the track's load, with the part the freeze saves in ice and how
+much that is (**−22 %**). While the prints
 are made, **B1** (**CANCEL**) calls them off. The track plays live until the
 prints are ready, then switches on a bar line.
 

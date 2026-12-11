@@ -4,6 +4,7 @@
 #include "melodee/shell/mixer_channels.h"
 #include "melodee/shell/features.h"
 #include "melodee/shell/stage_map.h"
+#include "melodee/shell/pattern_name.h"
 
 namespace melodee {
 using Kind = Binding::Kind;
@@ -44,7 +45,7 @@ MasterState master_of(const Project& p) {
     MasterState m {};
     m.knob_choice = p.knob_fx.choice; m.knob_kind = p.knob_fx.kind; m.knob_bypass = p.knob_fx.bypass; m.knob_params = p.knob_fx.params;
     m.knob_a = p.knob_fx.a; m.knob_b = p.knob_fx.b; m.knob_morph = p.knob_fx.morph;
-    m.compressor = p.compressor; m.pad_fx = p.pad_fx_params; m.flex = p.flex;
+    m.compressor = p.compressor; m.stock_comp = p.stock_comp; m.stock_pad_fx = p.stock_pad_fx; m.stock_knob = p.stock_knob; m.pad_fx = p.pad_fx_params; m.flex = p.flex;
     m.punch_depth = p.punch_depth; m.punch_snap = p.punch_snap; m.punch_tail = p.punch_tail; m.punch_quantize = p.punch_quantize;
     m.modulators = p.modulators; m.macros = p.macros; // roadmap P4
     m.knob_pads = p.knob_fx.pads;
@@ -60,7 +61,7 @@ TempoState tempo_of(const Project& p) { return {p.tempo, p.pattern_tempo, p.seq_
 UndoScope binding_scope(const Project& project, const UiState& ui, const Binding& b) {
     using S = UndoScope::Kind;
     switch (b.kind) {
-    case Kind::Param: case Kind::ModSource: case Kind::ModDest: case Kind::ModAmount: return of(S::Sound, ui);
+    case Kind::Param: case Kind::KitStep: case Kind::ModSource: case Kind::ModDest: case Kind::ModAmount: return of(S::Sound, ui);
     case Kind::Level: case Kind::Pan: case Kind::Send: case Kind::SendBus: case Kind::BusReturn: case Kind::Strip: case Kind::TrackOut: case Kind::SubMix: case Kind::InputWet: return of(S::Mix, ui);
     case Kind::FxParam: case Kind::FxKey: return of(S::Chain, ui, unsigned(b.id) / 64);
     // Roadmap P4: a modulator's settings and a macro's targets, with the master's; a macro's turn and the picks are not kept.
@@ -73,7 +74,7 @@ UndoScope binding_scope(const Project& project, const UiState& ui, const Binding
     case Kind::PadFilterType: case Kind::PadCutoff: case Kind::PadResonance: case Kind::PadFAttack: case Kind::PadFDecay:
     case Kind::PadFSustain: case Kind::PadFRelease: case Kind::PadFAmount: case Kind::PadWarp: case Kind::PadBeats:
     case Kind::LayerLow: case Kind::LayerHigh: case Kind::LayerPitch: case Kind::LayerGain: case Kind::LayerPlayMode: case Kind::PadLoopXfade:
-    case Kind::PadColour: case Kind::PadSend: case Kind::PadCloud: case Kind::PadOut:
+    case Kind::PadColour: case Kind::PadSend: case Kind::PadCloud: case Kind::PadOut: case Kind::PadStep: case Kind::PadFineStep:
     case Kind::ZoneTune: case Kind::ZoneLevel: // round 3 "instrument C": the pad's state holds its trims
         return pad_scope(ui, project);
     case Kind::ChopMode: case Kind::ChopAmount: case Kind::ChopStart: case Kind::ChopEnd: return of(S::Chop, ui);
@@ -92,6 +93,7 @@ UndoScope binding_scope(const Project& project, const UiState& ui, const Binding
     case Kind::MarksVelocity:
     case Kind::FollowAction: case Kind::FollowOther: case Kind::FollowAfter: case Kind::FollowChance: // roadmap P5: a pattern's follow action
     case Kind::PatternProgram: // a MIDI track's pattern's own program
+    case Kind::StockLength: case Kind::StockBars: case Kind::RtSwing: // the stock app's sequence length and RT Swing
         return pattern_scope(project, ui);
     default: return {};
     }
@@ -133,8 +135,8 @@ UndoScope press_scope(const Project& project, const UiState& ui, SurfaceButton b
     if (ui.seq_held) return {}; // the Sequence layer: launches and pages; a copy keeps its own edit (shell/seq_layer.cpp)
     if (!pad && ui.page == PageId::Song && !ui.shift && !ui.song_export && (button == B::Loop || button == B::NoteRepeat)) return of(S::Song, ui); // the brace, the clip's repeats
     if (!pad && (button == B::Loop || (button == B::Chop && ui.shift))) return pad_scope(ui, project);
-    if (!pad && button == B::Mute && !ui.shift && !ui.mute_latch && mixer_fx_lit(ui) && channel_chain(mixer_strip(ui)) >= 0)
-        return of(S::Chain, ui, unsigned(channel_chain(mixer_strip(ui)))); // the mixer's FX block: a tap switches the lit effect
+    if (const int door = fx_door_chain(project, ui); !pad && button == B::Mute && !ui.shift && !ui.mute_latch && !ui.fx_panel && door >= 0)
+        return of(S::Chain, ui, unsigned(door)); // a door to a chain ((b) step 6): a tap switches the effect in hand
     if (!pad && (button == B::KnobFx || button == B::Mute || button == B::NoteRepeat || button == B::PadBank || button == B::Play
                  || button == B::Stop || button == B::SeqRecord)) return {}; // modes and the transport, not edits
     switch (ui.page) {
@@ -153,6 +155,7 @@ UndoScope press_scope(const Project& project, const UiState& ui, SurfaceButton b
     case PageId::Edit: return of(S::Sound, ui);
     case PageId::Roll: case PageId::StepEdit: return pattern_scope(project, ui); // notes written, toggled, moved
     case PageId::Stage: { // a kit's TRIM: Shift + B1 Loop Lock and Shift + B2 Normalize, as on the old Trim
+        if (const int door = fx_door_chain(project, ui); door >= 0 && !pad) return of(S::Chain, ui, unsigned(door)); // FX: ERASE on the effect in hand
         const auto& t = project.tracks[ui.track % track_count];
         bool kit_page = stage_kit_page(stage_page_now(ui, t, stage_skip(project, ui, t)).kind) != PageId::Count;
         return kit_page && ui.shift && !pad ? pad_scope(ui, project) : UndoScope {};
@@ -184,7 +187,7 @@ std::string scope_name(const Project& project, const UiState& ui, const UndoScop
     case S::Song: return "Song";
     case S::Chop: return "Chop";
     case S::Tempo: return "Tempo";
-    case S::Pattern: return "T" + std::to_string(s.track + 1) + " P" + std::to_string(s.index + 1);
+    case S::Pattern: return "T" + std::to_string(s.track + 1) + " " + pattern_name(s.index);
     default: (void)project; return {};
     }
 }

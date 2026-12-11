@@ -44,12 +44,19 @@ not record.
 
 ## Record
 
-1. Select the pattern to record into. Its length is the length of the take:
-   set it on **Patterns** (**K1**).
+1. Select the pattern to record into. An empty pattern is **Free**: the take
+   sets its length (see [Free length](#free-length)). A pattern with a
+   length set on **Patterns** (**K1**), or with a take, records one pass of
+   that length. **INPUT** says which: **RECORDS A1 BAR BY BAR** or
+   **RECORDS A1 ONCE**.
 2. Press **SEQ RECORD**. The pattern's chip turns red: the track is armed.
-3. Press **PLAY**. After the count-in (when Count-In is on), one pass of the
-   pattern is recorded from its top. At the end of the pass recording stops,
-   **SEQ RECORD** turns off and the pattern plays on with its new take.
+   It shows **FREE** for an empty pattern, and **REPLACES** when the pattern
+   already has a take. On other pages the header shows a red **FREE**,
+   **1 PASS** or **REPLACES TAKE**.
+3. Press **PLAY**. After the count-in (when Count-In is on), the take starts
+   at the pattern's top. For one pass: at the end of the pass recording
+   stops, **SEQ RECORD** turns off and the pattern plays on with its new
+   take.
 
 ![Armed](../images/screens/stageaudioarmed.png)
 
@@ -63,6 +70,36 @@ not record.
 - Recording into a pattern that already has a take replaces it. Press
   **SHIFT** + **−** (Undo) to bring the old take back.
 
+### Free length
+
+An empty audio pattern grows while you record, as a pattern of notes does
+(see [Free length](sequencing.md#free-length)).
+
+1. Select an empty pattern and press **SEQ RECORD**, then **PLAY**. The take
+   starts at the pattern's top, and the pattern grows a bar at a time. The
+   frame shows the bars so far and **BAR 3**.
+2. Press **SEQ RECORD** again, or **STOP**. The pattern ends at the end of
+   the bar that is playing, and the take with it. A notice gives the
+   length: **A1 · 3 BARS**.
+
+![A Free take](../images/screens/stageaudiofree.png)
+
+- Pressed in the first eighth note of a bar, the pattern ends at the bar
+  line just passed. The take plays to that line; what was recorded after it
+  stays in the file, and **END** on **CLIP** brings it back.
+- When other tracks play patterns with notes, the pattern takes the length
+  of the longest of them, and records one pass of it.
+- A take with nothing recorded leaves the pattern Free. One undo removes the
+  take and makes the pattern Free again.
+
+### Record a Looper loop
+
+**COMMIT** on the Looper's sheet puts the loop into the pattern in hand of
+the selected audio track, as its take; the sheet names it: **TO 13 · A1**.
+The pattern takes the loop's length in whole bars, and the loop plays on.
+A loop cannot be committed while it records or overdubs. **SHIFT** + **−**
+(Undo) puts the pattern back as it was. See [Looper](looper.md).
+
 ## Edit the take
 
 **B1** (**CLIP**) edits the take of the pattern in hand. The take always
@@ -73,11 +110,13 @@ the recording it plays. Turn the encoder for fine steps.
 
 | Page | K1 | K2 | K3 |
 | --- | --- | --- | --- |
-| **CLIP** | **LEVEL** (−60 to +12 dB) | **START** | **END** |
+| **CLIP** | **START** | **END** | **LEVEL** (−60 to +12 dB) |
 | **FADES** (**B1** again) | **FADE IN** | **FADE OUT** | **REVERSE** |
 | **WARP** (**B1** a third time) | **WARP**: Off, Stretch or Repitch | **BPM** | **SEMI** (**SHIFT**: **FINE**) |
 
-**B3** opens **FX**, as on other tracks. The track's level, pan and sends are on the
+**B3** opens **FX**, as on other tracks: **−** / **+** move through the
+effects, the encoder push edits one, **MUTE** turns it off or on and **ERASE**
+removes it (see [Instrument and MIDI tracks](instrument-and-midi-tracks.md)). The track's level, pan and sends are on the
 [mixer](mixer-and-effects.md#the-mixer).
 
 ## Patterns and the Song

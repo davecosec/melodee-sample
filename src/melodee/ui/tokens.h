@@ -69,6 +69,7 @@ constexpr int knobs_y = 188, knobs_h = 52;
 namespace type {
 constexpr float floor = 11;
 constexpr float caps = 11, soft = 11, small = 11, body = 13, value = 22, title = 20, list = 15, bpm = 15;
+constexpr float hero = 28; // the one big word or number a picture is about: a preset's name, a chord, a plug-in value
 constexpr float caps_tracking = 0.06f; // letter spacing of capitals, in em
 }
 

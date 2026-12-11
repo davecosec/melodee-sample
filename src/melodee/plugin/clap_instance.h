@@ -37,7 +37,7 @@ struct clap_plugin_note_ports;
 struct clap_plugin_preset_load;
 struct clap_event_header;
 struct clap_output_events;
-struct melodee_screen;
+struct sample_screen;
 
 namespace melodee {
 
@@ -108,11 +108,12 @@ public:
     bool remotePagesChanged() const;
     // Its own screen (plugin/screen_source.h), when it offers one: the calls wait for no other main-thread call.
     bool hasScreen() const override { return screen != nullptr; }
-    bool screenDraw (const melodee_screen_frame& frame, bool& changed) override;
-    bool screenInput (const melodee_screen_input& input, bool& used) override;
+    bool screenDraw (const sample_screen_frame& frame, bool& changed) override;
+    bool screenInput (const sample_screen_input& input, bool& used) override;
     bool screenControls (std::array<int, 3>& indices) override;
     bool takeRedraw() override;
     uint32_t screenKeys() const override;
+    bool screenPads (std::array<uint32_t, 16>& out) const override;
     int getNumPrograms() override;                      // its presets (1 with none, as JUCE has it)
     int getCurrentProgram() override;                   // the one loaded here last (0 none yet)
     void setCurrentProgram (int) override;              // loads that preset, again if it is the one loaded
@@ -135,6 +136,7 @@ private:
                   bool clapNotes, bool midiNotes, double rate, int block);
     void readParameters();          // main thread, under `mainLock`
     void refreshValues();           // main thread, under `mainLock`: every cached value from the plug-in
+    bool refreshNames();            // main thread, under `mainLock`: every name from the plug-in; true if one changed
     double readTailSeconds() const; // CLAP permits this query on the main or audio thread
     void readLatency();             // main thread, under `mainLock`
     void stopProcessing();          // main thread, the audio thread no longer running it
@@ -148,7 +150,7 @@ private:
     const clap_plugin_latency* latency = nullptr;
     const clap_plugin_tail* tail = nullptr;
     const clap_plugin_preset_load* presetLoad = nullptr;
-    const melodee_screen* screen = nullptr;
+    const sample_screen* screen = nullptr;
     std::vector<Preset> presets;    // under `mainLock`
     int currentPreset = -1;         // under `mainLock`
     juce::File file;

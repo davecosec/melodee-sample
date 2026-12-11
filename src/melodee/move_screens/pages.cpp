@@ -48,7 +48,7 @@ PageDraw page_draw(PageId page) {
     case PageId::CardAccess: return draw_card_access;
     case PageId::AutoSample: return draw_auto_sample;
     case PageId::Stems: return draw_stems;
-    case PageId::About: return draw_about;
+    case PageId::System: return draw_about;
     default: return nullptr;
     }
 }

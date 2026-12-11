@@ -85,7 +85,7 @@ bool Console::home(uint32_t now) {
     const bool loading = shell.console(now, [](Context& c) {
         if (!c.ui.loading && !c.ui.menu && c.ui.ask == UiState::Ask::None && c.ui.page != PageId::StepEdit) {
             c.open(PageId::StepEdit);
-            c.ui.step_pads = true; // STEPS: the pads (A on the caret) are the bar's steps
+            c.ui.set_step_pads(true); // STEPS: the pads (A on the caret) are the bar's steps
         }
         return c.ui.loading;
     });

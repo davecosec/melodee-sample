@@ -18,12 +18,12 @@ const Named names[] {
     {"PATT", "Patterns"}, {"SONG", "Song"}, {"IN", "Input"}, {"FX", "Effects"}, {"SEND", "Sends"}, {"BUS", "Bus"},
     {"MSTR", "Master"}, {"PADS", "Pads"}, {"SMP", "Samples"}, {"TRIM", "Trim"}, {"CHOP", "Chop"}, {"REC", "Record"},
     {"PROJ", "Projects"}, {"TMPO", "Tempo"}, {"PAD", "Pad"}, {"PLAY", "Play"}, {"AMP", "Amp Env"}, {"FILT", "Filter"},
-    {"FLLW", "Follow"}, {"CLD", "Cloud"}, {"PNCH", "Punch"}, {"SETP", "Settings"}, {"ABT", "About"}, {"PFX", "Pad FX"},
+    {"FLLW", "Follow"}, {"CLD", "Cloud"}, {"PNCH", "Punch"}, {"SETP", "Settings"}, {"SYS", "System"}, {"PFX", "Pad FX"},
     {"TC", "Time Correct"}, {"STEP", "Steps"}, {"MIX", "Pad Mix"}, {"FILT", "Pad Filter"}, {"FENV", "Filter Env"},
     {"KFX", "Knob FX"}, {"COMP", "Compressor"}, {"FLEX", "Flex Beat"}, {"FADR", "Fader"}, {"MIDI", "MIDI Config"},
     {"CARD", "Card Access"}, {"TRKS", "Tracks"}, {"LPR", "Looper"}, {"PLUG", "Plug-ins"}, {"PRST", "Presets"},
     {"LAYR", "Layers"}, {"MOD", "Modulators"}, {"PRNT", "Print"}, {"SCNE", "Scenes"}, {"AUTO", "Auto Sample"},
-    {"STEM", "Stems"}, {"MIX", "Mixer"}, {"PROJ", "Set Overview"}, {"WORK", "Workflow"},
+    {"STEM", "Stems"}, {"MIX", "Mixer"}, {"PROJ", "Set Overview"}, {"WORK", "Workflow"}, {"USB", "USB Device"},
 };
 static_assert(sizeof(names) / sizeof(names[0]) == size_t(PageId::Count), "a name for every page");
 
@@ -67,8 +67,8 @@ std::string pad_label(unsigned pad) {
     return label;
 }
 
-std::string pad_name(const Snapshot& s, unsigned pad) {
-    const auto name = melodee::pad_name(s, pad % sampler_pads, false);
+std::string kit_pad_name(const Snapshot& s, unsigned pad) {
+    const auto name = melodee::pad_name(s, pad % sampler_pads);
     return name.isEmpty() ? pad_label(pad) : pad_label(pad) + " " + name.toStdString();
 }
 

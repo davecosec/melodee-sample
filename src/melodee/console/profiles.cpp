@@ -50,7 +50,7 @@ PageFacts page_facts(Shell& shell, uint32_t now) {
         f.sheet = ui.ask != UiState::Ask::None || ui.menu || ui.name.open() || ui.exit_open || ui.history || ui.colour_sheet || ui.levels_sheet;
         f.page_sheet = ui.sheet_open;
         f.name = ui.name.open() && ui.ask == UiState::Ask::None && !ui.menu;
-        f.steps = ui.step_pads;
+        f.steps = ui.step_pads();
         f.sounds = ui.sounds_step >= 0;
         f.kit = c.track().engine == EngineKind::Sampler;
         f.lane = steps_lane(c.track());
@@ -176,7 +176,7 @@ bool Console::name_key(GamepadKey k, bool down, uint32_t now) {
         shell.console(now, [&](Context& c) {
             auto& name = c.ui.name;
             const char ch = name.lower && !name.caps_only ? NameEntry::lower_of(key) : key;
-            if (!name.insert(ch)) c.notice(name.length >= name.limit ? "The name is full" : "Not in a name");
+            if (!name.insert(ch)) c.notice(ui::Icon::Ban, name.length >= name.limit ? "Name full" : "Not naming");
             name.last_pad = -1;
         });
         return true;
@@ -217,7 +217,7 @@ bool Console::list_key(GamepadKey k, bool down, uint32_t now) {
                 const auto files = c.library->files();
                 if (c.ui.files_cursor >= files.size()) return;
                 const auto& file = files[c.ui.files_cursor];
-                if (file.folder || file.list || file.bank || file.midi || file.kit || file.expansion) { c.notice("Hear: a sound file"); return; }
+                if (file.folder || file.list || file.bank || file.midi || file.kit || file.expansion) { c.notice(ui::Icon::Ban, "Not audio"); return; }
                 c.stop_preview();
                 c.library->preview(file.path);
             });
@@ -278,13 +278,13 @@ void Console::step_lane(int way, uint32_t now) {
                     t.last_pad = uint8_t(n);
                     t.last_note = uint8_t(sampler_first_note + unsigned(n));
                     t.bank = uint8_t(unsigned(n) / 16 % sampler_banks);
-                    c.notice(key_label(t, int(t.last_note)) + " lane");
+                    c.notice(ui::Icon::Note, notice_name(key_label(t, int(t.last_note))) + " lane");
                     return;
                 }
             return;
         }
         t.last_note = uint8_t(scale_next(c.project, int(t.last_note), way)); // a synth: the note its steps write
-        c.notice(key_label(t, int(t.last_note)));
+        c.notice(ui::Icon::Note, notice_name(key_label(t, int(t.last_note))));
     });
 }
 
@@ -301,7 +301,7 @@ bool Console::step_edit_key(GamepadKey k, bool down, uint32_t now) {
                 const auto& p = c.pattern();
                 const unsigned st = edit_caret(c.ui, p);
                 if (in_spare(c.ui, p) || p.step(st).empty() || (f.lane >= 0 && !step_velocity(p, st, f.lane))) {
-                    c.notice("Nothing to copy on step " + std::to_string(st + 1));
+                    c.notice(ui::Icon::Ban, "Step " + std::to_string(st + 1) + " empty");
                     return false;
                 }
                 clip_step = p.step(st);
@@ -310,7 +310,7 @@ bool Console::step_edit_key(GamepadKey k, bool down, uint32_t now) {
                     clip_step = Step {};
                     clip_step.notes[0] = {uint8_t(f.lane), uint8_t(step_velocity(p, st, f.lane))};
                 }
-                c.notice("Step " + std::to_string(st + 1) + " copied");
+                c.notice(ui::Icon::Copy, "Step " + std::to_string(st + 1) + " copied");
                 return true;
             });
             return true;
@@ -329,7 +329,7 @@ bool Console::step_edit_key(GamepadKey k, bool down, uint32_t now) {
                     }
                 });
                 c.sync_pattern(c.ui.track, c.track().pattern);
-                c.notice("Pasted on step " + std::to_string(st + 1));
+                c.notice(ui::Icon::Copy, "Step " + std::to_string(st + 1) + " pasted");
             });
             return true;
         }
@@ -350,7 +350,7 @@ bool Console::step_edit_key(GamepadKey k, bool down, uint32_t now) {
                 else clear_lane(c.pattern(), st, f.lane);
             });
             c.sync_pattern(c.ui.track, c.track().pattern);
-            c.notice("Step " + std::to_string(st + 1) + " cleared");
+            c.notice(ui::Icon::Trash, "Step " + std::to_string(st + 1) + " cleared");
         });
         return true;
     }
@@ -405,7 +405,7 @@ bool Console::roll_key(GamepadKey k, bool down, uint32_t now) {
         if (!down || state.select) return !down; // Select + A: copy (generic)
         if (f.focus) { tap(int(B::WheelPush), now); return true; } // a note there: its sheet
         shell.console(now, [](Context& c) { // none: one written there, NEW NOTE long
-            if (!c.track().used()) { c.notice("An empty track: Stage first"); return; }
+            if (!c.track().used()) { c.notice(ui::Icon::Ban, "Empty track"); return; }
             roll_write(c, int(c.ui.roll_key), hear_velocity);
         });
         return true;

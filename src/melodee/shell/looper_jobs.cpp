@@ -19,16 +19,16 @@ using Type = Command::Type;
 namespace {
 std::string loop_name(unsigned loop) { return "L" + std::to_string(loop % loop_tracks + 1); }
 
-// What the audio thread refused, said once.
+// What the audio thread refused, said once, after the loop's name ("L1 · too long"): two words at most.
 const char* refusal(looper::Error e) {
     switch (e) {
-    case looper::Error::NoMemory: return "memory still coming";
-    case looper::Error::Locked: return "not while it records";
-    case looper::Error::TooLong: return "too long at this tempo";
-    case looper::Error::Tempo: return "cannot fit this tempo";
-    case looper::Error::Busy: return "busy, try again";
-    case looper::Error::Growing: return "making memory, press again";
-    case looper::Error::NoRoom: return "not enough memory for it";
+    case looper::Error::NoMemory: return "memory loading"; // the Looper's memory still coming
+    case looper::Error::Locked: return "not now";          // not in the state the loop is in (recording, nothing to undo)
+    case looper::Error::TooLong: return "too long";        // at this tempo
+    case looper::Error::Tempo: return "wrong tempo";       // the loop cannot fit this tempo
+    case looper::Error::Busy: return "busy";
+    case looper::Error::Growing: return "press again";     // longer memory being made
+    case looper::Error::NoRoom: return "memory full";      // not enough memory for it
     default: return "";
     }
 }
@@ -63,14 +63,14 @@ void looper_do(Context& c, Do what, unsigned loop, int value, uint32_t position)
     switch (what) {
     case Do::Enable: lp.on = value != 0; break;
     case Do::Length:
-        if (view.state != Looper::State::Empty && view.state != Looper::State::Armed) { c.notice(loop_name(loop) + ": length before a take"); return; }
+        if (view.state != Looper::State::Empty && view.state != Looper::State::Armed) { c.notice(ui::Icon::Ban, "Length before take"); return; }
         lp.loops[loop].bars = uint8_t(std::clamp(value, 0, int(looper::longest_bars)));
         break;
     case Do::Feedback: lp.loops[loop].feedback = uint8_t(std::clamp(value, 0, 100)); break;
     case Do::Source:
-        if (taking) { c.notice(loop_name(loop) + ": source between takes"); return; }
+        if (taking) { c.notice(ui::Icon::Ban, "Not in take"); return; } // between takes
         if (value < 0 || value >= int(looper::source_count)) return;
-        if (loop_source_clashes(lp, loop, uint8_t(value))) { c.notice("Mic and Rear share one input: one at a time"); return; }
+        if (loop_source_clashes(lp, loop, uint8_t(value))) { c.notice(ui::Icon::Mic, "Input in use"); return; } // Mic and Rear share one input
         lp.loops[loop].source = uint8_t(value);
         break;
     case Do::Quantize: lp.quantize = uint8_t(std::clamp(value, 0, int(looper::Quantize::Count) - 1)); break;
@@ -78,7 +78,7 @@ void looper_do(Context& c, Do what, unsigned loop, int value, uint32_t position)
     case Do::Transport: lp.transport = uint8_t(std::clamp(value, 0, int(looper::Transport::Count) - 1)); break;
     case Do::Clear: lp.loops[loop].frames = 0; break; // nothing kept for the file any more
     default:
-        if (!lp.on) { c.notice("Looper off: B3 turns it on"); return; }
+        if (!lp.on) { c.notice(ui::Icon::Ban, "Looper off"); return; }
         break;
     }
     Command cmd {Type::Looper, uint8_t(loop), 0, uint16_t(what), int16_t(value)};
@@ -90,7 +90,7 @@ void set_looper(Context& c, bool on) {
     looper_do(c, Do::Enable, 0, on);
     if (!on) for (auto& l : c.project.looper.loops) l.frames = 0;
     if (!on) c.ui.loop_sheet = false; // nothing left for it to be about
-    c.notice(on ? "Looper on" : "Looper off");
+    c.notice(ui::Icon::Loop, on ? "Looper on" : "Looper off");
 }
 
 void set_loop_mix(Context& c, unsigned loop, Binding::Kind kind, int value) {
@@ -123,7 +123,7 @@ static void grip_loop(Context& c) { c.ui.loop_grip = true; }
 
 // Shift + Loop's printed job, whether Shift is still down or not: the last pad reversed.
 static void reverse_last_pad(Context& c) {
-    if (c.track().engine != EngineKind::Sampler) c.notice("Loop: a kit pad's");
+    if (c.track().engine != EngineKind::Sampler) c.notice(ui::Icon::Ban, "Kit tracks only");
     else c.toggle_reverse();
 }
 
@@ -138,7 +138,7 @@ static void loop_to_shift(Context& c) {
 static void loop_tap(Context& c) {
     if (c.ui.loop_on_song) song_loop(c);
     else if (c.track().engine == EngineKind::Sampler && c.pad().used()) loop_button(c);
-    else c.notice("Loop: a kit pad's");
+    else c.notice(ui::Icon::Ban, "Kit tracks only");
 }
 
 void loop_press(Context& c, bool pressed) {
@@ -160,7 +160,7 @@ void loop_press(Context& c, bool pressed) {
         return;
     }
     ui.loop_down = c.now; ui.loop_held = true; ui.loop_grip = false;
-    ui.loop_on_song = ui.page == PageId::Song && !ui.song_export;
+    ui.loop_on_song = ui.page == PageId::Song && !ui.song_export && !stock_song();
 }
 
 bool loop_held_pad(Context& c, unsigned pad, bool down) {
@@ -175,7 +175,7 @@ void loop_grid_pad(Context& c, unsigned pad, bool down) {
     auto& ui = c.ui;
     unsigned column = pad % 4, row = pad / 4 % 4; // row 0 is the bottom one (pads 1-4)
     if (!down) { if (row == 0 && ui.loop_clear == int(column)) ui.loop_clear = -1; return; }
-    if (!c.project.looper.on) { c.notice(ui.page == PageId::Looper ? "Looper off: B3 turns it on" : "Looper off: Shift + hold Loop"); return; }
+    if (!c.project.looper.on) { c.notice(ui::Icon::Ban, "Looper off"); return; }
     ui.loop = uint8_t(column);
     switch (row) {
     case 3: looper_do(c, Do::Primary, column); break;
@@ -206,7 +206,7 @@ void loop_sheet_key(Context& c, unsigned key) {
     case LoopJob::Commit: case LoopJob::CommitNote: commit_loop(c, loop, job == LoopJob::CommitNote); return; // says why when it cannot
     default: break;
     }
-    if (!loop_job_can(job, v, commit_pad(c.track()) >= 0)) return; // dim on the sheet: nothing to do
+    if (!loop_job_can(job, v, commit_to(c.track(), !c.takes_folder().empty()))) return; // dim on the sheet: nothing to do
     if (job == LoopJob::Toggle) looper_do(c, Do::Toggle, loop);              // on the boundary; again cancels
     else if (job == LoopJob::Clear) ask(c, UiState::Ask::ClearLoop, int(loop));
     else if (job == LoopJob::Now) looper_do(c, loop_going(v) ? Do::Halt : Do::Now, loop); // a take closes on its whole bars
@@ -228,21 +228,21 @@ void looper_tick(Context& c, uint32_t now) {
     // Loop held: the pads are the loop grid (they were from the press), and its release does nothing.
     if (loop_grid_held(ui) && !ui.loop_grip && now - ui.loop_down >= loop_hold_ms) {
         grip_loop(c);
-        if (!c.project.looper.on) c.notice("Looper off: Shift + hold Loop"); // on, the lit grid says it
+        if (!c.project.looper.on) c.notice(ui::Icon::Ban, "Looper off"); // on, the lit grid says it
     }
     // A clear pad held long enough.
     if (ui.loop_clear >= 0 && now - ui.loop_clear_at >= loop_clear_ms) {
         unsigned loop = unsigned(ui.loop_clear);
         ui.loop_clear = -1;
         looper_do(c, Do::Clear, loop);
-        c.notice("L" + std::to_string(loop + 1) + " cleared");
+        c.notice(ui::Icon::Trash, "L" + std::to_string(loop + 1) + " cleared");
     }
     // What the audio thread refused, said once.
     for (unsigned n = 0; n < loop_tracks; ++n) {
         auto v = looper.view(n);
         if (v.errors != c.loop_errors[n]) {
             c.loop_errors[n] = v.errors;
-            if (*refusal(v.error)) c.notice("L" + std::to_string(n + 1) + ": " + refusal(v.error));
+            if (*refusal(v.error)) c.notice(ui::Icon::Ban, "L" + std::to_string(n + 1) + " \xc2\xb7 " + refusal(v.error));
         }
     }
     // The metronome's Rec setting clicks while a loop records or overdubs, and for one armed while stopped.

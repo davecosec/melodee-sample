@@ -64,15 +64,15 @@ bool samples_erase(Context& c) {
     if (list_folder(c.library->folder())) { c.library->unlist(file.path); return true; } // in a list: off it, the file kept
     const std::string card = c.library->card(), samples = samples_folder(card); // <card>/Melodee/Samples
     const std::string name = fs::path(file.path).filename().string();
-    if (part_of_file(file.path)) { c.notice("Delete: its file, not a preset of it"); return true; }
-    if (card.empty() || !within(file.path, card) || file.path == card) { c.notice("Delete: files on the card only"); return true; }
-    if (fs::path(file.path).parent_path().string() == card) { c.notice("Delete: not the card's own folders"); return true; }
+    if (part_of_file(file.path)) { c.notice(ui::Icon::Ban, "Part of file"); return true; }
+    if (card.empty() || !within(file.path, card) || file.path == card) { c.notice(ui::Icon::Ban, "Card files only"); return true; }
+    if (fs::path(file.path).parent_path().string() == card) { c.notice(ui::Icon::Ban, "Card top folder"); return true; }
     // In Melodee's folder only what is in its Samples folder: the samples are the user's, the rest Melodee's.
     if (within(file.path, (fs::path(card) / "Melodee").string()) && (!within(file.path, samples) || file.path == samples)) {
-        c.notice("Delete: not in Melodee's folder");
+        c.notice(ui::Icon::Ban, "Melodee folder");
         return true;
     }
-    if (sample_in_use(c, file.path)) { c.notice("In use by this project"); return true; }
+    if (sample_in_use(c, file.path)) { c.notice(ui::Icon::Ban, "In use"); return true; }
     const bool program = !file.folder && !owned_folder(file.path).empty();
     ask_delete(c, file.path, name, file.folder && !file.presets ? DeleteWhat::Folder : program ? DeleteWhat::Program : DeleteWhat::File);
     return true;
@@ -83,9 +83,9 @@ bool plugins_erase(Context& c) {
     const auto view = c.plugins->view();
     if (view.files.empty()) return false;
     const auto& file = view.files[std::min<size_t>(c.ui.plugins_cursor, view.files.size() - 1)];
-    if (view.root.empty() || !within(file.path, view.root) || file.path == view.root) { c.notice("Delete: plug-ins on the card only"); return true; }
-    if (file.path == view.folder) { c.notice("Delete: its bundle, not one plug-in of it"); return true; } // a bundle's plug-ins, listed
-    if (plugin_in_use(c, file.path)) { c.notice("In use by this project"); return true; }
+    if (view.root.empty() || !within(file.path, view.root) || file.path == view.root) { c.notice(ui::Icon::Ban, "Card plug-ins only"); return true; }
+    if (file.path == view.folder) { c.notice(ui::Icon::Ban, "Part of bundle"); return true; } // a bundle's plug-ins, listed
+    if (plugin_in_use(c, file.path)) { c.notice(ui::Icon::Ban, "In use"); return true; }
     ask_delete(c, file.path, file.name.empty() ? fs::path(file.path).filename().string() : file.name,
                file.folder ? DeleteWhat::PluginFolder : DeleteWhat::Plugin);
     return true;
@@ -96,7 +96,7 @@ void delete_asked(Context& c) {
     const auto what = DeleteWhat(c.ui.ask_target);
     const bool plugin = what == DeleteWhat::Plugin || what == DeleteWhat::PluginFolder;
     // Asked again here: the project may have taken it up since the question.
-    if (plugin ? plugin_in_use(c, c.delete_path) : sample_in_use(c, c.delete_path)) { c.notice("In use by this project"); c.delete_path.clear(); return; }
+    if (plugin ? plugin_in_use(c, c.delete_path) : sample_in_use(c, c.delete_path)) { c.notice(ui::Icon::Ban, "In use"); c.delete_path.clear(); return; }
     if (!plugin) { c.stop_preview(); c.library->preview({}); } // what was heard of it stops
     c.library->remove(c.delete_path);
     c.delete_path.clear();

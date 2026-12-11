@@ -279,7 +279,7 @@ bool MoveLayer::more_job(Job job, const Use& u, const Where& w, uint32_t now) {
             auto& sheet = c.ui.print_sheet;
             const unsigned p = (c.ui.pattern_bank / 2u * 2u * pattern_pads + logical_pad(uint8_t(u.index), pad_layout())) % pattern_count; // the bank of 32 in view
             if (sheet.printing) return;
-            if (c.patterns.at[sheet.track % track_count][p].empty()) { c.notice("Pattern " + std::to_string(p + 1) + " is empty"); return; }
+            if (c.patterns.at[sheet.track % track_count][p].empty()) { c.notice(ui::Icon::Ban, "Pattern " + std::to_string(p + 1) + " empty"); return; }
             sheet.pick(p, !sheet.picked(p));
         });
         return true;
@@ -327,7 +327,7 @@ bool MoveLayer::more_job(Job job, const Use& u, const Where& w, uint32_t now) {
             bool alone = !t.pad_muted(kit);
             for (unsigned n = 0; n < sampler_pads && alone; ++n) if (n != kit && t.pads[n].used() && !t.pad_muted(n)) alone = false;
             for (unsigned n = 0; n < sampler_pads; ++n) if (t.pads[n].used()) set_pad_mute(c, c.ui.track, n, alone ? false : n != kit);
-            c.notice(alone ? "Solo off" : "Solo");
+            c.notice(ui::Icon::Speaker, alone ? "Solo off" : "Solo");
         });
         return true;
     case J::QuantizePad: // Shift + Step 16 held + a pad: Time Correct on that pad's notes

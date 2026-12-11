@@ -141,7 +141,7 @@ void draw_step_edit(Screen& s, const Snapshot& snap) {
     if (knob_view(s, snap, "STEP")) return;
     unsigned count = 0;
     const std::string notes = step_notes(snap, caret * q, (caret + 1) * q, count);
-    title(s, notes.empty() ? "Rest" : notes, snap.ui.step_pads ? "STEPS" : "PLAY");
+    title(s, notes.empty() ? "Rest" : notes, snap.ui.step_pads() ? "STEPS" : "PLAY");
     step_row(s, snap, body_x + 2, 11, 96, 7, caret / 16, int(caret % 16));
     cells(s, body_x, 20, body_w, 34, knob_cells(snap));
     detail(s, track_name(snap, snap.ui.track), "P" + number(snap.track().pattern % pattern_count + 1));

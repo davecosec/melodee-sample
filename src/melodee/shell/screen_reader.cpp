@@ -72,7 +72,7 @@ std::string ScreenReader::page_name(PageId page) {
     case PageId::CloudPage: return "Cloud";
     case PageId::Punch: return "Pad FX";
     case PageId::SettingsPage: return "Setup";
-    case PageId::About: return "About";
+    case PageId::System: return "System";
     case PageId::PadFx: return "Pad effects";
     case PageId::TimeCorrect: return "Quantize";
     case PageId::StepEdit: return "Step edit";

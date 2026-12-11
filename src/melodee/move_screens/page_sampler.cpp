@@ -216,10 +216,10 @@ void draw_pads(Screen& s, const Snapshot& snap) {
         if (on) s.fill(x, y, cw, ch);
         else if (used) s.frame(x, y, cw, ch);
         if (!used) { s.set(x + cw / 2, y + ch / 2, !on); continue; }
-        const std::string name = name_case(melodee::pad_name(snap, kit, true)).toStdString();
+        const std::string name = name_case(melodee::pad_name(snap, kit)).toStdString();
         s.name(x + 1, y + 3, cw - 2, name.empty() ? pad_label(kit) : name, Align::Centre, !on, Face::Narrow);
     }
-    detail(s, pad_name(snap, t.last_pad), "");
+    detail(s, kit_pad_name(snap, t.last_pad), "");
 }
 
 // Sequences (Scenes): the sequences of the bank, each its name and tempo, the one playing marked, the one in hand lit.

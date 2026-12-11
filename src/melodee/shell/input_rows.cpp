@@ -38,21 +38,21 @@ const char* input_row_name(unsigned row) {
 void input_row_turn(Context& c, int delta) {
     auto& ui = c.ui;
     if (ui.input_turning) {
-        const Binding b = card_of(c, kind_of(ui.input_row));
+        const Binding b = card_of(c, kind_of(ui.record_row));
         if (b.bound()) c.apply(b, std::clamp(b.value + delta, b.min, b.max));
         return;
     }
-    ui.input_row = uint8_t(std::clamp(int(ui.input_row) + delta, 0, int(input_row_count) - 1));
+    ui.record_row = uint8_t(std::clamp(int(ui.record_row) + delta, 0, int(input_row_count) - 1));
 }
 
 void input_row_push(Context& c) {
     auto& ui = c.ui;
     if (c.host_recording()) { ui.input_turning = false; c.record_press(); return; } // a take armed or running: ended
-    switch (ui.input_row % input_row_count) {
+    switch (ui.record_row % input_row_count) {
     case input_monitor: c.cycle_monitor(); return;
     case input_gain: case input_start: ui.input_turning = !ui.input_turning; return; // then the wheel turns it
     default: {
-        const Binding b = card_of(c, kind_of(ui.input_row));
+        const Binding b = card_of(c, kind_of(ui.record_row));
         if (b.bound()) c.apply(b, b.value >= b.max ? b.min : b.value + 1); // the next source, the next length, round
         return;
     }

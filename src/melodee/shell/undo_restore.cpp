@@ -4,6 +4,8 @@
 // shell/undo_scope.h): taking a scope's state, keeping what changed, and
 // restoring it with the commands the audio thread needs.
 #include "melodee/shell/mod_jobs.h"
+#include "melodee/engine/pad_fx_info.h"
+#include "melodee/shell/app_profile.h"
 #include "melodee/shell/undo_scope.h"
 #include "melodee/shell/context.h"
 #include "melodee/shell/zoom_view.h"
@@ -171,13 +173,31 @@ void Context::restore_master(const MasterState& m) {
     }
     if (k.bypass != m.knob_bypass) { k.bypass = m.knob_bypass; send_knob_state(); }
     if (k.pads != m.knob_pads) { k.pads = m.knob_pads; send_knob_targets(); }
-    const auto& c = m.compressor;
-    set_compressor(0, c.on); set_compressor(1, c.color); set_compressor(2, c.attack); set_compressor(3, c.release);
-    set_compressor(4, c.amount); set_compressor(5, c.boost); set_compressor(6, c.sidechain); set_compressor(7, c.key);
-    set_compressor(8, c.key_pad == MasterComp::whole_kit ? -1 : c.key_pad);
+    if (stock_comp()) { // the stock app's Compressor: its values as they were
+        for (unsigned k = 0; k < 6; ++k)
+            if (project.stock_comp.values[k] != m.stock_comp.values[k]) set_stock_comp(k, m.stock_comp.values[k]);
+    } else {
+        const auto& c = m.compressor;
+        set_compressor(0, c.on); set_compressor(1, c.color); set_compressor(2, c.attack); set_compressor(3, c.release);
+        set_compressor(4, c.amount); set_compressor(5, c.boost); set_compressor(6, c.sidechain); set_compressor(7, c.key);
+        set_compressor(8, c.key_pad == MasterComp::whole_kit ? -1 : c.key_pad);
+    }
     for (unsigned n = 0; n < 16; ++n)
         for (unsigned q = 0; q < 3; ++q)
-            if (project.pad_fx_params[n][q] != m.pad_fx[n][q]) set_pad_fx_param(n, q, m.pad_fx[n][q]);
+            if (stock_pad_fx()) { // the stock app's values as they were, and Melodee's from them
+                if (project.stock_pad_fx.values[n][q] == m.stock_pad_fx.values[n][q]) continue;
+                project.stock_pad_fx.values[n][q] = m.stock_pad_fx.values[n][q];
+                project.pad_fx_params[n][q] = stock_pad_fx_value(n, q, m.stock_pad_fx.values[n][q]);
+                send({Type::PunchParam, 0, uint8_t(q), uint16_t(n), project.pad_fx_params[n][q]});
+                send_stock_pad_fx(n, q);
+                dirty = true;
+            } else if (project.pad_fx_params[n][q] != m.pad_fx[n][q]) set_pad_fx_param(n, q, m.pad_fx[n][q]);
+    if (stock_knob_fx() && !(project.stock_knob == m.stock_knob)) { // the stock app's Knob FX insert as it was
+        project.stock_knob = m.stock_knob;
+        stock_vst_plugin(false); // a VST2 effect's plug-in again where another has been picked since
+        send_stock_knob();
+        dirty = true;
+    }
     set_flex(1, m.flex.mode); set_flex(2, m.flex.mix); set_flex(3, m.flex.quantize);
     if (project.punch_depth != m.punch_depth) {
         project.punch_depth = m.punch_depth;
@@ -192,6 +212,7 @@ void Context::restore_chain(unsigned n, const Chain& value) {
 }
 
 void Context::restore_chop(const ChopState& c) {
+    chop_dropped = no_sample; // an undo or redo of Chop's slices: kept as they come back
     ui.slices = c.slices; ui.chop_hand = c.hand; ui.chop_mode = ChopMode(c.mode); ui.chop_slice = c.slice; ui.chop_amount = c.amount;
     ui.chop_sample = c.sample; ui.chop_from = c.from; ui.chop_to = c.to;
     ui.chop_take_at = 0; ui.chop_more = false;

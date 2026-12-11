@@ -25,7 +25,7 @@ struct SoftKeys {
     std::array<uint8_t, 3> dots {}, dot_at {};
     // Any glyph before a label (a key's icon wins), and toggles: a key in `toggles` (a bit each, as `lit`)
     // names a thing that is on or off and carries an LED after its label, lit while its `lit` bit is set,
-    // instead of ON / OFF words. A toggle gets no bar at the top.
+    // instead of ON / OFF words. A toggle gets no bar at the top, unless it is the page's own key.
     std::array<Icon, 3> glyphs {};
     std::array<Icon, 3> after {};       // a glyph after a label: the chain next along, "SENDS >"
     uint8_t toggles = 0;
@@ -51,6 +51,9 @@ struct HeaderItem {
     Glyph glyph = Glyph::Led;          // Sign: which, in `colour`
     Icon icon = Icon::None;            // Pill, Chip: a glyph before the text (or alone)
     bool spare = false;                // a page's item that is left out when a long name leaves it no room
+    juce::String shorter {};           // Pill: what it says when the row is still too long with the spare ones out
+    juce::String then {};              // Chip: a second part beside it, a play glyph and this on `then_colour`
+    juce::Colour then_colour {};       // (the editors' pattern and the one heard while a launch waits, step 10)
 };
 inline HeaderItem pill(juce::String text, juce::Colour c = colour::mid) { return {HeaderItem::Kind::Pill, text, c, 0, {}}; }
 inline HeaderItem chip(juce::String text, juce::Colour c) { return {HeaderItem::Kind::Chip, text, c, 0, {}}; }
@@ -66,6 +69,8 @@ inline HeaderItem track_tag(int track, juce::String engine, juce::String name, j
 // triangle, a stop square, the red dot while recording, a red ring while
 // armed), tempo, at most two state chips, and on the right the track, which
 // gives up its engine name, then its sound name, but never its number.
+// Nothing is cut: a row that still does not fit is reported to the preview's
+// text audit (a notice is a glyph and one to three words: shell/notice.h).
 struct Header {
     bool playing = false, recording = false, armed = false;
     juce::String bpm = "120";

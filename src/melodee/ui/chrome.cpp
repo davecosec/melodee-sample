@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 #include "melodee/ui/chrome.h"
+#include "melodee/ui/app_look.h"
 #include <algorithm>
 
 namespace melodee::ui {
@@ -41,13 +42,22 @@ float item(Paint& p, const HeaderItem& it, float x, bool measure_only) {
         float tw = it.text.isEmpty() ? 0 : p.width(it.text, style);
         float gw = glyph ? 10 + (tw > 0 ? 3 : 0) : 0;
         float w = gw + tw + 8;
+        // A chip's second part, 2 px after it: a play glyph and its text on its own fill.
+        const bool then = it.kind == Kind::Chip && it.then.isNotEmpty();
+        const float tw2 = then ? p.width(it.then, style) : 0, w2 = then ? 10 + 3 + tw2 + 8 : 0;
         if (!measure_only) {
             p.fill(x, top, w, item_h, it.kind == Kind::Pill ? colour::surf : it.colour, 3);
             if (glyph && it.icon == Icon::DeepSnow && it.kind == Kind::Chip) deep_snow(p, x + 4, header_mid - 5, 10, colour::bg, it.colour, 1.5f); // on the chip's fill
             else if (glyph) icon(p, it.icon, x + 4, header_mid - 5, 10, style.colour, 1.5f);
             if (tw > 0) p.text(it.text, x + 4 + gw, top, tw + 1, item_h, style);
+            if (then) {
+                const float x2 = x + w + 2;
+                p.fill(x2, top, w2, item_h, it.then_colour, 3);
+                icon(p, Icon::Play, x2 + 4, header_mid - 5, 10, style.colour, 1.5f);
+                p.text(it.then, x2 + 4 + 13, top, tw2 + 1, item_h, style);
+            }
         }
-        return w;
+        return then ? w + 2 + w2 : w;
     }
     case Kind::Text: {
         auto style = plain(it.colour, type::body, Weight::Medium);
@@ -86,17 +96,19 @@ void soft_keys(Paint& p, const SoftKeys& keys) {
         for (size_t k = 0; k < 3; ++k) seen->back[k] = keys.icons[k] == KeyIcon::Back;
         seen->active = keys.active; seen->dots = keys.dots; seen->dot_at = keys.dot_at; seen->toggles = keys.toggles;
     }
+    if (const auto own = app_look().soft_keys) { own(p, keys); return; } // an app's own row (ui/app_look.h)
     float column = zone::width / 3.0f;
-    // One baseline for the row: when any key has page dots, every label sits up to leave them room.
-    bool dotted = false;
-    for (auto d : keys.dots) dotted = dotted || d > 1;
-    float label_y = dotted ? zone::soft_y - 3.0f : float(zone::soft_y), mid = label_y + zone::soft_h / 2.0f;
+    // One baseline on every page: labels sit up to leave the page dots room, dots or none, so moving between a page
+    // with dots and one without moves no label (issue 120).
+    float label_y = zone::soft_y - 3.0f, mid = label_y + zone::soft_h / 2.0f;
     for (int n = 0; n < 3; ++n) {
         size_t k = size_t(n);
         bool toggle = (keys.toggles >> n) & 1, lit = (keys.lit >> n) & 1;
         bool on = n == keys.active || lit;
         float x = n * column, cx = x + column / 2;
-        if (on && !toggle) p.fill(cx - 15, -2, 30, 4, keys.accent, 1.5f); // drawn from above the edge: only the lower corners show
+        // The page's own key, or a lit key that is no toggle: a bar drawn from above the edge (only the lower corners
+        // show). A toggle that is the page's own key (Stage's FOLLOW, ARP) has both, its bar and its LED.
+        if (n == keys.active || (lit && !toggle)) p.fill(cx - 15, -2, 30, 4, keys.accent, 1.5f);
         const auto& text = keys.labels[k];
         auto tint = keys.tints[k];
         auto style = caps_text(!tint.isTransparent() ? tint : on ? colour::text : colour::mid, type::soft);
@@ -127,26 +139,16 @@ void soft_keys(Paint& p, const SoftKeys& keys) {
 }
 
 void header(Paint& p, const Header& h) {
-    float x = zone::pad;
-    // Transport: the red dot while recording (no word), a red ring while armed, a play triangle, a stop square.
-    if (h.recording) {
-        p.circle(x + 4, header_mid, 3.6f, colour::rec);
-    } else if (h.armed) {
-        p.g.setColour(colour::rec);
-        p.g.drawEllipse(x + 0.6f, header_mid - 3.4f, 6.8f, 6.8f, 1.5f);
-    } else if (h.playing) {
-        juce::Path tri;
-        tri.addTriangle(x + 1, header_mid - 3.75f, x + 1, header_mid + 3.75f, x + 7.5f, header_mid);
-        p.g.setColour(colour::text); p.g.fillPath(tri);
-    } else {
-        p.fill(x + 1, header_mid - 3, 6, 6, colour::mid, 1);
-    }
-    x += 13;
-    x += p.text(h.bpm, x, zone::header_y, 50, zone::header_h, plain(colour::text, type::bpm, Weight::Medium)) + 5;
+    if (const auto own = app_look().header) { own(p, h); return; } // an app's own row (ui/app_look.h)
+    auto tempo = plain(colour::text, type::bpm, Weight::Medium);
     // Two chips at most: the state chips come first (header_of), a page's own after them.
     std::vector<HeaderItem> left(h.left.begin(), h.left.begin() + std::min<size_t>(h.left.size(), 2));
-    float left_end = x;
-    for (const auto& it : left) left_end += item(p, it, 0, true) + 4;
+    float start = zone::pad + 13 + p.width(h.bpm, tempo) + 5; // the chips start after the transport sign and the tempo
+    auto left_width = [&] {
+        float total = 0;
+        for (const auto& it : left) total += item(p, it, 0, true) + 4;
+        return total;
+    };
     auto right_items = h.right;
     auto right_width = [&] {
         float total = 0;
@@ -154,19 +156,42 @@ void header(Paint& p, const Header& h) {
         return total > 0 ? total - 4 : 0;
     };
     float right = zone::width - zone::pad, total = right_width();
+    auto fits = [&] { return start + left_width() + 2 <= right - total; };
     // When both sides do not fit, the track tag gives up its engine name
     // first, then its sound name; its numbered box always stays.
-    if (right - total < left_end + 2)
+    if (!fits())
         for (auto& it : right_items) if (it.kind == HeaderItem::Kind::Tag) it.engine = {};
     total = right_width();
-    if (right - total < left_end + 2)
+    if (!fits())
         for (auto& it : right_items) if (it.kind == HeaderItem::Kind::Tag) it.text = {};
     total = right_width();
-    // Still too wide (a long folder or sample name): an item its page marked spare is left out, last first,
-    // rather than run under the tag; what is shown is never cut.
-    for (size_t n = left.size(); n-- > 0 && right - total < left_end + 2;)
-        if (left[n].spare) { left_end -= item(p, left[n], 0, true) + 4; left.erase(left.begin() + std::ptrdiff_t(n)); }
-    if (right - total < left_end + 2) report_text_issue({"header", type::floor, left_end + total, right - zone::pad});
+    // Still too wide (a long folder, sample or track name): an item its page marked spare is left out, the right
+    // side's first, then the left's, last first, rather than run under the tag; what is shown is never cut.
+    for (size_t n = right_items.size(); n-- > 0 && !fits();)
+        if (right_items[n].spare) { right_items.erase(right_items.begin() + std::ptrdiff_t(n)); total = right_width(); }
+    for (size_t n = left.size(); n-- > 0 && !fits();)
+        if (left[n].spare) left.erase(left.begin() + std::ptrdiff_t(n));
+    for (auto& it : left) // and a pill with a shorter way to say it says that ("Velvet Organs" without its count)
+        if (!fits() && it.shorter.isNotEmpty()) it.text = it.shorter;
+    if (!fits()) // nothing is cut: the row that does not fit is said, by its last chip (a notice)
+        report_text_issue({left.empty() ? juce::String("header") : left.back().text, type::floor, start + left_width() + total, right - zone::pad, "header row"});
+    float x = zone::pad;
+    { // transport: the red dot while recording (no word), a red ring while armed, a play triangle, a stop square
+        if (h.recording) {
+            p.circle(x + 4, header_mid, 3.6f, colour::rec);
+        } else if (h.armed) {
+            p.g.setColour(colour::rec);
+            p.g.drawEllipse(x + 0.6f, header_mid - 3.4f, 6.8f, 6.8f, 1.5f);
+        } else if (h.playing) {
+            juce::Path tri;
+            tri.addTriangle(x + 1, header_mid - 3.75f, x + 1, header_mid + 3.75f, x + 7.5f, header_mid);
+            p.g.setColour(colour::text); p.g.fillPath(tri);
+        } else {
+            p.fill(x + 1, header_mid - 3, 6, 6, colour::mid, 1);
+        }
+        p.text(h.bpm, x + 13, zone::header_y, 50, zone::header_h, tempo);
+    }
+    x = start;
     for (const auto& it : left) x += item(p, it, x, false) + 4;
     float at = right - total;
     for (const auto& it : right_items) at += item(p, it, at, false) + 4;

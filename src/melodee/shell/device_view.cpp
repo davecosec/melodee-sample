@@ -133,7 +133,7 @@ void device_copy(Context& c) {
         if (item.plus) return;
         c.ui.fx_copied_chain = int32_t(chain);
         c.ui.fx_copied_slot = item.slot;
-        c.notice("Copied: a push on another slot pastes it");
+        c.notice(ui::Icon::Copy, "Copied");
         return;
     }
     const EffectSlot copied = c.project.chain(unsigned(c.ui.fx_copied_chain)).slots[c.ui.fx_copied_slot % max_slots];
@@ -145,7 +145,7 @@ void device_copy(Context& c) {
     c.split_shared_plugins();     // a plug-in's copy plays one of its own
     c.sync_chain(chain);
     c.dirty = true;
-    c.notice("Pasted");
+    c.notice(ui::Icon::Copy, "Pasted");
 }
 
 namespace {
@@ -189,7 +189,7 @@ void device_bypass(Context& c) {
         if (t.engine == EngineKind::Plugin && c.plugins && t.plugin < max_plugins) {
             const bool off = !c.plugins->unheard(t.plugin);
             c.plugins->set_unheard(t.plugin, off);
-            c.notice(off ? "Bypassed" : "Back on");
+            c.notice(ui::Icon::Power, off ? "Bypassed" : "Back on");
         }
         break;
     case Kind::PadFx: case Kind::TrackFx:

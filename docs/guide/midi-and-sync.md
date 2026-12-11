@@ -3,9 +3,8 @@
 Previous: [Mixer and effects](mixer-and-effects.md) · [Contents](../GUIDE.md) · Next: [Projects and files](projects-and-files.md)
 
 Press **SHIFT** + **Pad 8**, then open **MIDI**. Turn the encoder to a row.
-**K1** sets it: its card shows the row's name and value. **−** / **+** step
-it one value at a time. **MIDI panic** and **Reset factory settings** are
-done with **Push**. **Push** on a Remote CC row learns it: move a control on
+**K1** sets it: its card (**VALUE**) shows the row's value. **−** / **+** step
+it one value at a time. **MIDI panic** is done with **Push**. **Push** on a Remote CC row learns it: move a control on
 the controller, and the row takes its CC and **Remote channel** its channel. **B1** goes back. The header lights **IN** and **OUT**
 as MIDI passes.
 
@@ -27,23 +26,24 @@ as MIDI passes.
 | Send program change | On or off. On: when you pick a preset on a plug-in track, it goes out as a program change. See [Send program changes](#send-program-changes). |
 | Remote channel | Off or 1–16: the channel of the Remote CCs |
 | Remote track CC | Selects a track. Value 0 is track 1. Default CC 102. |
-| Remote pattern CC | Launches a pattern on the selected track. Value 0 is A01. Default CC 103. |
+| Remote pattern CC | Launches a pattern on the selected track. Value 0 is A1. Default CC 103. |
 | Remote sequence CC | Launches a sequence. Value 0 is the first sequence. Default CC 104. |
 | Remote play CC | Off or a CC: a press plays, and stops while playing. See [Example 7](#example-7-start-and-stop-with-a-foot-pedal). |
 | Remote record CC | Off or a CC: a press does what **SEQ RECORD** does |
 | Remote preset CC | Off or a CC: a knob that steps the selected track's presets. See [Example 6](#example-6-step-presets-with-a-knob). |
 | Remote preset knob | How that knob sends: Absolute, Binary offset, 2's complement, Signed bit or Signed bit 2 |
 | CV/sync out | On or off: clock pulses on the sync output. **CV/sync base** (1–8) and **CV/sync division** (1–24) set how many a quarter note. |
-| Parameter, Knob FX and Fader takeover | As in Settings, **KNOBS**: Pickup, Scaled or Instant |
 | MIDI panic | Push: ends every note on every channel and port |
-| Reset factory settings | Push, then **B3** to reset or **B1** to keep. Your starred sounds and Basic or Full are kept. |
+
+The takeover rows are in Settings, **KNOBS**, and **Reset factory
+settings** in Settings, **SYSTEM**.
 
 - **MIDI in**: notes, pressure, CC 1 (mod wheel), the pitch wheel, the
   sustain pedal and other CCs, and All Notes Off, on every page and every
   kind of track. A kit plays note 36 as pad A01. Notes record with **SEQ RECORD**.
   - The pitch wheel bends plug-in tracks and kits (2 semitones each way on a
     kit). The mod wheel and the pitch wheel record as Motion lanes on the
-    selected track.
+    selected track, and so does pressure on a plug-in or MIDI track.
   - The sustain pedal (CC 64) holds a kit's notes. Plug-in tracks get every
     CC as it comes. MIDI tracks send CCs out on their own port and channel.
   - Each track can take its own controller. Select the track (**PAD BANK**
@@ -61,7 +61,7 @@ as MIDI passes.
   counted at the selected track's speed (see
   [Track speed](tracks.md#track-speed)), as **SHIFT** + **PLAY**
   counts it. While the clock comes in, it sets the tempo: turning the
-  tempo or tapping **TAP TEMPO** shows **Tempo locked to MIDI sync**. Set
+  tempo or tapping **TAP TEMPO** shows a lock and **MIDI SYNC**. Set
   **MIDI sync in** to **Off** to set the tempo on the MPC.
 - **MTC in** (24, 25, 29.97 drop-frame and 30 fps): Melodee follows the
   timecode: the song on Song, else the patterns. The header shows **EXT
@@ -167,15 +167,15 @@ screen. Option names can differ between versions of MIDI Control Center.
 | MiniLab 3 control | Set it to send | In Melodee |
 | --- | --- | --- |
 | Fader 1 | CC 102, channel 16, range 0–15 | Selects tracks 1–16 |
-| Pads 1–8, bank A | CC 103, channel 16, values 0–7 | Launches patterns A01–A08 on the selected track |
+| Pads 1–8, bank A | CC 103, channel 16, values 0–7 | Launches patterns A1–A8 on the selected track |
 | Pads 1–8, bank B | CC 104, channel 16, values 0–7 | Launches sequences 1–8 |
 
 1. In Melodee, set **Remote channel** to **16**. **Remote track CC**,
    **Remote pattern CC** and **Remote sequence CC** are 102, 103 and 104
    already.
 2. Move fader 1 to pick a track. Press a bank A pad to launch that track's
-   pattern, or a bank B pad to launch a sequence. Both start at the next bar
-   (at once when stopped).
+   pattern, or a bank B pad to launch a sequence. Both start as Settings >
+   **SEQ** > **Launch** says (at once when stopped).
 
 Use a channel for Remote that no track plays on. Remote CCs do not reach the
 tracks. With **Receive program change** on, a pad set to send Program Change

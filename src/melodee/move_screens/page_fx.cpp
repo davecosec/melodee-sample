@@ -84,7 +84,7 @@ void draw_chain(Screen& s, const Snapshot& snap) {
     const auto& t = snap.track();
     const unsigned chain = page_chain(snap.project, ui); // the chain the page edits, as its bindings read it
     std::string where = track_name(snap, ui.track);
-    if (ui.page == PageId::PadFx && t.engine == EngineKind::Sampler) where = pad_name(snap, t.last_pad);
+    if (ui.page == PageId::PadFx && t.engine == EngineKind::Sampler) where = kit_pad_name(snap, t.last_pad);
     else if (chain >= bus_chain(0) && chain < master_chain) where = std::string("Bus ") + char('A' + (chain - bus_chain(0)));
     else if (chain == master_chain) where = "Master";
     else if (ui.fx_loop >= 0) where = "Loop " + number(ui.fx_loop + 1);

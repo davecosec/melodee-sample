@@ -3,7 +3,7 @@
 #pragma once
 #include <cstdint>
 
-// Record's input as rows for a device's wheel (UiState::input_row; Ableton Move's Sampling, melodee/move/): source,
+// Record's input as rows for a device's wheel (UiState::record_row; Ableton Move's Sampling, melodee/move/): source,
 // gain, monitor, start (the threshold the take waits for) and length, the same settings K1-K3 and B1 turn there. The
 // wheel walks the rows; Push gives a row its next value, or for gain and start lets the wheel turn it until pushed
 // again; while a take is armed or runs, Push is Record's own (it ends it). MIDI thread, under the shell's lock.

@@ -110,12 +110,14 @@ Channel channel_of(const Snapshot& s, unsigned n) {
 // The knobs' shades on the channel's colour (pages/common.h channel_shade).
 juce::Colour shade(const Channel& ch, unsigned knob) { return channel_shade(ch.n, knob); }
 
-// A neighbour: its number on its colour, its stereo meter and where its level sits.
+// A neighbour: its number on its colour (one the screen's edge crosses shows none: never a cut number), its stereo
+// meter and where its level sits.
 void strip(Paint& p, const Snapshot& s, const Channel& ch, float x) {
     p.fill(x, top, strip_w, bottom - top, colour::panel, 3);
     p.fill(x, top, strip_w, 2, ch.used ? ch.colour : colour::line, 1);
     auto style = plain(ch.used ? ch.colour : colour::dim, type::body, Weight::Bold);
-    p.text(ch.number, x, top + 2, strip_w, head_h - 2, p.fit(ch.number, style, strip_w - 2, type::floor), juce::Justification::centred);
+    if (x >= 0 && x + strip_w <= zone::width)
+        p.text(ch.number, x, top + 2, strip_w, head_h - 2, p.fit(ch.number, style, strip_w - 2, type::floor), juce::Justification::centred);
     if (!ch.used) return;
     const auto& m = s.strips[ch.n];
     const float my = top + head_h + 4, mh = bottom - my - 4;
@@ -140,7 +142,10 @@ void lane(Paint& p, const Snapshot& s, const Channel& ch, float x, float w, bool
     if (bare) return;
     auto style = plain(here ? (ch.used ? colour::bg : colour::text) : ch.used ? ch.colour : colour::dim, type::body, Weight::Bold);
     p.text(ch.number, x, top + (here ? 0.0f : 2.0f), w, head_h - (here ? 0.0f : 2.0f), p.fit(ch.number, style, w - 2, type::floor), juce::Justification::centred);
-    if (!ch.used) return;
+    if (!ch.used) { // the empty track in hand: Push opens its new track cards
+        if (here) icon(p, Icon::Push, x + (w - 10) / 2, top + (bottom - top) / 2 - 5, 10, colour::mid, 1.5f);
+        return;
+    }
     const auto& m = s.strips[ch.n];
     const float my = top + head_h + 4, mh = bottom - my - 16, mw = w >= 20 ? 4.0f : 3.0f;
     segments(p, x + 3, my, mw, mh, ch.mute ? 0 : meter_fraction(m.left), ch.colour);
@@ -411,8 +416,13 @@ void card(Paint& p, const Snapshot& s, const Channel& ch) {
     const unsigned to = ch.kind == ChannelKind::Track && ch.used ? s.project.tracks[ch.n].mix.out : out_master;
     const float right = (mutes ? 16.0f : 0) + (solos ? 16.0f : 0) + (to != out_master ? 22.0f : 0) + (mutes || solos || to != out_master ? 2.0f : 0);
     p.text(title, card_x + 6, top, card_w - 12 - right, head_h, p.fit(title, head, card_w - 12 - right, type::floor));
-    if (!ch.used) {
-        p.text("Empty", card_x, top + head_h, card_w, bottom - top - head_h, plain(colour::dim, type::body, Weight::Medium), juce::Justification::centred);
+    if (!ch.used) { // an empty track (its title says so): Push opens its new track cards
+        const float mid = top + head_h + (bottom - top - head_h) / 2;
+        const juce::String words = "NEW TRACK";
+        const auto hint = caps_text(colour::mid);
+        const float tw = p.width(words, hint), hx = card_x + (card_w - tw - 14) / 2;
+        icon(p, Icon::Push, hx, mid - 5, 10, colour::mid, 1.5f);
+        p.text(words, hx + 14, mid - 8, tw + 1, 16, hint);
         return;
     }
     // M and S: lit red and amber when on, as the MUTE key and Shift + pad set them.
@@ -485,7 +495,14 @@ void draw(Paint& p, const Snapshot& s) {
     Header h = header_of(s);
     const juce::Colour own = s.ui.mixer_bank == 0 ? colour_of(s) : ch.colour; // the second row: the channel's colour
     h.left.push_back(chip(Icon::Pads, "SELECT", own));
-    h.right.push_back(label(s.ui.mixer_bank == 0 ? "TRACKS" : basic ? "BUSES" : "SUBMIXES, BUSES"));
+    // The channel in hand's name in its colour (dim while its track is empty), the strips showing numbers only. A name
+    // too long for the row gives up the row's word on the right first, then is left out itself: never cut.
+    auto name = label(ch.name, ch.used ? ch.colour : colour::dim);
+    name.spare = true;
+    h.left.push_back(name);
+    auto row = label(s.ui.mixer_bank == 0 ? "TRACKS" : basic ? "BUSES" : "SUBMIXES, BUSES");
+    row.spare = true;
+    h.right.push_back(row);
     static const char* const groups[] {"EQ LOW", "EQ MID", "EQ HIGH"};
     const unsigned block = mixer_block_of(s.ui, ch.kind);
     const bool sends = channel_sends(ch.kind), fx = !basic && channel_fx(ch.kind);
@@ -517,7 +534,7 @@ void pad(Context& c, unsigned pad, uint8_t, bool down) {
     }
     c.select_track(pad % track_count);
     if (c.ui.erase) ask_clear_track(c); // Erase + pad: that track cleared, once B3 says so
-    else offer_new_track(c);      // an empty one: its doors, then back here
+    // An empty one is only selected, as the wheel does: Push opens its new track cards (a pad hit by mistake keeps the mixer).
 }
 
 // The wheel and Minus / Plus: the next channel of the row in view comes to the middle.
@@ -572,15 +589,9 @@ void nudge(Context& c, int way) {
     const unsigned n = mixer_strip(c.ui);
     switch (mixer_block_of(c.ui, channel_kind(n))) {
     case block_eq: c.ui.mixer_eq_group = uint8_t(std::clamp(int(c.ui.mixer_eq_group % 3) + way, 0, 2)); break;
-    case block_fx: {
-        const int chain = channel_chain(n);
-        if (chain < 0) break;
-        const auto& fx = c.project.chain(unsigned(chain));
-        const unsigned at = UiState::cursor_of(unsigned(chain)), last = std::min<unsigned>(fx.count(), fx.size - 1);
-        c.ui.fx_cursor[at] = uint8_t(std::clamp(int(std::min<unsigned>(c.ui.fx_cursor[at], last)) + way, 0, int(last)));
-        c.ui.fx_row[at] = 0;
+    case block_fx: // the effect before or after, as on every door to a chain (shell/bindings.h fx_door_step)
+        if (const int chain = channel_chain(n); chain >= 0) fx_door_step(c.ui, c.project.chain(unsigned(chain)), unsigned(chain), way);
         break;
-    }
     default: c.ui.mixer_row = way > 0 ? 1 : 0; break;
     }
 }

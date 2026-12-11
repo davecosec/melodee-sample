@@ -128,7 +128,7 @@ void bar_note(Context& c, unsigned bar, int key, uint8_t velocity) {
 
 bool bar_loop(Context& c, unsigned first, unsigned last) {
     if (first > last) std::swap(first, last);
-    if (first != 0) { c.notice("The loop starts at bar 1"); return false; }
+    if (first != 0) { c.notice(ui::Icon::Ban, "Starts bar 1"); return false; }
     c.set_length(std::min<uint32_t>((last + 1) * bar_span(c), c.project.max_length()));
     return true;
 }

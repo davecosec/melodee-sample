@@ -2,7 +2,8 @@
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 #include "melodee/tools.h"
 #include "melodee/plugin/clap_instance.h"
-#include "melodee/plugin/companion_host.h"
+#include "melodee/shell/app_profile.h"
+#include <sample_host/companion_host.h>
 #include "melodee/plugin/companion_screen.h"
 #include "melodee/plugin/vst2_instance.h"
 #include "melodee/plugin/plugin_pages.h"
@@ -45,10 +46,13 @@
 #include "melodee/shell/live_export.h"
 #include "melodee/shell/mpc3_export.h"
 #include "melodee/shell/new_track.h"
+#include "melodee/shell/notice.h"
 #include "melodee/model/progression.h"
 #include "melodee/model/project_file.h"
 #include "melodee/shell/pad_bank.h"
 #include "melodee/shell/sample_library.h"
+#include "melodee/shell/packs.h"
+#include "melodee/ui/covers.h"
 #include "melodee/shell/seq_layer.h"
 #include "melodee/shell/step_lane.h"
 #include "melodee/engine/auto_probe.h"
@@ -72,8 +76,8 @@
 #include "drivers/usb_audio.h"
 #include "runtime/screen.h"
 #include "runtime/util.h"
+#include "melodee/plugin/screen_ids.h"
 #include "surface/controls.h"
-#include <melodee_screen.h>
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -260,6 +264,9 @@ void board_project(Shell& shell) {
     for (unsigned n = 0; n < 6; ++n) point(24 + n * 4, sampler::Resonance, reso[n]);
 }
 
+// TUNE with a pitched sample (shell/pad_tuner.h): found on A, `fine` cents of Fine on the last pad.
+void tune_note_scene(Snapshot& s, bool shift, int fine);
+
 // A two-bar break for the sampler previews: twelve hits fading away, drawn as its overview.
 LoadedSample break_sample() {
     LoadedSample s;
@@ -276,6 +283,15 @@ LoadedSample break_sample() {
     s.hit_count = 12;
     for (unsigned n = 0; n < 12; ++n) s.hits[n] = {230087u * n / 12, 200};
     return s;
+}
+
+void tune_note_scene(Snapshot& s, bool shift, int fine) {
+    s.ui.page = PageId::PadPage; s.ui.track = 3; s.sample = break_sample(); s.ui.shift = shift;
+    auto& pad = s.project.tracks[3].pads[s.project.tracks[3].last_pad % sampler_pads];
+    pad.pitch = 0; pad.fine = int8_t(fine); pad.warp = warp_off;
+    auto& ref = s.project.samples.edit(pad.sample % sample_slots);
+    ref.root = 9; ref.cents = -18;
+    if (fine) { s.ui.turning = 1; s.ui.turned_at = s.now; }
 }
 
 // Samples' trim sheet (shell/browse_trim.h) over the card's Samples folder: DRUM LOOP read into slot 6 as BREAK's
@@ -457,6 +473,7 @@ void preview_projects(Snapshot& s) {
 // Sequence links for the sequence pages (model/scene_links.h): SEQ 1 keeps P1 on every used track, SEQ 2 the same
 // with track 3 on P2, SEQ 3 P3; SEQ 6 keeps every track off (a break); the rest keep nothing.
 void preview_links(Snapshot& s) {
+    s.ui.settings.sequences = true; // Settings > SEQ > Sequences On: these screens show the sequences
     for (unsigned t = 0; t < track_count; ++t) {
         auto& track = s.project.tracks[t];
         if (!track.used()) continue;
@@ -469,6 +486,31 @@ void preview_links(Snapshot& s) {
 
 // Step Edit on the kit (track 4), step entry: the caret on step 5 of pattern 1, which holds a kick, a hat and
 // a snare played a little late; the steps before it typed in, the transport stopped.
+// The Patterns board in play: track 3 on P2, the others on their patterns, SEQ 2 in hand.
+void patterns_scene(Snapshot& s) {
+    s.ui.page = PageId::Patterns; s.ui.track = 2; s.playing = true; // the pads play track 3; B1-B3 the editors
+    const uint8_t live[] {1, 0, 0, 2, 1, 0, 0, 0};
+    for (unsigned t = 0; t < 8; ++t) { s.playing_patterns[t] = live[t]; s.project.tracks[t].pattern = live[t]; s.positions[t] = int((4 + t) * sixteenth_ticks); }
+    s.project.tracks[2].pattern = 1;
+    preview_links(s); s.project.scene = 1;
+    s.project.tracks[3].in_scene[1] = 3; // track 4 on P3 in SEQ 2; track 1 moved off it (≠)
+}
+
+// A notice (N9-A): a glyph and up to three words (Context::notice).
+void said(Snapshot& s, ui::Icon glyph, const std::string& text) { put_notice(s.ui, glyph, text, s.now); }
+
+// D1-A: what an erase or change took, with the undo keys beside it (Context::undo_notice).
+void undo_said(Snapshot& s, ui::Icon glyph, const std::string& text, UiState::NoticeUndo kind = UiState::NoticeUndo::Erased) {
+    said(s, glyph, text);
+    s.ui.notice_undo = kind;
+}
+
+// N9-A: a job that runs, as Context::job_tick puts it in the header's pill.
+void job_said(Snapshot& s, const char* words) {
+    std::snprintf(s.ui.job, sizeof(s.ui.job), "%s", words);
+    s.ui.job_icon = ui::Icon::Progress;
+}
+
 void step_edit_kit(Shell& shell, Snapshot& s) {
     s.ui.page = PageId::StepEdit; s.ui.track = 3; s.playing = false;
     auto& pattern = shell.patterns().at[3][0];
@@ -515,7 +557,7 @@ void roll_bass(Shell& shell, Snapshot& s, unsigned step, uint8_t key) {
 }
 
 // Motion on the kit: pad A09's level and tune recorded over pattern 1, and
-// A01's level (not shown: A09 is the last pad hit).
+// A01's level (listed first: every pad's lanes show, pad by pad).
 void pad_motion_kit(Shell& shell, Snapshot& s) {
     s.ui.page = PageId::Motion; s.ui.track = 3; s.playing = true; s.position = 9 * sixteenth_ticks; s.ui.recording = true;
     auto& t = s.project.tracks[3];
@@ -623,8 +665,8 @@ void layered_pad(Snapshot& s, LayerPlay play) {
     h.serial = 41; h.pad = 8; h.slot = 1; h.from = 0; h.to = 26460; h.at = 6000; h.level = 0.8f; h.wake = 1; h.step = 1;
 }
 
-// Freeze plan F3's previews: track 13 an audio track (VOX) on pattern A1 of two bars, with take 3 in it (`take`) or
-// none, the input heard at about -12 dB; on the Song, A1's clips on its lane at bars 17, 19 and 25.
+// Freeze plan F3's previews: track 13 an audio track (VOX) on pattern A1 of two bars with take 3 in it (`take`), or
+// empty and Free (a bar), the input heard at about -12 dB; on the Song, A1's clips on its lane at bars 17, 19 and 25.
 void audio_scene(Snapshot& s, bool take) {
     auto& t = s.project.tracks[12];
     t = Track {};
@@ -632,7 +674,7 @@ void audio_scene(Snapshot& s, bool take) {
     t.audio.source = InputSource::Mic; t.audio.monitor = TrackMonitor::Auto;
     const unsigned bar = s.project.bar_ticks();
     s.pattern = Pattern {};
-    s.pattern.length = 2 * bar;
+    s.pattern.length = take ? 2 * bar : bar; // empty: Free, a bar long until a take sets its length (D13-B)
     if (take) {
         AudioRegion r;
         r.take = 3; r.tempo = uint16_t(s.tempo);
@@ -923,11 +965,11 @@ void plugin_panel(Snapshot& s, unsigned entry, const char* name, const char* for
     s.ui.plugin_row[entry] = panel.row;
 }
 
-// The example skin (docs/examples/plugin-skin, Melodee Poly) on the panel's page, bound as the rack binds it: each
+// The example skin (sdk/sample-plugin-sdk/examples/page-skin, Melodee Poly) on the panel's page, bound as the rack binds it: each
 // control's parameter is the window's parameter of that name. The preview runs from the repository's top.
 void skin_panel(Snapshot& s) {
     auto& panel = s.ui.plugin_panel;
-    std::ifstream in("docs/examples/plugin-skin/melodee-pages.json");
+    std::ifstream in("sdk/sample-plugin-sdk/examples/page-skin/sample-pages.json");
     std::string text((std::istreambuf_iterator<char>(in)), {});
     PageFile file;
     std::string why;
@@ -936,7 +978,7 @@ void skin_panel(Snapshot& s) {
     std::vector<int> shown;
     for (unsigned k = 0; k < panel.window.size(); ++k) { names.push_back(panel.window[k].name); ids.push_back(std::to_string(k)); if (panel.window[k].used) shown.push_back(int(k)); }
     std::vector<std::string> problems;
-    s.plugin_skin = load_skin(file.skin, "docs/examples/plugin-skin", shown, names, ids, problems);
+    s.plugin_skin = load_skin(file.skin, "sdk/sample-plugin-sdk/examples/page-skin", shown, names, ids, problems);
     if (!s.plugin_skin) return;
     for (size_t n = 0; n < s.plugin_skin->pages.size(); ++n) {
         if (s.plugin_skin->pages[n].first != panel.page_name) continue;
@@ -977,6 +1019,70 @@ void on_stage(Snapshot& s, unsigned track, StageKind kind) {
 }
 // Track 4 as a KEYGROUP track on Stage's `kind`: the .exs choir (or the break as one WAV across the keys) on its one
 // sound, pad 1.
+// Covers for the previews (ui/covers.h): made-up packs on a made-up card, each cover drawn here (rings and a word),
+// so no real expansion's art is in the guide's pictures.
+constexpr const char* demo_expansions = "/media/card/Samples/Expansions";
+juce::Image made_cover(uint32_t ground, uint32_t ink, const char* word) {
+    juce::Image image(juce::Image::ARGB, 512, 512, true);
+    juce::Graphics g(image);
+    g.fillAll(juce::Colour(ground));
+    g.setColour(juce::Colour(ink));
+    for (int r = 0; r < 7; ++r) {
+        const float radius = 40.0f + float(r) * 30.0f;
+        g.drawEllipse(330 - radius, 200 - radius, 2 * radius, 2 * radius, 9);
+    }
+    g.setColour(juce::Colour(0xfff6f2ea));
+    g.setFont(juce::FontOptions(88.0f, juce::Font::bold));
+    g.drawText(word, 36, 330, 450, 150, juce::Justification::bottomLeft);
+    return image;
+}
+std::string demo_pack(const char* name) { return std::string(demo_expansions) + "/" + name; }
+void demo_covers() {
+    using packs::Pack;
+    auto pack = [](const char* name, const char* maker, unsigned kits, unsigned keygroups, bool art) {
+        Pack p;
+        p.pack = true; p.title = name; p.maker = maker; p.kits = kits; p.keygroups = keygroups;
+        if (art) p.art = {demo_pack(name) + "/cover.jpg", {}};
+        packs::put(demo_pack(name), p);
+        return p;
+    };
+    pack("Dust Kits", "Demo Sounds", 3, 0, true);
+    pack("Field Drums", "", 2, 0, false);
+    const Pack organs = pack("Velvet Organs Vol. 2", "Demo Sounds", 0, 6, true);
+    pack("Tape Keys", "Demo Sounds", 1, 4, true);
+    ui::put_cover(demo_pack("Dust Kits"), made_cover(0xff2b2420, 0xffe0703c, "DUST"));
+    ui::put_cover(demo_pack("Velvet Organs Vol. 2"), made_cover(0xff1f2a3a, 0xff6fb3c9, "VELVET"));
+    ui::put_cover(demo_pack("Tape Keys"), made_cover(0xff332a3d, 0xffd9b24a, "TAPE"));
+    // An .xpn not installed yet, on the card's Samples folder.
+    Pack zip = organs;
+    zip.art = {"/media/card/Samples/Velvet Organs Vol 2.xpn", "cover.jpg"};
+    packs::put("/media/card/Samples/Velvet Organs Vol 2.xpn", zip);
+    ui::put_cover("/media/card/Samples/Velvet Organs Vol 2.xpn", made_cover(0xff1f2a3a, 0xff6fb3c9, "VELVET"));
+    // Files from them (RECENT, LOAD KIT, ZONES): each takes its pack's cover.
+    auto file = [](const std::string& path, const char* pack_name, uint32_t ground, uint32_t ink, const char* word) {
+        Pack p;
+        p.art = {demo_pack(pack_name) + "/cover.jpg", {}};
+        packs::put(path, p);
+        ui::put_cover(path, made_cover(ground, ink, word));
+    };
+    file(demo_pack("Dust Kits") + "/Kit-Dust Heavy.xpm", "Dust Kits", 0xff2b2420, 0xffe0703c, "DUST");
+    file(demo_pack("Velvet Organs Vol. 2") + "/Organ-Velvet Combo.xty", "Velvet Organs Vol. 2", 0xff1f2a3a, 0xff6fb3c9, "VELVET");
+    file(demo_pack("Tape Keys") + "/Keys-Tape Rhodes.xpm", "Tape Keys", 0xff332a3d, 0xffd9b24a, "TAPE");
+}
+// The Samples browser in the Expansions folder (mock 1C): Dust Kits, Field Drums (no art: its monogram), Velvet
+// Organs, Tape Keys; the cursor on `at`.
+void expansions_scene(Snapshot& s, unsigned at) {
+    s.ui.page = PageId::Samples; s.ui.track = 3; s.sample_root = "/media/card/Samples";
+    s.files_folder = demo_expansions; s.files_top = false;
+    for (auto name : {"Dust Kits", "Field Drums", "Velvet Organs Vol. 2", "Tape Keys"}) {
+        SampleFile f;
+        f.path = demo_pack(name); f.name = juce::String(name).toUpperCase().toStdString(); f.folder = true;
+        s.files.push_back(f);
+    }
+    s.ui.files_count = uint16_t(s.files.size()); s.ui.files_cursor = uint16_t(at);
+    s.ui.turning = 0; s.ui.turned_at = s.now;
+}
+
 void keygroup_scene(Snapshot& s, StageKind kind, bool wav = false) {
     auto& t = s.project.tracks[3];
     t.engine = EngineKind::Keygroup;
@@ -993,7 +1099,7 @@ void keygroup_scene(Snapshot& s, StageKind kind, bool wav = false) {
 // A stand-in plug-in's own picture for the previews (plugin/plugin_screen.h), drawn here with JUCE as a plug-in would
 // draw its own: its name, a wave and three knobs in its own colours, so the pages around it can be seen.
 ScreenPicturePtr preview_screen(unsigned entry, uint8_t area) {
-    const int w = int(picture_width), h = int(area ? picture_strip_rows : picture_page_rows);
+    const int w = int(picture_width), h = int(area ? app_profile().plugin_strip_rows : app_profile().plugin_page_rows);
     juce::Image image(juce::Image::ARGB, w, h, true);
     {
         juce::Graphics g(image);
@@ -1161,7 +1267,7 @@ const Preview previews[] {
          s.ui.sample_held = true; s.ui.sample_down = s.now - 400;
      }},
     {"sampleheldsteps", [](Shell&, Snapshot& s) { // on Step Edit: the steps stay, the header names the held notes
-         s.ui.page = PageId::StepEdit; s.ui.step_pads = true; s.ui.step_cursor = 6; s.playing = true; s.position = 9 * sixteenth_ticks;
+         s.ui.page = PageId::StepEdit; s.ui.set_step_pads(true); s.ui.step_cursor = 6; s.playing = true; s.position = 9 * sixteenth_ticks;
          s.ui.sample_held = true; s.ui.sample_down = s.now - 400;
          s.held_keys.fill(-1); s.held_keys[0] = 48; s.held_keys[2] = 52; s.held_keys[4] = 55; s.ui.held_pads = 1u | 4u | 16u;
      }},
@@ -1181,6 +1287,11 @@ const Preview previews[] {
          s.ui.page = PageId::Scenes; s.ui.track = 2; s.playing = true;
          s.ui.menu = menu_go_view; s.ui.menu_tile = 8;
          s.machine.render_load = 0.31f; s.machine.track_load[2] = 0.08f; // CPU and the track's share (since the mixer)
+     }},
+    {"menuunsaved", [](Shell&, Snapshot& s) { // GO with changes not on the card: PROJECT's amber edge and dot (D6-B)
+         s.ui.page = PageId::Scenes; s.ui.track = 2; s.playing = true;
+         s.ui.menu = menu_go_view; s.ui.menu_tile = 8; s.dirty = true;
+         s.machine.render_load = 0.31f; s.machine.track_load[2] = 0.08f;
      }},
     {"menumixer", [](Shell&, Snapshot& s) { // HERE on the mixer: the track's jobs
          s.ui.page = PageId::Mixer; s.ui.track = 2; s.playing = true;
@@ -1232,10 +1343,28 @@ const Preview previews[] {
          uint32_t end = pad.end ? pad.end : s.sample.frames;
          cloud_heard(s, pad.start + (end - pad.start) * 0.52);
      }},
-    {"stagekitfilt", [](Shell&, Snapshot& s) { on_stage(s, 3, StageKind::KitFilter); s.sample = break_sample(); s.playing = true; s.project.tracks[3].params[sampler::Filter] = 55; }},
-    {"stagekitfilter", [](Shell&, Snapshot& s) {
+    {"stagekitfilter", [](Shell&, Snapshot& s) { // FILTER (F4-B): the pad's curve lit, the kit's dashed behind it
          on_stage(s, 3, StageKind::Filter); s.sample = break_sample(); s.playing = true;
          auto& pad = s.project.tracks[3].pads[8]; pad.filter = PadFilter::Lpf4; pad.cutoff = 45; pad.resonance = 40;
+         s.project.tracks[3].params[sampler::Filter] = 70;
+     }},
+    {"stagekitfiltshift", [](Shell&, Snapshot& s) { // Shift held on FILTER: the kit's filter on K1-K3, its curve lit
+         on_stage(s, 3, StageKind::Filter); s.sample = break_sample(); s.playing = true; s.ui.shift = true;
+         auto& pad = s.project.tracks[3].pads[8]; pad.filter = PadFilter::Lpf4; pad.cutoff = 45; pad.resonance = 40;
+         s.project.tracks[3].params[sampler::Filter] = 70;
+     }},
+    {"stagekitfx", [](Shell&, Snapshot& s) { // B3 FX on a kit (F4-B): the last pad's own chain, the PadFx page's
+         on_stage(s, 3, StageKind::Fx); s.sample = break_sample(); s.playing = true;
+         auto& t = s.project.tracks[3];
+         t.last_pad = 8;
+         auto& chain = t.pad_fx.at[8];
+         const EffectKind kinds[] {EffectKind::Transient, EffectKind::Drive};
+         for (unsigned k = 0; k < 2; ++k) {
+             chain.slots[k].kind = uint8_t(kinds[k]);
+             const auto& info = effect_info(kinds[k]);
+             for (unsigned q = 0; q < effect_params; ++q) chain.slots[k].params[q] = info.params[q].label ? info.params[q].initial : 0;
+         }
+         chain.slots[0].params[1] = -20;
      }},
     {"stagekitfiltenv", [](Shell&, Snapshot& s) {
          on_stage(s, 3, StageKind::FiltEnv); s.sample = break_sample(); s.playing = true;
@@ -1307,6 +1436,14 @@ const Preview previews[] {
     // queued (CANCEL); an empty loop (only its cards).
     {"loopersheet", [](Shell&, Snapshot& s) { looper_sheet(s, 2); }},
     {"loopersheetshift", [](Shell&, Snapshot& s) { looper_sheet(s, 2); s.ui.shift = true; }},
+    {"loopersheetaudio", [](Shell&, Snapshot& s) { // D13-A: the audio track 13 in hand, the project saved: COMMIT into A1
+         looper_sheet(s, 2); audio_scene(s, false); s.ui.page = PageId::Looper; s.project_path = "/media/card/Melodee/Projects/Demo.mldp";
+     }},
+    {"loopersheetaudioshift", [](Shell&, Snapshot& s) { // + NOTE dim: an audio track has no notes
+         looper_sheet(s, 2); audio_scene(s, false); s.ui.page = PageId::Looper; s.project_path = "/media/card/Melodee/Projects/Demo.mldp";
+         s.ui.shift = true;
+     }},
+    {"loopersheetunsaved", [](Shell&, Snapshot& s) { looper_sheet(s, 2); audio_scene(s, false); s.ui.page = PageId::Looper; }}, // SAVE FIRST
     {"loopersheetdub", [](Shell&, Snapshot& s) { looper_sheet(s, 0); s.ui.track = 0; }},
     {"loopersheetqueued", [](Shell&, Snapshot& s) { looper_sheet(s, 2); s.loops[2].view.pending = Looper::Pending::Play; }},
     {"loopersheetempty", [](Shell&, Snapshot& s) {
@@ -1363,27 +1500,30 @@ const Preview previews[] {
          s.ui.page = PageId::Keys; s.ui.shift = true; s.ui.shift_used = true; s.project.tracks[0].transpose = -3; s.playing = true;
          s.ui.turning = 2; s.ui.turned_at = s.now;
      }},
-    {"sounds", [](Shell&, Snapshot& s) {
+    {"sounds", [](Shell&, Snapshot& s) { // under STARRED and RECENT (shell/sound_list.h), the first sound, starred
          s.ui.page = PageId::Sounds; s.ui.track = 2; s.ui.sounds_cursor = 2; s.playing = true;
          auto engine = unsigned(s.project.tracks[2].engine);
-         s.ui.settings.toggle_favourite(engine, 1); s.ui.settings.toggle_favourite(engine, 4);
+         s.ui.settings.toggle_favourite(engine, 0); s.ui.settings.toggle_favourite(engine, 1); s.ui.settings.toggle_favourite(engine, 4);
+         s.ui.recent[0] = 0; s.ui.recent_count = 1;
          s.ui.turning = 1; s.ui.turned_at = s.now;
      }},
+    {"soundsstarred", [](Shell&, Snapshot& s) { // STARRED opened with Push: the starred sounds, B1 BACK
+         s.ui.page = PageId::Sounds; s.ui.track = 2; s.ui.sounds_filter = 1; s.playing = true;
+         s.ui.settings.toggle_favourite(unsigned(s.project.tracks[2].engine), 0);
+     }},
     {"stepeditsteps", [](Shell&, Snapshot& s) { // Step Edit's pads on the steps (Shift + B1 PADS), step 7 held: its locks
-         s.ui.page = PageId::StepEdit; s.ui.step_pads = true; s.ui.step_cursor = 6; s.ui.held_step = 6; s.playing = true; s.position = 9 * sixteenth_ticks;
+         s.ui.page = PageId::StepEdit; s.ui.set_step_pads(true); s.ui.step_cursor = 6; s.ui.held_step = 6; s.playing = true; s.position = 9 * sixteenth_ticks;
          s.ui.turning = 0; s.ui.turned_at = s.now;
      }},
     {"motion", [](Shell&, Snapshot& s) { // the kit's FILTER and RESO over its pattern 2
          s.ui.page = PageId::Motion; s.ui.track = 3; s.project.tracks[3].pattern = 1; s.playing = true;
          s.position = 40 * sixteenth_ticks; s.ui.recording = true; s.ui.turning = 0; s.ui.turned_at = s.now;
      }},
-    {"patterns", [](Shell&, Snapshot& s) {
-         s.ui.page = PageId::Patterns; s.ui.track = 2; s.playing = true; // the pads play track 3; B1-B3 the editors
-         const uint8_t live[] {1, 0, 0, 2, 1, 0, 0, 0};
-         for (unsigned t = 0; t < 8; ++t) { s.playing_patterns[t] = live[t]; s.project.tracks[t].pattern = live[t]; s.positions[t] = int((4 + t) * sixteenth_ticks); }
-         s.project.tracks[2].pattern = 1;
-         preview_links(s); s.project.scene = 1;
-         s.project.tracks[3].in_scene[1] = 3; // track 4 on P3 in SEQ 2; track 1 moved off it (≠)
+    {"patterns", [](Shell&, Snapshot& s) { patterns_scene(s); }},
+    {"patternssteps", [](Shell&, Snapshot& s) { // SHIFT held: K1 STEPS in sixteenths, K2 P2's own time signature (7/8) under BPM per pattern
+         patterns_scene(s);
+         s.ui.shift = true; s.ui.patterns_cards = 0; // the pattern's own cards, not FOLLOW's
+         s.project.seq_tempo = true; s.project.pattern_signature[1] = 13; // index + 1: 7/8
      }},
     {"plugins", [](Shell&, Snapshot& s) { // the picker for track 3's instrument: folders, plug-ins, one for Windows only
          s.ui.page = PageId::Plugins; s.ui.track = 2; s.ui.plugin_target = UiState::PluginTarget::Instrument;
@@ -1412,7 +1552,7 @@ const Preview previews[] {
     {"plugineditfilter", [](Shell&, Snapshot& s) { plugin_track(s, PluginStatus::Ready, 1); }}, // a page with a filter: its curve
     {"plugineditenv", [](Shell&, Snapshot& s) { plugin_track(s, PluginStatus::Ready, 2); }},    // a page with an envelope
     {"plugineditvalue", [](Shell&, Snapshot& s) { plugin_track(s, PluginStatus::Ready, 3); }},  // a page file's large values
-    {"pluginskin", [](Shell&, Snapshot& s) { // the example skin's FILTER page (docs/examples/plugin-skin), K1 turning
+    {"pluginskin", [](Shell&, Snapshot& s) { // the example skin's FILTER page (sdk/sample-plugin-sdk/examples/page-skin), K1 turning
          plugin_track(s, PluginStatus::Ready, 1); skin_panel(s); s.ui.turning = 0; s.ui.turned_at = s.now;
      }},
     {"pluginskinenv", [](Shell&, Snapshot& s) { plugin_track(s, PluginStatus::Ready, 2); skin_panel(s); }}, // its AMP ENV page
@@ -1694,10 +1834,9 @@ const Preview previews[] {
     {"deepfreeze", [](Shell&, Snapshot& s) { deep_scene(s); on_stage(s, 2, 1, 0); }},
     {"thawing", [](Shell&, Snapshot& s) { deep_scene(s); on_stage(s, 2, 1, 0); s.thawing = 1u << 2; }},
     {"seqdeep", [](Shell&, Snapshot& s) { deep_scene(s); s.ui.page = PageId::Stage; s.ui.seq_held = true; s.ui.seq_down = s.now - seq_sheet_ms; }},
-    {"askreplace", [](Shell&, Snapshot& s) { // another plug-in picked over Surge XT on track 4
+    {"replaced", [](Shell&, Snapshot& s) { // another plug-in picked over Surge XT on track 4: at once, undo brings Surge XT back
          s.ui.page = PageId::Plugins; s.ui.track = 3; s.ui.plugin_target = UiState::PluginTarget::Instrument;
-         std::snprintf(s.ui.ask_name.data(), s.ui.ask_name.size(), "%s", "Surge XT");
-         s.ui.ask = UiState::Ask::ReplacePlugin;
+         undo_said(s, ui::Icon::Plug, "Dexed", UiState::NoticeUndo::Changed);
      }},
     {"askthaw", [](Shell&, Snapshot& s) {
          deep_scene(s); on_stage(s, 2, 1, 0);
@@ -1736,10 +1875,11 @@ const Preview previews[] {
          s.project.pattern_tempo[1] = 985; s.ui.lead_pattern = 1; s.tempo = 985; s.ui.bpm_tenths = true;
          s.ui.seq_held = true; s.ui.seq_down = s.now - seq_sheet_ms;
      }},
-    {"seqclear", [](Shell&, Snapshot& s) { // Seq held + Erase + pad 2: B1 Cancel, B3 Do it
+    {"seqclear", [](Shell& shell, Snapshot& s) { // Seq held + Erase + pad 2: P2 cleared at once, Shift + Minus brings it back
          s.ui.page = PageId::Mixer; s.ui.track = 2; s.ui.erase = true;
          s.ui.seq_held = true; s.ui.seq_down = s.now - seq_sheet_ms;
-         s.ui.ask = UiState::Ask::ClearPattern; s.ui.ask_target = 1;
+         shell.patterns().at[2][1] = Pattern {};
+         undo_said(s, ui::Icon::Trash, "A2 cleared");
      }},
     {"countin", [](Shell&, Snapshot& s) { // Seq Record with Count-In: the third beat of the bar before the take
          s.ui.page = PageId::Patterns; s.ui.track = 0; s.playing = true; s.ui.recording = true; s.count_in = 3;
@@ -1889,21 +2029,53 @@ const Preview previews[] {
          s.ui.page = PageId::Stage; s.ui.track = 1; s.ui.pad_bank = true;
          s.ui.copying = UiState::Copying::Tracks; s.ui.moving = true; s.ui.copy_from = 1;
      }},
-    {"cleartrack", [](Shell&, Snapshot& s) { // Pad Bank held + Erase + pad 1: B1 Cancel, B3 Clear
+    {"cleartrack", [](Shell&, Snapshot& s) { // Pad Bank held + Erase + pad 1: track 1 cleared at once, Shift + Minus brings it back
          s.ui.page = PageId::Stage; s.ui.track = 0; s.ui.pad_bank = true; s.ui.erase = true;
-         s.ui.ask = UiState::Ask::ClearTrack; s.ui.ask_target = 0;
+         undo_said(s, ui::Icon::Trash, "Track 1 cleared");
      }},
-    {"repeat", [](Shell&, Snapshot& s) { // Note Repeat on, on Keys: 1/8, 1/16, 1/32 on B1-B3
-         s.ui.page = PageId::Keys; s.playing = true; s.project.tracks[0].repeat = true; s.project.tracks[0].repeat_rate = 4;
+    {"repeat", [](Shell& shell, Snapshot& s) { // Note Repeat latched on Roll: 1/8, 1/16, 1/32 on B1-B3
+         roll_bass(shell, s, 22, 60);
+         s.playing = true; s.project.tracks[s.ui.track].repeat = true; s.project.tracks[s.ui.track].repeat_rate = 4;
          s.ui.held_pads = 1u << 4;
      }},
-    {"repeattriplets", [](Shell&, Snapshot& s) { // and with Shift held: the triplets
-         s.ui.page = PageId::Keys; s.playing = true; s.project.tracks[0].repeat = true; s.project.tracks[0].repeat_rate = 5;
+    {"repeattriplets", [](Shell& shell, Snapshot& s) { // and with Shift held: the triplets
+         roll_bass(shell, s, 22, 60);
+         s.playing = true; s.project.tracks[s.ui.track].repeat = true; s.project.tracks[s.ui.track].repeat_rate = 5;
          s.ui.shift = true; s.ui.shift_used = true;
+     }},
+    {"repeatsamples", [](Shell&, Snapshot& s) { // Note Repeat latched on the browser: B1 stays BACK (the controls audit)
+         s.ui.page = PageId::Samples; s.ui.track = 3; s.playing = true; s.ui.files_cursor = 1; s.sample_root = "/media/card/Melodee/Samples";
+         s.files_folder = s.sample_root; s.files_top = false;
+         for (auto name : {"BREAK", "DRUM LOOP", "VOCAL"}) s.files.push_back({std::string("/media/card/Melodee/Samples/") + name + ".wav", name, 0, false});
+         s.ui.files_count = uint16_t(s.files.size()); // as the shell sets it: K1 JUMP counts them
+         s.project.tracks[3].repeat = true; s.project.tracks[3].repeat_rate = 4;
+     }},
+    {"padempty", [](Shell&, Snapshot& s) { // Erase + kit pad A05, stopped: the pad empty at once, the undo keys, the gap hint
+         s.ui.page = PageId::Pads; s.ui.track = 3; s.sample = break_sample();
+         s.project.tracks[3].pads[4] = PadSound {};
+         undo_said(s, ui::Icon::Trash, "A05");
+     }},
+    {"gapclosed", [](Shell&, Snapshot& s) { // Erase + the empty pad A05 again: the pads after it down one, the undo keys
+         s.ui.page = PageId::Pads; s.ui.track = 3; s.sample = break_sample();
+         undo_said(s, ui::Icon::ArrowDown, "A06-A16 down one", UiState::NoticeUndo::Changed);
      }},
     {"undo", [](Shell&, Snapshot& s) { // Shift + Minus: what came back
          s.ui.page = PageId::Pads; s.ui.track = 3; s.sample = break_sample();
-         std::snprintf(s.ui.notice, sizeof(s.ui.notice), "Undo Delete A05"); s.ui.notice_at = s.now;
+         said(s, ui::Icon::Undo, "Delete A05");
+     }},
+    // N9-A: a notice is a glyph and up to three words. A press that does nothing here, a limit, and a job that runs
+    // (a print, on another page): its pill stays in the header until it ends.
+    {"noticeban", [](Shell&, Snapshot& s) { // Seq held + Pad 13 with Sequences Off
+         s.ui.page = PageId::Patterns; s.ui.track = 0;
+         said(s, ui::Icon::Ban, "Sequences off");
+     }},
+    {"noticelimit", [](Shell&, Snapshot& s) { // a 129th cut on Chop
+         on_stage(s, 3, 0, 0); s.sample = break_sample();
+         said(s, ui::Icon::Scissors, "128 max");
+     }},
+    {"jobpill", [](Shell&, Snapshot& s) { // track 3 printing, the pads of track 4 in hand
+         s.ui.page = PageId::Pads; s.ui.track = 3; s.sample = break_sample();
+         job_said(s, "Printing T3");
      }},
     {"history", [](Shell&, Snapshot& s) { // Shift + Minus held: the undo list, two steps undone above NOW, the cursor three below
          s.ui.page = PageId::Pads; s.ui.track = 3; s.sample = break_sample();
@@ -1927,7 +2099,7 @@ const Preview previews[] {
          s.files[6].path = s.project.samples[4].path;
          s.files[5].starred = true;
          s.ui.files_count = uint16_t(s.files.size()); s.ui.turning = 0; s.ui.turned_at = s.now; // K1 JUMP turned
-         s.ui.files_audio = true; // a sample under the cursor: K2 START, K3 END (the trim sheet)
+         s.ui.files_audio = true; // a sample under the cursor: K2 END raises the trim sheet
      }},
     {"samplesstar", [](Shell&, Snapshot& s) { // Shift held on the browser: B3 STAR, its LED lit on a starred file
          s.ui.page = PageId::Samples; s.ui.track = 3; s.ui.files_cursor = 2; s.sample_root = "/media/card/Melodee/Samples";
@@ -1987,6 +2159,67 @@ const Preview previews[] {
          }
          s.ui.files_count = uint16_t(s.files.size()); s.ui.turning = 1; s.ui.turned_at = s.now;
      }},
+    {"samplesexpansions", [](Shell&, Snapshot& s) { expansions_scene(s, 2); }}, // 1C: a cover at a time
+    {"samplesexpansionsnoart", [](Shell&, Snapshot& s) { expansions_scene(s, 1); }}, // 6A: no picture, its monogram
+    {"samplesexpansion", [](Shell&, Snapshot& s) { // 2B: inside an expansion, its cover's band over the list
+         s.ui.page = PageId::Samples; s.ui.track = 3; s.sample_root = "/media/card/Samples";
+         s.files_folder = demo_pack("Velvet Organs Vol. 2"); s.files_top = false;
+         for (auto name : {"Organ-Velvet Combo", "Organ-Velvet Drawbar", "Organ-Velvet Gospel", "Organ-Velvet Jazz", "Organ-Velvet Percussive", "Organ-Velvet Tonewheel"}) {
+             SampleFile f;
+             f.path = s.files_folder + "/" + name + ".xty"; f.name = juce::String(name).toUpperCase().toStdString(); f.instrument = true;
+             s.files.push_back(f);
+         }
+         s.ui.files_count = uint16_t(s.files.size()); s.ui.files_cursor = 1;
+     }},
+    {"sampleslongnames", [](Shell&, Snapshot& s) { // a long folder name on a kit track (the pad chip makes room) and long file names, whole
+         s.ui.page = PageId::Samples; s.ui.track = 3; s.sample_root = "/media/card/Samples";
+         s.files_folder = demo_pack("Velvet Organs Demo - Studio Edition"); s.files_top = false;
+         for (auto name : {"Organ-Velvet Grit Split", "Organ-Velvet Tonewheel Percussive Click", "Organ-Velvet Old Jazz Leslie Slow"}) {
+             SampleFile f;
+             f.path = s.files_folder + "/" + name + ".xty"; f.name = juce::String(name).toUpperCase().toStdString(); f.instrument = true;
+             s.files.push_back(f);
+         }
+         s.ui.files_count = uint16_t(s.files.size()); s.ui.files_cursor = 1;
+     }},
+    {"samplesxpn", [](Shell&, Snapshot& s) { // 3A: an .xpn under the cursor, what Push installs on a sheet under its row
+         s.ui.page = PageId::Samples; s.ui.track = 3; s.sample_root = "/media/card/Samples";
+         s.files_folder = s.sample_root; s.files_top = false;
+         for (auto name : {"EXPANSIONS", "LOOPS"}) s.files.push_back({s.sample_root + "/" + juce::String(name).toLowerCase().toStdString(), name, 0, true});
+         SampleFile f;
+         f.path = "/media/card/Samples/Velvet Organs Vol 2.xpn"; f.name = "VELVET ORGANS VOL 2"; f.expansion = true; f.bytes = 23434459;
+         s.files.push_back(f);
+         s.files.push_back({s.sample_root + "/Break.wav", "BREAK", 0, false});
+         s.ui.files_count = uint16_t(s.files.size()); s.ui.files_cursor = 2;
+     }},
+    {"samplesrecentcovers", [](Shell&, Snapshot& s) { // 5C: RECENT, each file from an expansion with its cover
+         s.ui.page = PageId::Samples; s.ui.track = 3; s.sample_root = "/media/card/Samples";
+         s.files_folder = recent_list; s.files_top = false;
+         struct Row { std::string path; const char* name; const char* where; bool kit, instrument; };
+         const Row rows[] {{demo_pack("Dust Kits") + "/Kit-Dust Heavy.xpm", "KIT-DUST HEAVY", "Dust Kits", true, false},
+                           {demo_pack("Velvet Organs Vol. 2") + "/Organ-Velvet Combo.xty", "ORGAN-VELVET COMBO", "", false, true}, // a folder over 14 characters: no name, its cover
+                           {"/media/card/Samples/Loops/Bass Loop.wav", "BASS LOOP", "Loops", false, false},
+                           {demo_pack("Tape Keys") + "/Keys-Tape Rhodes.xpm", "KEYS-TAPE RHODES", "Tape Keys", false, true},
+                           {"/media/card/Samples/Break.wav", "BREAK", "Samples", false, false}};
+         for (const auto& r : rows) {
+             SampleFile f;
+             f.path = r.path; f.name = r.name; f.where = r.where; f.kit = r.kit; f.instrument = r.instrument;
+             s.files.push_back(f);
+         }
+         s.ui.files_count = uint16_t(s.files.size()); s.ui.files_cursor = 0;
+     }},
+    {"samplesloadkitcover", [](Shell&, Snapshot& s) { // 5A: LOAD KIT on an expansion's kit, its cover by its name
+         s.ui.page = PageId::Samples; s.ui.track = 3; s.sample_root = "/media/card/Samples";
+         s.files_folder = demo_pack("Dust Kits"); s.files_top = false;
+         SampleFile f;
+         f.path = s.files_folder + "/Kit-Dust Heavy.xpm"; f.name = "KIT-DUST HEAVY"; f.kit = true;
+         s.files.push_back(f);
+         s.ui.files_count = 1; s.ui.files_cursor = 0;
+         s.ui.sheet_open = true; s.ui.sheet_row = 4; // BANK C
+         auto& k = s.ui.kit_sheet;
+         std::snprintf(k.name, sizeof(k.name), "Kit-Dust Heavy");
+         k.pads[0] = 16; k.pads[1] = 1;
+         k.into[2] = 0;
+     }},
     {"samplesloadkit", [](Shell&, Snapshot& s) { // Push on an MPC kit: LOAD KIT, its bank A (16 pads) into bank C, B (1 pad) left out
          s.ui.page = PageId::Samples; s.ui.track = 3; s.sample_root = "/media/card/Melodee/Samples";
          s.files_folder = s.sample_root + "/Drums"; s.files_top = false;
@@ -2037,12 +2270,22 @@ const Preview previews[] {
          s.files_folder = s.sample_root + "/Banks"; s.files_top = false; s.project.tracks[3].bank = 2;
          for (auto name : {"BREAKS", "DRUMS A", "VOCAL CHOPS"}) s.files.push_back({s.files_folder + "/" + name + ".mldb", name, 0, false, true});
          s.ui.files_count = uint16_t(s.files.size());
-         std::snprintf(s.ui.notice, sizeof(s.ui.notice), "Bank C: DRUMS A"); s.ui.notice_at = s.now;
+         said(s, ui::Icon::Folder, "Bank C \xc2\xb7 " + notice_name("DRUMS A"));
      }},
     {"savebank", [](Shell&, Snapshot& s) { // Shift + Sample Select on Samples: Save Bank's Name sheet
          s.ui.page = PageId::Samples; s.ui.track = 3; s.sample_root = "/media/card/Melodee/Samples"; s.files_folder = s.sample_root;
          s.project.tracks[3].bank = 1; s.sample = break_sample();
          s.ui.name.start(NameTarget::Bank, "KIT B", name_length - 1, true);
+     }},
+    {"savebanks", [](Shell&, Snapshot& s) { // Shift + Sample Select on a kit of three filled banks: SAVE BANK, A and B picked
+         s.ui.page = PageId::Samples; s.ui.track = 3; s.sample_root = "/media/card/Melodee/Samples"; s.files_folder = s.sample_root;
+         s.sample = break_sample();
+         s.ui.sheet_open = true; s.ui.sheet_row = 3; // BANK B
+         auto& k = s.ui.kit_sheet;
+         k.save = true;
+         std::snprintf(k.name, sizeof(k.name), "Drums");
+         k.pads[0] = 16; k.pads[1] = 12; k.pads[2] = 4;
+         k.into[0] = 0; k.into[1] = 1;
      }},
     {"browserinternal", [](Shell&, Snapshot& s) { // B2: the internal drive's categories, preview on
          s.ui.page = PageId::Samples; s.ui.track = 3; s.ui.files_drive = 1; s.ui.settings.preview = true; s.ui.files_cursor = 7;
@@ -2066,6 +2309,15 @@ const Preview previews[] {
     // Keygroup tracks: Stage on the one sound, B1 ZONES (or TRIM on a WAV), TUNE, AMP ENV, FILTER, FILT ENV; B2 PLAY,
     // ARP, CHORD; B3 the track's MIX, SENDS, FX.
     {"kgzones", [](Shell&, Snapshot& s) { keygroup_scene(s, StageKind::Trim); }},
+    {"kgzonescover", [](Shell&, Snapshot& s) { // 5B: a keygroup from an expansion, its cover before the facts
+         keygroup_scene(s, StageKind::Trim);
+         const std::string path = demo_pack("Velvet Organs Vol. 2") + "/Organ-Velvet Combo.xty";
+         auto& ref = s.project.samples.edit(s.project.tracks[3].pads[0].sample % sample_slots);
+         std::snprintf(ref.path, sizeof(ref.path), "%s", path.c_str());
+         std::snprintf(ref.name, sizeof(ref.name), "ORGAN-VELVET COMBO");
+         s.project.tracks[3].set_name("ORGAN-VELVET COMBO");
+         s.sample.path = path; s.sample.name = ref.name;
+     }},
     {"kgtrim", [](Shell&, Snapshot& s) { keygroup_scene(s, StageKind::Trim, true); }},
     {"kgtune", [](Shell&, Snapshot& s) { keygroup_scene(s, StageKind::Tune); }},
     {"kgampenv", [](Shell&, Snapshot& s) { keygroup_scene(s, StageKind::AmpEnv); }},
@@ -2208,15 +2460,15 @@ const Preview previews[] {
          s.sample.frames = 26460;
          s.ui.levels_hit = 10; s.ui.levels_value = level_velocity(10);
      }},
-    {"inputconfig", [](Shell&, Snapshot& s) { // the mic, monitored: the speaker goes quiet
-         s.ui.page = PageId::InputConfig; s.ui.track = 3; s.take.level = 0.12f;
+    {"inputconfig", [](Shell&, Snapshot& s) { // Shift + Sample: Record before a take, its sockets (R8-A); the mic, monitored: the speaker goes quiet
+         s.ui.page = PageId::Record; s.ui.track = 3; s.take.level = 0.12f;
          auto& in = s.ui.settings.input;
          in.source = InputSource::Mic; in.threshold = -24; in.monitor = Monitor::On; in.length = rec_seq;
          s.monitoring = true; s.speaker_quieted = true;
          s.ui.turning = 0; s.ui.turned_at = s.now;
      }},
     {"inputusb", [](Shell&, Snapshot& s) { // USB-C L, waiting for the computer; Rec Input FX on
-         s.ui.page = PageId::InputConfig; s.ui.track = 3; s.take.level = 0.0f;
+         s.ui.page = PageId::Record; s.ui.track = 3; s.take.level = 0.0f;
          auto& in = s.ui.settings.input;
          in.source = InputSource::UsbL; in.threshold = InputConfig::threshold_min; in.monitor = Monitor::Off; in.fx = true; in.gain = 6;
          s.usb_state = uint8_t(UsbStreamState::Waiting);
@@ -2227,10 +2479,24 @@ const Preview previews[] {
          audio_scene(s, false); on_stage(s, 12, 1, 0);
          s.ui.rec_armed = true; s.speaker_quieted = true; s.take.left = 0.4f; s.take.right = 0.36f;
      }},
-    {"stageaudiorec", [](Shell&, Snapshot& s) { // recording A1, in its second bar
+    {"stageaudioarmedtake", [](Shell&, Snapshot& s) { // Seq Record pressed on A1, which has a take: the pill says the new one replaces it
+         audio_scene(s, true); on_stage(s, 12, 1, 0);
+         s.ui.rec_armed = true; s.take.left = 0.4f; s.take.right = 0.36f;
+     }},
+    {"stageaudiorec", [](Shell&, Snapshot& s) { // recording A1, two bars set on Patterns K1, in its second bar
          audio_scene(s, false); on_stage(s, 12, 1, 0);
+         s.pattern.free = false; s.pattern.length = 2 * s.project.bar_ticks();
+         s.sketches[12][0].length = s.pattern.length;
          s.ui.recording = true; s.ui.audio_rec_track = 12; s.ui.audio_rec_running = true; s.speaker_quieted = true;
          s.playing = true; s.position = 4800; s.take.left = 0.5f; s.take.right = 0.45f;
+     }},
+    {"stageaudiofree", [](Shell&, Snapshot& s) { // D13-B: recording A1, empty and Free: grown to 4 bars, in its third
+         audio_scene(s, false); on_stage(s, 12, 1, 0);
+         s.pattern.free = false; s.pattern.length = 4 * s.project.bar_ticks();
+         s.sketches[12][0].length = s.pattern.length;
+         s.ui.free_growing = true;
+         s.ui.recording = true; s.ui.audio_rec_track = 12; s.ui.audio_rec_running = true; s.speaker_quieted = true;
+         s.playing = true; s.position = 2 * s.project.bar_ticks() + 2900; s.take.left = 0.5f; s.take.right = 0.45f;
      }},
     {"stageaudioagain", [](Shell&, Snapshot& s) { // recording over A1's take: the old one dim under the new
          audio_scene(s, true); on_stage(s, 12, 1, 0);
@@ -2281,8 +2547,8 @@ const Preview previews[] {
          s.ui.held_pads = 1u << 5 | 1u << 9;
          s.ui.turning = 0; s.ui.turned_at = s.now;
      }},
-    {"inputtrack", [](Shell&, Snapshot& s) { // Input Config with a track as the source, before its effects
-         s.ui.page = PageId::InputConfig; s.ui.track = 3; s.take.level = 0.2f;
+    {"inputtrack", [](Shell&, Snapshot& s) { // a track as the source, before its effects
+         s.ui.page = PageId::Record; s.ui.track = 3; s.take.level = 0.2f;
          auto& in = s.ui.settings.input;
          in.source = InputSource::Track; in.track = 0; in.post = false; in.monitor = Monitor::On;
          s.monitoring = true;
@@ -2296,12 +2562,19 @@ const Preview previews[] {
          s.take.state = uint8_t(TakeRecorder::State::Cued); s.take.level = 0.3f;
          s.ui.turning = 1; s.ui.turned_at = s.now;
      }},
+    {"recordsource", [](Shell&, Snapshot& s) { // a take on B01 kept; K1 SOURCE turning to the mic: the sockets for a moment (R8-A)
+         s.ui.page = PageId::Record; s.ui.track = 3;
+         auto& in = s.ui.settings.input;
+         in.source = InputSource::Mic; in.length = 2 + 3; in.threshold = -30; in.monitor = Monitor::Auto;
+         s.ui.rec_pad = 16; s.ui.rec_track = 3; s.ui.rec_slot = 5; s.take.level = 0.2f;
+         s.ui.turning = 0; s.ui.turned_at = s.now; s.ui.last_pot_page = PageId::Record;
+     }},
     {"resample", [](Shell&, Snapshot& s) { // Shift + Pad 11: the pad to render onto
          s.ui.page = PageId::Pads; s.ui.track = 3; s.ui.resample_pick = true;
      }},
     {"resampling", [](Shell&, Snapshot& s) { // the render playing, on Patterns
          s.ui.page = PageId::Patterns; s.ui.track = 3; s.playing = true; s.ui.rendering = 1; s.render_frames = 44100 * 3 + 2000;
-         s.render_state = uint8_t(Bounce::State::Running);
+         s.render_state = uint8_t(Bounce::State::Running); job_said(s, "Resample");
      }},
     {"songexport", [](Shell&, Snapshot& s) { // Song, B1: Export
          s.ui.page = PageId::Song; s.ui.track = 2; s.ui.song_cursor = 0; s.ui.song_export = true;
@@ -2346,25 +2619,43 @@ const Preview previews[] {
          s.ui.page = PageId::Project; s.playing = true; s.ui.project_list = true; s.ui.project_cursor = 3; s.ui.sheet_open = true;
          preview_projects(s);
      }},
-    {"filesheetscroll", [](Shell&, Snapshot& s) { // turned to the last card: the rows scrolled, DELETE asking again
+    {"filesheetscroll", [](Shell&, Snapshot& s) { // turned to the last card: the rows scrolled, DELETE in hand
          s.ui.page = PageId::Project; s.playing = true; s.ui.project_list = true; s.ui.project_cursor = 3; s.ui.sheet_open = true;
-         s.ui.sheet_row = 8; s.ui.delete_armed = true; // REVERT on the sheet too: the preview's project has changes
+         s.ui.sheet_row = 8; // REVERT on the sheet too: the preview's project has changes
          preview_projects(s);
      }},
-    // Issue 18: Settings > SEQ > Autosave Off. B1 SAVE to the project's file; its sheet's REVERT asking again;
-    // another project's LOAD saying the changes are lost; Exit leaving them behind.
+    {"askdelete", [](Shell&, Snapshot& s) { // DELETE pushed, or Erase on the row: undo can't bring the file back, so it asks
+         s.ui.page = PageId::Project; s.playing = true; s.ui.project_list = true; s.ui.project_cursor = 4; s.ui.sheet_open = true;
+         preview_projects(s);
+         std::snprintf(s.ui.ask_name.data(), s.ui.ask_name.size(), "%s", "Project 2");
+         s.ui.ask = UiState::Ask::DeleteProject;
+     }},
+    // Issue 18: Settings > SEQ > Autosave Off. B1 SAVE to the project's file; its sheet's REVERT asking first;
+    // another project's LOAD saying the changes are lost, and asking; Exit leaving them behind.
+    {"projectshift", [](Shell&, Snapshot& s) { // Shift held: B1 SAVE AS, B2 AUTOSAVE on or off
+         s.ui.page = PageId::Project; s.ui.shift = true; s.ui.shift_used = true;
+         preview_projects(s);
+     }},
     {"projectsave", [](Shell&, Snapshot& s) {
          s.ui.page = PageId::Project; s.ui.settings.autosave = false;
          preview_projects(s);
      }},
     {"filesheetrevert", [](Shell&, Snapshot& s) {
          s.ui.page = PageId::Project; s.ui.settings.autosave = false; s.ui.project_list = true; s.ui.project_cursor = 3;
-         s.ui.sheet_open = true; s.ui.sheet_row = 1; s.ui.delete_armed = true;
+         s.ui.sheet_open = true; s.ui.sheet_row = 1;
          preview_projects(s);
+         std::snprintf(s.ui.ask_name.data(), s.ui.ask_name.size(), "%s", "Project 1"); // the open one (preview_projects)
+         s.ui.ask = UiState::Ask::RevertProject;
      }},
     {"loadlost", [](Shell&, Snapshot& s) {
          s.ui.page = PageId::Project; s.ui.settings.autosave = false; s.ui.project_list = true; s.ui.project_cursor = 4; s.ui.sheet_open = true;
          preview_projects(s);
+     }},
+    {"loadlostask", [](Shell&, Snapshot& s) {
+         s.ui.page = PageId::Project; s.ui.settings.autosave = false; s.ui.project_list = true; s.ui.project_cursor = 4; s.ui.sheet_open = true;
+         preview_projects(s);
+         std::snprintf(s.ui.ask_name.data(), s.ui.ask_name.size(), "%s", "Project 2");
+         s.ui.ask = UiState::Ask::LoadLoses; s.ui.ask_target = 3;
      }},
     {"exitunsaved", [](Shell&, Snapshot& s) {
          s.ui.page = PageId::Stage; s.ui.exit_open = true; s.ui.exit_pick = 1; s.ui.settings.autosave = false; s.dirty = true;
@@ -2406,6 +2697,10 @@ const Preview previews[] {
     {"movefolder", [](Shell&, Snapshot& s) {
          s.ui.page = PageId::Project; s.playing = true; s.ui.project_list = true; s.ui.project_cursor = 3; s.ui.move_open = true; s.ui.move_cursor = 1;
          preview_projects(s);
+     }},
+    {"tempolongkey", [](Shell&, Snapshot& s) { // a long key and a long project name: the name gives way (D3)
+         s.ui.page = PageId::Tempo; s.project.root = 6; s.project.scale = 22; // F# 8-TONE SPAN
+         std::snprintf(s.project.name, sizeof(s.project.name), "%s", "Late Night Session Nine");
      }},
     {"tempo", [](Shell&, Snapshot& s) { s.ui.page = PageId::Tempo; s.playing = true; s.ticks = ticks_per_quarter; s.ui.settings.click = 1; s.project.swing = 54; s.ui.turning = 0; s.ui.turned_at = s.now; }},
     {"captured", [](Shell&, Snapshot& s) { // Shift + Seq Record on Patterns (capture C): P3 took the last bars, the undo keys a moment
@@ -2528,6 +2823,9 @@ const Preview previews[] {
     {"settings", [](Shell&, Snapshot& s) { s.ui.page = PageId::SettingsPage; s.playing = true; s.ui.settings_door = 4; }}, // the doors, AUDIO in hand
     {"settingspads", [](Shell&, Snapshot& s) { s.ui.page = PageId::SettingsPage; s.ui.settings_in = true; s.ui.settings_door = 0; s.ui.settings_cursor = Settings::PadResponse; }},
     {"settingslights", [](Shell&, Snapshot& s) { s.ui.page = PageId::SettingsPage; s.ui.settings_in = true; s.ui.settings_door = 0; s.ui.settings_cursor = Settings::PadFade; }},
+    {"settingsslicefade", [](Shell&, Snapshot& s) { // PADS on Slice fade, set to 10 ms
+         s.ui.page = PageId::SettingsPage; s.ui.settings_in = true; s.ui.settings_door = 0; s.ui.settings_cursor = Settings::SliceFade; s.ui.settings.slice_fade = 2;
+     }},
     {"settingsseq", [](Shell&, Snapshot& s) { s.ui.page = PageId::SettingsPage; s.ui.settings_in = true; s.ui.settings_door = 1; s.ui.settings_cursor = Settings::RecQuantize; s.ui.settings.seq_follow = 1; }},
     {"settingsscreen", [](Shell&, Snapshot& s) { s.ui.page = PageId::SettingsPage; s.ui.settings_in = true; s.ui.settings_door = 3; s.ui.settings_cursor = Settings::Palette; }},
     // Push on Palette / Font: the cards, the screen in the one lit (DAY; Melodee Pixel).
@@ -2551,34 +2849,53 @@ const Preview previews[] {
         s.machine.pdc_frames = 152;    // a 44.1 kHz plug-in effect's converter held back (roadmap P4)
     }},
     {"settingssampling", [](Shell&, Snapshot& s) { // the sampling rows: how Audio Recall cuts, when a take ends on its own
-        s.ui.page = PageId::SettingsPage; s.ui.settings_in = true; s.ui.settings_door = 5; s.ui.settings_cursor = Settings::RecallGrabRow;
+        s.ui.page = PageId::SettingsPage; s.ui.settings_in = true; s.ui.settings_door = 5; s.ui.settings_cursor = Settings::RecallLength;
     }},
     {"settingsmirror", [](Shell&, Snapshot& s) { // SCREEN's rows with Screen Mirror on at 1280 x 960, 60 fps, a computer showing it
         s.ui.page = PageId::SettingsPage; s.ui.settings_in = true; s.ui.settings_door = 3; s.ui.settings_cursor = Settings::MirrorSize;
         s.ui.settings.mirror = true; s.ui.settings.mirror_size = 3; s.ui.settings.mirror_fps = 60;
         s.mirror_state = uint8_t(MirrorState::Streaming); s.mirror_width = 1280; s.mirror_height = 960;
     }},
+    {"settingsmirrornetwork", [](Shell&, Snapshot& s) { // firmware 1.4: no webcam, the stream over the network, a browser showing it
+        s.ui.page = PageId::SettingsPage; s.ui.settings_in = true; s.ui.settings_door = 3; s.ui.settings_cursor = Settings::Mirror;
+        s.ui.settings.mirror = true; s.ui.settings.mirror_size = 1; s.ui.settings.mirror_fps = 60;
+        s.mirror_state = uint8_t(MirrorState::Streaming); s.mirror_width = 640; s.mirror_height = 480; s.mirror_network = true;
+    }},
     {"settingsmirrorheld", [](Shell&, Snapshot& s) { // turned off while a computer shows it: it waits for the computer to close the camera
         s.ui.page = PageId::SettingsPage; s.ui.settings_in = true; s.ui.settings_door = 3; s.ui.settings_cursor = Settings::Mirror;
         s.ui.settings.mirror = false; s.ui.settings.mirror_size = 3;
         s.mirror_state = uint8_t(MirrorState::Streaming); s.mirror_width = 1280; s.mirror_height = 960; s.mirror_held = true;
     }},
-    {"about", [](Shell&, Snapshot& s) { // About C: how the machine is doing, all well
-         s.ui.page = PageId::About; s.playing = true;
+    {"about", [](Shell&, Snapshot& s) { // System C: how the machine is doing, all well
+         s.ui.page = PageId::System; s.playing = true;
          s.audio_rate = 48000; s.audio_periods = 3;
          auto& m = s.machine;
          m.cores = 4; m.core_load = {{38, 52, 30, 44}}; m.render_load = 0.31f;
          m.card = true; m.card_total = 31'900'000'000ull; m.card_free = 21'400'000'000ull;
          m.plugins = 3; m.plugins_load = 0.22f;
+         m.usb_devices = 2; m.usb_device = "FM-1";
      }},
     {"abouttrouble", [](Shell&, Snapshot& s) { // a core near full, a dropout, the card late twice, no plug-ins
-         s.ui.page = PageId::About; s.playing = true;
+         s.ui.page = PageId::System; s.playing = true;
          s.audio_rate = 44100; s.audio_periods = 2; s.audio_xruns = 1;
          auto& m = s.machine;
          m.cores = 4; m.core_load = {{91, 64, 20, 12}}; m.render_load = 0.88f;
          m.card = true; m.card_total = 31'900'000'000ull; m.card_free = 640'000'000ull; m.stream_late = 2;
+         m.usb_devices = 0;
      }},
-    {"aboutcredits", [](Shell&, Snapshot& s) { s.ui.page = PageId::About; s.ui.about_view = 1; }},
+    {"aboutsharing", [](Shell&, Snapshot& s) { // FILE SHARING in hand (step 8: from Settings > AUDIO), Minus / Plus turn it on
+         s.ui.page = PageId::System; s.ui.system_cursor = 6; s.ui.settings.file_sharing = true;
+         s.audio_rate = 48000; s.audio_periods = 3;
+         auto& m = s.machine;
+         m.cores = 4; m.core_load = {{38, 52, 30, 44}}; m.render_load = 0.31f;
+         m.card = true; m.card_total = 31'900'000'000ull; m.card_free = 21'400'000'000ull;
+     }},
+    {"aboutcredits", [](Shell&, Snapshot& s) { s.ui.page = PageId::System; s.ui.system_view = 1; }},
+    {"usbdevice", [](Shell&, Snapshot& s) { // A2: an FM-1 on the port, Both, its in gain up 6 dB
+         s.ui.page = PageId::UsbDevice; s.ui.settings.usb_port = 1; s.ui.settings.use_usb_device("FM-1"); s.ui.settings.usb_dev_gain = 6;
+         auto& m = s.machine;
+         m.usb_cards = {"FM-1"}; m.usb_card_rate = 48000; m.usb_card_in = m.usb_card_out = true; m.usb_in_peak = 0.4f; m.usb_out_peak = 0.2f;
+     }},
     // Round 2, pad-fx C: Low latched from the bar's start and Stutter held from its third beat, heard; an Echo kept
     // with the pattern on the fourth (quieter); the playhead between.
     {"punch", [](Shell& shell, Snapshot& s) {
@@ -2696,14 +3013,14 @@ const Preview previews[] {
          s.project.tracks[2].midi_channel = 3;
          s.ui.midi_cursor = SyncInRow; s.ui.midi_in_at = s.now;
      }},
-    {"midiconfigcv", [](Shell&, Snapshot& s) { // further down: CV/Sync Out on, 24 PPQN, the takeover rows
+    {"midiconfigcv", [](Shell&, Snapshot& s) { // further down: CV/Sync Out on, 24 PPQN, MIDI panic last (the takeover rows are KNOBS')
          s.ui.page = PageId::MidiConfig; s.ui.track = 0;
          auto& m = s.ui.settings.midi;
          m.cv_out = true; m.cv_base = 1; m.cv_division = 24; m.sync_out = MidiSync::Clock;
          s.ui.midi_cursor = CvDivisionRow; s.ui.midi_out_at = s.now;
      }},
-    {"midireset", [](Shell&, Snapshot& s) { // Reset Factory Settings asks first: B1 NO, B3 YES
-         s.ui.page = PageId::MidiConfig; s.ui.midi_cursor = ResetRow; s.ui.ask = UiState::Ask::ResetSettings;
+    {"midireset", [](Shell&, Snapshot& s) { // SYSTEM's RESET (step 8: no longer MIDI Config's): asks first, B1 CANCEL, B3 RESET
+         s.ui.page = PageId::System; s.ui.system_cursor = 7; s.ui.ask = UiState::Ask::ResetSettings;
      }},
     // MIDI tracks (docs/MIDI_TRACKS.md, phase M1).
     {"miditrack", [](Shell&, Snapshot& s) { // Edit on a MIDI track: DEVICE, USB-C on channel 10, the channel just turned
@@ -2837,6 +3154,10 @@ const Preview previews[] {
          auto& pad = s.project.tracks[3].pads[8]; pad.attack = 20; pad.decay = 70; pad.velocity_sense = 60; s.ui.turning = 1; s.ui.turned_at = s.now; }},
     {"tune", [](Shell&, Snapshot& s) { s.ui.page = PageId::PadPage; s.ui.track = 3; s.sample = break_sample(); s.playing = true;
          auto& pad = s.project.tracks[3].pads[8]; pad.pitch = -2; pad.warp = warp_seq; pad.beats = 8; s.ui.turning = 2; s.ui.turned_at = s.now; }},
+    // TUNE's tuner: a sample on A 18 cents flat; Shift held (B1 TUNE A); tuned (Fine +18, green).
+    {"tunenote", [](Shell&, Snapshot& s) { tune_note_scene(s, false, 0); }},
+    {"tuneshift", [](Shell&, Snapshot& s) { tune_note_scene(s, true, 0); }},
+    {"tunetuned", [](Shell&, Snapshot& s) { tune_note_scene(s, false, 18); }},
     {"levelsfilter", [](Shell&, Snapshot& s) {
          s.ui.page = PageId::Pads; s.ui.levels_held = true; s.ui.track = 3; s.playing = true; s.sample = break_sample();
          auto& t = s.project.tracks[3]; t.levels = true; t.levels_pad = 1; t.last_pad = 1; t.levels_kind = uint8_t(LevelsKind::Filter);
@@ -2854,7 +3175,7 @@ const Preview previews[] {
     {"shiftkit", [](Shell&, Snapshot& s) { // a kit track on Pads: Save sample, Reverse, Copy pad; metronome on Rec
          s.ui.page = PageId::Pads; s.ui.track = 3; s.ui.shift = true; s.ui.settings.click = 2;
      }},
-    {"shifttempo", [](Shell&, Snapshot& s) { // Shift held on Tempo: the project's key
+    {"shifttempo", [](Shell&, Snapshot& s) { // Shift held on Tempo: no Shift row, the key only in the header (D3)
          s.ui.page = PageId::Tempo; s.ui.shift = true; s.project.root = 0; s.project.scale = chromatic_scale;
      }},
     {"levelsoctave", [](Shell&, Snapshot& s) { // 16 Levels by Tune on an instrument's pad, + pressed once: an octave up
@@ -2863,7 +3184,7 @@ const Preview previews[] {
          t.octave = int8_t(kit_level_octave + 1);
          choir_pad(s, 8);
          s.ui.levels_hit = 3; s.ui.levels_value = 12;
-         std::snprintf(s.ui.notice, sizeof(s.ui.notice), "Octave +1"); s.ui.notice_at = s.now;
+         said(s, ui::Icon::Keyboard, "Octave +1");
      }},
     {"levelsscale", [](Shell&, Snapshot& s) { // 16 Levels up the scale on a kit: K2 the root, K3 the scale, pad 1 the root
          s.ui.page = PageId::Pads; s.ui.levels_held = true; s.ui.track = 3; s.playing = true; s.sample = break_sample();
@@ -2927,9 +3248,26 @@ const Preview previews[] {
          s.ui.name.start(NameTarget::Sound, "PLUCK", name_length - 1, true);
          s.ui.name.digits = true; s.ui.name.insert(' '); s.ui.name.pad(1, s.now - 2000);
      }},
-    {"savesample", [](Shell&, Snapshot& s) { // Shift + Sample Select on a kit: Save Sample's Name sheet
+    {"savesample", [](Shell&, Snapshot& s) { // Shift + Sample Select on a kit: saved at once, named after the pad's sample (D10-A)
          on_stage(s, 3, 0, 0); s.sample = break_sample();
-         s.ui.name.start(NameTarget::Sample, "BREAK", name_length - 1, false);
+         said(s, ui::Icon::Save, notice_name("BREAK 2"));
+     }},
+    {"choptopads", [](Shell&, Snapshot& s) { // Chop's B3 tapped: the slices laid with the last choice, Stage, and Undo beside it (D10-C)
+         on_stage(s, 3, 0, 0); s.sample = break_sample();
+         undo_said(s, ui::Icon::Pads, "B01 \xc2\xb7 12 POLY", UiState::NoticeUndo::Changed);
+     }},
+    {"chopcancelled", [](Shell&, Snapshot& s) { // Chop's B1 CANCEL: the slices as on entry, the WAV too (D14-A)
+         on_stage(s, 3, 0, 0); s.sample = break_sample();
+         undo_said(s, ui::Icon::Scissors, "Cancelled \xc2\xb7 12 slices", UiState::NoticeUndo::Changed);
+     }},
+    {"takereplaced", [](Shell&, Snapshot& s) { // a take onto a pad that had a sound: its settings gone to the defaults, said
+         s.ui.page = PageId::Record; s.ui.track = 3;
+         auto& in = s.ui.settings.input;
+         in.source = InputSource::Rear; in.length = 2 + 3; in.threshold = -30;
+         s.ui.rec_pad = 16; s.ui.rec_track = 3; s.take.level = 0.2f;
+         s.take.state = uint8_t(TakeRecorder::State::Idle); s.take.length = 4 * 88200; s.take.frames = 4 * 88200;
+         for (unsigned c = 0; c < 128; ++c) s.take.peaks[c] = uint8_t(std::clamp((c % 22 < 3 ? 0.9 : 0.5) * (c < 4 ? 0.1 : 1.0), 0.0, 1.0) * 255);
+         undo_said(s, ui::Icon::Check, "B01 \xc2\xb7 pad reset", UiState::NoticeUndo::Changed);
      }},
     {"nameproject", [](Shell&, Snapshot& s) { // Save on a project with no file yet: a name first (QUICKSTART.md)
          s.ui.page = PageId::Project; s.playing = true; s.ui.project_cursor = 4;
@@ -2955,7 +3293,7 @@ const Preview previews[] {
      }},
     {"stepeditsparesteps", [](Shell& shell, Snapshot& s) { // STEPS past the last step: the new bar's pads, NEW BAR
          step_edit_kit(shell, s);
-         s.ui.step_pads = true; s.project.tracks[3].last_pad = 2;
+         s.ui.set_step_pads(true); s.project.tracks[3].last_pad = 2;
          s.ui.step_cursor = 31; s.ui.spare_step = 32; s.ui.steps_bar = 2;
      }},
     {"stepentrychord", [](Shell& shell, Snapshot& s) { // a chord going in at the caret: A01 and A03 held, a fixed velocity
@@ -2968,17 +3306,32 @@ const Preview previews[] {
          s.ui.page = PageId::Roll; s.ui.step_cursor = 4; s.ui.roll_key = uint8_t(sampler_first_note + 1);
          s.ui.roll_top = uint8_t(sampler_first_note + 11); s.ui.shift = true;
      }},
-    {"erasepad", [](Shell& shell, Snapshot& s) { // Erase + pad 1 on Step Edit: B1 Cancel, B3 Do it
+    {"erasepad", [](Shell& shell, Snapshot& s) { // Erase + pad 1 on Step Edit: its notes go at once, Shift + Minus brings them back
          step_edit_kit(shell, s);
-         s.ui.ask = UiState::Ask::EraseKeyEvents; s.ui.ask_target = int(sampler_first_note);
+         auto& events = shell.patterns().at[s.ui.track][s.track().pattern].events;
+         const auto before = events.size();
+         events.erase(std::remove_if(events.begin(), events.end(), [](const Event& e) { return e.key == int(sampler_first_note); }), events.end());
+         const auto gone = before - events.size();
+         undo_said(s, ui::Icon::Trash, "A01 \xc2\xb7 " + std::to_string(gone) + (gone == 1 ? " note" : " notes"));
      }},
     {"padmotion", [](Shell& shell, Snapshot& s) { // Motion on a kit: the last pad's level and tune, recorded per pad
          pad_motion_kit(shell, s);
          s.ui.turning = 0; s.ui.turned_at = s.now;
      }},
-    {"eraselane", [](Shell& shell, Snapshot& s) { // Erase + K1 on Motion: the pad lane goes once B3 says so
+    {"eraselane", [](Shell& shell, Snapshot& s) { // Erase + fader on its lane: cleared at once, Shift + Minus brings it back
          pad_motion_kit(shell, s);
-         s.ui.ask = UiState::Ask::EraseLane; s.ui.ask_target = motion_lane(motion_pad_param(PadParam::Level), 8);
+         const int lane = motion_lane(motion_pad_param(PadParam::Level), 8);
+         auto& p = shell.patterns().at[3][0];
+         const unsigned moves = p.lane_points(lane_param(lane), lane_pad(lane));
+         p.clear_lane(lane_param(lane), lane_pad(lane) % sampler_pads);
+         undo_said(s, ui::Icon::Trash, notice_name(lane_name(s.project.tracks[3], lane, &s.project)) + " \xc2\xb7 " + std::to_string(moves) + " moves");
+     }},
+    {"motionerase", [](Shell& shell, Snapshot& s) { // Erase held on Motion while playing: A01 LEVEL's points go as the playhead passes
+         pad_motion_kit(shell, s);
+         s.ui.erase = true; s.ui.erase_used = true; s.ui.motion_erase_from = int32_t(4 * sixteenth_ticks);
+     }},
+    {"motionempty", [](Shell&, Snapshot& s) { // Motion on a pattern with none: "No motion", no cards
+         s.ui.page = PageId::Motion; s.ui.track = 3; s.project.tracks[3].pattern = 9;
      }},
     // Roll R1 (shell/roll.h): track 1's pattern rewritten, so last of all.
     {"roll", [](Shell& shell, Snapshot& s) { // the chord at 2.2.3, C4 in focus, K2 turning
@@ -3018,14 +3371,14 @@ const Preview previews[] {
      }},
     {"stepsratchet", [](Shell& shell, Snapshot& s) { // Steps' TRIG row on the kit, the hat's lane: step 5 a ratchet of three rising, Shift held
          step_edit_kit(shell, s);
-         s.ui.page = PageId::StepEdit; s.ui.step_pads = true; s.project.tracks[3].last_pad = 2;
+         s.ui.page = PageId::StepEdit; s.ui.set_step_pads(true); s.project.tracks[3].last_pad = 2;
          for (auto& e : shell.patterns().at[3][0].events) if (e.tick == 960 && e.key == sampler_first_note + 2) { e.ratchet = 3; e.ramp = 40; e.pitch_ramp = 5; }
          for (auto& e : shell.patterns().at[3][0].events) if (e.tick == 1440) { e.ratchet = 2; }
          s.ui.step_cards = 2; s.ui.shift = true;
      }},
     {"stepstrig", [](Shell& shell, Snapshot& s) { // Steps' TRIG row: K3 turning a trig condition, the hat at step 5 on 3:4, step 3 FILL
          step_edit_kit(shell, s);
-         s.ui.page = PageId::StepEdit; s.ui.step_pads = true; s.project.tracks[3].last_pad = 2;
+         s.ui.page = PageId::StepEdit; s.ui.set_step_pads(true); s.project.tracks[3].last_pad = 2;
          for (auto& e : shell.patterns().at[3][0].events) {
              if (e.tick == 960 && e.key == sampler_first_note + 2) { e.ratchet = 3; e.ramp = 40; e.condition = uint8_t(trig_of(3, 4)); }
              if (e.tick == 480) e.condition = uint8_t(trig_fill);
@@ -3034,7 +3387,7 @@ const Preview previews[] {
      }},
     {"stepslock", [](Shell& shell, Snapshot& s) { // step 5 held on the kit's hat lane: the cards lock the hat's level, tune and pan there
          step_edit_kit(shell, s);
-         s.ui.page = PageId::StepEdit; s.ui.step_pads = true; s.project.tracks[3].last_pad = 2; s.ui.held_step = 4;
+         s.ui.page = PageId::StepEdit; s.ui.set_step_pads(true); s.project.tracks[3].last_pad = 2; s.ui.held_step = 4;
          auto& p = shell.patterns().at[3][0];
          auto lock = [&](uint32_t tick, PadParam which, int value) {
              MotionPoint m;
@@ -3052,17 +3405,33 @@ const Preview previews[] {
              m.tick = tick; m.param = uint8_t(motion_pad_param(PadParam::Pitch)); m.pad = 8; m.value = int16_t(value); m.hold = sixteenth_ticks;
              p.write_motion(m);
          }
-         s.ui.turning = 1; s.ui.turned_at = s.now;
+         s.ui.motion_hand = motion_lane(motion_pad_param(PadParam::Pitch), 8); // the locked lane in hand, on K3
+         s.ui.turning = 2; s.ui.turned_at = s.now;
+     }},
+    {"motionpoints", [](Shell& shell, Snapshot& s) { // Motion's draw mode: A09 LEVEL's points set by hand in lines, the cursor on the third
+         pad_motion_kit(shell, s);
+         s.playing = false; s.ui.recording = false;
+         auto& p = shell.patterns().at[3][0];
+         const unsigned level = motion_pad_param(PadParam::Level);
+         p.clear_lane(level, 8);
+         for (auto [sixteenth, value] : {std::pair<unsigned, int>{2, 30}, {5, 110}, {8, 60}, {12, 120}}) {
+             MotionPoint m;
+             m.tick = sixteenth * sixteenth_ticks; m.param = uint8_t(level); m.pad = 8;
+             m.value = int16_t(value); m.ramp = sixteenth != 12;
+             p.write_motion(m);
+         }
+         s.ui.motion_hand = motion_lane(level, 8);
+         s.ui.motion_tick = int32_t(8 * sixteenth_ticks); s.ui.motion_draw = true;
      }},
     {"stepseuclid", [](Shell& shell, Snapshot& s) { // STEPS a third time on the kit: the hat's lane as E(5,8), K1 turning its hits
          step_edit_kit(shell, s);
-         s.ui.page = PageId::StepEdit; s.ui.step_pads = true; s.project.tracks[3].last_pad = 2;
+         s.ui.page = PageId::StepEdit; s.ui.set_step_pads(true); s.project.tracks[3].last_pad = 2;
          lay_euclid(shell.patterns().at[3][0], uint8_t(sampler_first_note + 2), 5, 8, 0, 90);
          s.ui.step_cards = 3; s.ui.turning = 0; s.ui.turned_at = s.now;
      }},
     {"stepeditsound", [](Shell& shell, Snapshot& s) { // SOUND on the kit's hat lane, step 5 held: B01's sample, PLAY REV; step 7 forward
          step_edit_kit(shell, s);
-         s.ui.page = PageId::StepEdit; s.ui.step_pads = true; s.project.tracks[3].last_pad = 2; s.ui.held_step = 4;
+         s.ui.page = PageId::StepEdit; s.ui.set_step_pads(true); s.project.tracks[3].last_pad = 2; s.ui.held_step = 4;
          s.ui.step_cards = cards_sound;
          const uint16_t other = s.project.tracks[3].pads[0].sample; // the kick's sample on the hat's step
          for (auto& e : shell.patterns().at[3][0].events) {
@@ -3073,7 +3442,7 @@ const Preview previews[] {
      }},
     {"stepeditsounds", [](Shell& shell, Snapshot& s) { // step 5 held + SAMPLE SELECT: the kit's sounds on the pads, the kick's picked
          step_edit_kit(shell, s);
-         s.ui.page = PageId::StepEdit; s.ui.step_pads = true; s.project.tracks[3].last_pad = 2; s.ui.step_cards = cards_sound;
+         s.ui.page = PageId::StepEdit; s.ui.set_step_pads(true); s.project.tracks[3].last_pad = 2; s.ui.step_cards = cards_sound;
          s.ui.sounds_step = 4; s.ui.sounds_for = 3; s.ui.sounds_track = 3; s.ui.sounds_bank = 0;
          const uint16_t other = s.project.tracks[3].pads[0].sample;
          for (auto& e : shell.patterns().at[3][0].events) if (e.tick == 960 && e.key == sampler_first_note + 2) e.sample = uint16_t(other + 1);
@@ -3096,13 +3465,13 @@ const Preview previews[] {
          step_edit_kit(shell, s);
          s.ui.page = PageId::Patterns; s.ui.sheet_open = true; s.ui.sheet_row = 1;
      }},
-    {"repeatrates", [](Shell&, Snapshot& s) { // Note Repeat on the kit's Pads at 1/64: B3 pressed again (dots under B1 and B3)
-         s.ui.page = PageId::Pads; s.ui.track = 3; s.playing = true;
+    {"repeatrates", [](Shell& shell, Snapshot& s) { // Note Repeat on the kit's Step Edit (PLAY) at 1/64: B3 pressed again (dots under B1 and B3)
+         step_edit_kit(shell, s); s.playing = true;
          s.project.tracks[3].repeat = true; s.project.tracks[3].repeat_rate = 8;
      }},
     {"stepslane", [](Shell& shell, Snapshot& s) { // Shift + K1 on the kit's Steps: the hat's lane loops over six steps of the bar's sixteen
          step_edit_kit(shell, s);
-         s.ui.page = PageId::StepEdit; s.ui.step_pads = true; s.project.tracks[3].last_pad = 2;
+         s.ui.page = PageId::StepEdit; s.ui.set_step_pads(true); s.project.tracks[3].last_pad = 2;
          auto& p = shell.patterns().at[3][0];
          p.set_lane_length(sampler_first_note + 2, 6 * sixteenth_ticks);
          s.position = 9 * sixteenth_ticks; s.pass = 0; // the hat's lane at its step 4 while the pattern is at 10
@@ -3163,13 +3532,39 @@ void draw(juce::Graphics& g, const Snapshot& s) {
     draw_overlays(p, s);
 }
 
+// The text audit's findings that pass: each a frame in motion or a brief list over the page, the steady page clean.
+// Remove a line when its page is fixed; the finding then fails the run again if it comes back.
+struct KnownText {
+    const char *preview, *text, *why;
+};
+constexpr KnownText known_text[] = {
+    {"keylist", "SAMPLER", "partly covered"},      // B3's list of pages over the header's track chip, for a moment
+    {"mixerslide", "4", "partly covered"},         // strips to card 100 ms in: the card sliding over its neighbour
+    {"mixerslide", "M", "partly covered"},
+    {"samplestrimrise", "A05", "cut by the clip"}, // the trim sheet 60 ms on its way up: the list's top row under it
+    {"samplestrimrise", "Break", "cut by the clip"},
+};
+bool known_issue(const char* preview, const ui::TextIssue& i) {
+    return std::any_of(std::begin(known_text), std::end(known_text), [&](const KnownText& k) {
+        return std::strcmp(k.preview, preview) == 0 && i.text == k.text && i.why == k.why;
+    });
+}
+
 int preview(const std::string& folder, const std::vector<std::string>& names) {
     EngineHost host;
     Shell shell(host);
     board_project(shell);
+    ui::covers_at_once(true); // each frame drawn once: its covers decoded as it asks
+    demo_covers();
     unsigned written = 0, text_issues = 0, control_breaks = 0;
     // The controls audit (shell/controls_rules.h): every preview's B1-B3 and K1-K3, as a table beside the PNGs.
     std::string table = "preview\tpage\tover\tB1\tB2\tB3\tK1\tK2\tK3\tbreaks\n";
+    // and every engine's Stage table, once (stage_table_breaks)
+    for (EngineKind kind : {EngineKind::None, EngineKind::Sampler, EngineKind::Midi, EngineKind::Plugin, EngineKind::Keygroup, EngineKind::Audio})
+        for (const auto& b : stage_table_breaks(stage_table(kind))) {
+            std::printf("MELODEE_CONTROLS stage-table %s %s\n", engine_info(kind).name, b.c_str());
+            ++control_breaks;
+        }
     if (names.empty()) { // every page: first the PNGs of pages that are gone, so no removed screen lingers among them
         std::error_code error;
         for (const auto& entry : std::filesystem::directory_iterator(folder, error)) {
@@ -3243,7 +3638,7 @@ int preview(const std::string& folder, const std::vector<std::string>& names) {
             ui::audit_text(nullptr);
             ui::audit_controls(nullptr);
             if (scale == 1) {
-                auto row = controls_row(snapshot->ui);
+                auto row = controls_row(snapshot->ui, snapshot->project.tracks[snapshot->ui.track % track_count].repeat);
                 row.keys_drawn = seen.keys_drawn;
                 for (size_t k = 0; k < 3; ++k) {
                     row.keys[k] = seen.keys[k].toStdString(); row.knobs[k] = seen.knobs[k].toStdString(); row.back[k] = seen.back[k];
@@ -3259,8 +3654,19 @@ int preview(const std::string& folder, const std::vector<std::string>& names) {
                        + '\t' + row.keys[1] + '\t' + row.keys[2] + '\t' + row.knobs[0] + '\t' + row.knobs[1] + '\t' + row.knobs[2] + '\t' + said + '\n';
             }
             for (const auto& i : issues) {
-                std::printf("MELODEE_TEXT %s \"%s\" size %.1f width %.0f in %.0f\n", preview.name,
-                            i.text.toRawUTF8(), double(i.size), double(i.needed), double(i.box));
+                if (known_issue(preview.name, i)) {
+                    std::printf("MELODEE_TEXT_KNOWN %s \"%s\" %s\n", preview.name, i.text.toRawUTF8(), i.why.toRawUTF8());
+                    continue;
+                }
+                if (i.why.isEmpty())
+                    std::printf("MELODEE_TEXT %s \"%s\" size %.1f width %.0f in %.0f\n", preview.name,
+                                i.text.toRawUTF8(), double(i.size), double(i.needed), double(i.box));
+                else if (i.why == "box shorter")
+                    std::printf("MELODEE_TEXT %s \"%s\" size %.1f in a box %.0f high\n", preview.name, i.text.toRawUTF8(), double(i.size), double(i.box));
+                else
+                    std::printf("MELODEE_TEXT %s \"%s\" %s%s%s\n", preview.name, i.text.toRawUTF8(), i.why.toRawUTF8(),
+                                i.with.isEmpty() ? "" : i.why == "shortened" ? " from \"" : " \"",
+                                i.with.isEmpty() ? "" : (i.with + "\"").toRawUTF8());
                 ++text_issues;
             }
             save_png(image, folder + "/" + preview.name + (scale == 1 ? std::string() : "@" + std::to_string(scale) + "x") + ".png");
@@ -3927,7 +4333,7 @@ static int project_export(bool live, const char* path, const char* folder, const
 }
 
 namespace {
-// A plug-in's own screen (sdk/melodee-screen/melodee_screen.h) for its maker, without an MPC: opens the plug-in at
+// A plug-in's own screen (sdk/sample-plugin-sdk/include/sample_screen.h) for its maker, without an MPC: opens the plug-in at
 // `path` (a CLAP library's first, or a VST2 .so) as Edit on its PLUGIN track shows it and writes the screen into
 // `folder` as PNGs, 0.png and one after each step but wait. Steps: wheel:N, push, minus, plus, mute, erase, shift (held until shift again), k1:V, k2:V,
 // k3:V (a pot to V, 0..127, driving its parameter from then), play, stop, wait:MS.
@@ -3937,7 +4343,7 @@ std::unique_ptr<juce::AudioPluginInstance> open_plugin(const char* path, juce::S
     return Vst2Instance::load(file, 48000.0, 256, error);
 }
 
-// A VST2 plug-in as a companion screen's screen.json names it (sdk/melodee-screen/melodee_companion.h).
+// A VST2 plug-in as a companion screen's screen.json names it (sdk/sample-plugin-sdk/include/sample_companion.h).
 CompanionTarget companion_target(juce::AudioPluginInstance& plugin, bool clap) {
     juce::PluginDescription d;
     plugin.fillInPluginDescription(d);
@@ -4016,7 +4422,7 @@ int plugin_screen(const char* path, const std::string& folder, const std::vector
         screen = companion.get();
     } else {
         screen = dynamic_cast<ScreenSource*>(plugin.get());
-        if (!screen || !screen->hasScreen()) { std::printf("error=no screen (%s)\n", clap ? MELODEE_SCREEN_CLAP : MELODEE_SCREEN_VST2_CANDO); return 1; }
+        if (!screen || !screen->hasScreen()) { std::printf("error=no screen (%s)\n", clap ? SAMPLE_SCREEN_CLAP : SAMPLE_SCREEN_VST2_CANDO); return 1; }
     }
     plugin->prepareToPlay(48000.0, 256);
     std::error_code made;
@@ -4037,11 +4443,11 @@ int plugin_screen(const char* path, const std::string& folder, const std::vector
     std::snprintf(panel.name, sizeof(panel.name), "%s", plugin->getName().toRawUTF8());
     std::snprintf(panel.format, sizeof(panel.format), "%s", clap ? "CLAP" : "VST2");
     panel.has_screen = panel.screen = true;
-    std::vector<uint32_t> canvas(size_t(picture_width) * picture_page_rows, 0u);
-    melodee_screen_frame_t frame {};
+    std::vector<uint32_t> canvas(size_t(picture_width) * picture_rows_most, 0u);
+    sample_screen_frame_t frame {};
     frame.pixels = canvas.data();
     frame.width = picture_width;
-    frame.height = picture_page_rows;
+    frame.height = app_profile().plugin_page_rows;
     frame.stride = picture_width;
     frame.redraw_all = 1;
     frame.colour = ui::track_colour(s->ui.track).getARGB() & 0xffffffu;
@@ -4082,8 +4488,10 @@ int plugin_screen(const char* path, const std::string& folder, const std::vector
         auto picture = std::make_shared<ScreenPicture>();
         picture->entry = 0;
         picture->serial = ++serial;
-        picture->pixels.resize(canvas.size());
-        for (size_t n = 0; n < canvas.size(); ++n) picture->pixels[n] = canvas[n] | 0xff000000u;
+        picture->width = uint16_t(frame.width);
+        picture->height = uint16_t(frame.height);
+        picture->pixels.resize(size_t(frame.width) * frame.height);
+        for (size_t n = 0; n < picture->pixels.size(); ++n) picture->pixels[n] = canvas[n] | 0xff000000u;
         s->plugin_picture = picture;
         screen->screenControls(controls);
         for (unsigned k = 0; k < 3; ++k) {
@@ -4112,17 +4520,17 @@ int plugin_screen(const char* path, const std::string& folder, const std::vector
         const std::string word = step.substr(0, colon);
         const int value = colon == std::string::npos ? 0 : std::atoi(step.c_str() + colon + 1);
         auto send = [&](uint32_t kind, int32_t v) {
-            melodee_screen_input_t in {kind, v, frame.shift};
+            sample_screen_input_t in {kind, v, frame.shift};
             bool used = false;
             screen->screenInput(in, used);
             requests();
         };
-        if (word == "wheel") send(MELODEE_SCREEN_WHEEL, value);
-        else if (word == "push") send(MELODEE_SCREEN_PUSH, 1);
-        else if (word == "minus") send(MELODEE_SCREEN_STEP, -1);
-        else if (word == "plus") send(MELODEE_SCREEN_STEP, 1);
-        else if (word == "mute") send(MELODEE_SCREEN_MUTE, 1);   // sent whatever keys() says: the plug-in's answer is what is tried
-        else if (word == "erase") send(MELODEE_SCREEN_ERASE, 1);
+        if (word == "wheel") send(SAMPLE_SCREEN_WHEEL, value);
+        else if (word == "push") send(SAMPLE_SCREEN_PUSH, 1);
+        else if (word == "minus") send(SAMPLE_SCREEN_STEP, -1);
+        else if (word == "plus") send(SAMPLE_SCREEN_STEP, 1);
+        else if (word == "mute") send(SAMPLE_SCREEN_MUTE, 1);   // sent whatever keys() says: the plug-in's answer is what is tried
+        else if (word == "erase") send(SAMPLE_SCREEN_ERASE, 1);
         else if (word == "shift") frame.shift = frame.shift ? 0 : 1;
         else if (word == "play" || word == "stop") frame.playing = word == "play" ? 1 : 0;
         else if (word.size() == 2 && word[0] == 'k' && word[1] >= '1' && word[1] <= '3') {
@@ -4182,17 +4590,17 @@ int companion_pair(const char* path, const std::string& folder) {
     if (!companion_package(*a, folder, pack)) return 1;
     CompanionHost helper;
     CompanionScreen sa(*a, helper, pack, 1), sb(*b, helper, pack, 2);
-    std::vector<uint32_t> canvas(size_t(picture_width) * picture_page_rows, 0u);
-    melodee_screen_frame_t frame {};
+    std::vector<uint32_t> canvas(size_t(picture_width) * picture_rows_most, 0u);
+    sample_screen_frame_t frame {};
     frame.pixels = canvas.data();
     frame.width = picture_width;
-    frame.height = picture_page_rows;
+    frame.height = app_profile().plugin_page_rows;
     frame.stride = picture_width;
     frame.redraw_all = 1;
     for (auto& p : frame.pots) p = -1;
     auto draw = [&](CompanionScreen& s) { bool changed = false; s.takeRedraw(); s.screenDraw(frame, changed); };
     auto input = [&](CompanionScreen& s, uint32_t kind, int32_t value) {
-        melodee_screen_input_t in {kind, value, 0};
+        sample_screen_input_t in {kind, value, 0};
         bool used = false;
         s.screenInput(in, used);
     };
@@ -4205,13 +4613,13 @@ int companion_pair(const char* path, const std::string& folder) {
     auto controls = [](CompanionScreen& s) { std::array<int, 3> c {}; s.screenControls(c); return c; };
     const float a_before = a->getParameters()[2]->getValue(), b_before = b->getParameters()[2]->getValue();
     draw(sa);
-    input(sa, MELODEE_SCREEN_PUSH, 1); // edit K1, A's pitch (2)
-    for (int n = 0; n < 5; ++n) input(sa, MELODEE_SCREEN_WHEEL, 1);
+    input(sa, SAMPLE_SCREEN_PUSH, 1); // edit K1, A's pitch (2)
+    for (int n = 0; n < 5; ++n) input(sa, SAMPLE_SCREEN_WHEEL, 1);
     const size_t asked = apply(sa, *a);
     const float a_after = a->getParameters()[2]->getValue(), b_after = b->getParameters()[2]->getValue();
     const auto a_controls = controls(sa);
     draw(sb);
-    input(sb, MELODEE_SCREEN_STEP, 1); // B on its second row
+    input(sb, SAMPLE_SCREEN_STEP, 1); // B on its second row
     draw(sb);
     const auto b_controls = controls(sb);
     const size_t b_asked = apply(sb, *b);
@@ -4242,11 +4650,11 @@ int companion_render(const char* path, const std::string& out, const char* folde
         screen = std::make_unique<CompanionScreen>(*plugin, *helper, std::move(pack), 1);
     }
     plugin->prepareToPlay(48000.0, 256);
-    std::vector<uint32_t> canvas(size_t(picture_width) * picture_page_rows, 0u);
-    melodee_screen_frame_t frame {};
+    std::vector<uint32_t> canvas(size_t(picture_width) * picture_rows_most, 0u);
+    sample_screen_frame_t frame {};
     frame.pixels = canvas.data();
     frame.width = picture_width;
-    frame.height = picture_page_rows;
+    frame.height = app_profile().plugin_page_rows;
     frame.stride = picture_width;
     for (auto& p : frame.pots) p = -1;
     std::ofstream raw(out + ".raw", std::ios::binary | std::ios::trunc);
@@ -4266,7 +4674,7 @@ int companion_render(const char* path, const std::string& out, const char* folde
             frame.redraw_all = block == 0;
             screen->takeRedraw();
             screen->screenDraw(frame, changed);
-            melodee_screen_input_t in {MELODEE_SCREEN_STEP, block % 8 ? 1 : -1, 0};
+            sample_screen_input_t in {SAMPLE_SCREEN_STEP, block % 8 ? 1 : -1, 0};
             screen->screenInput(in, used);
         }
     }
@@ -4344,10 +4752,12 @@ int test_project(const std::string& path, const std::string& dir) {
 std::string plugin_screen_probe(juce::AudioPluginInstance& instance) {
     auto* source = dynamic_cast<ScreenSource*>(&instance);
     if (!source || !source->hasScreen()) return "none";
-    uint32_t w = 0, h = 0;
+    uint32_t w = picture_width, h = app_profile().plugin_page_rows; // the page's size unless it draws its own
     source->screenSize(0, w, h);
+    w = std::clamp<uint32_t>(w, 1, picture_width);
+    h = std::clamp<uint32_t>(h, 1, picture_rows_most);
     std::vector<uint32_t> pixels(size_t(w) * h, 0u);
-    melodee_screen_frame_t frame {};
+    sample_screen_frame_t frame {};
     frame.pixels = pixels.data();
     frame.width = w;
     frame.height = h;
@@ -4823,9 +5233,9 @@ int move_jobs() {
     press(M::WheelPush);
     check(!ui().name.open() && std::string(project().tracks[10].name) == "ABA", "OK on the strip: done");
     // Record's rows: the wheel walks them, the push on LENGTH its next length.
-    shell.console(now, [](Context& c) { c.open(PageId::Record); c.ui.input_row = 0; });
+    shell.console(now, [](Context& c) { c.open(PageId::Record); c.ui.record_row = 0; });
     turn(MoveInput::Kind::Wheel, 0, 4);
-    check(ui().input_row == input_length, "the wheel on Record walks its rows");
+    check(ui().record_row == input_length, "the wheel on Record walks its rows");
     {
         const auto length = ui().settings.input.length;
         press(M::WheelPush);
@@ -4833,7 +5243,7 @@ int move_jobs() {
     }
     turn(MoveInput::Kind::Wheel, 0, -3);
     press(M::WheelPush);
-    check(ui().input_row == input_gain && ui().input_turning, "the push on GAIN: the wheel turns it");
+    check(ui().record_row == input_gain && ui().input_turning, "the push on GAIN: the wheel turns it");
     shell.console(now, [](Context& c) { c.ui.input_turning = false; c.open(PageId::Stage); });
     // Workflow (Shift + Step 3): the wheel walks its rows, the push the row's next value, knob 1 a card's.
     shifted([&] { tap_step(2); });
@@ -5376,7 +5786,7 @@ int console_check() {
                                                && shell.context().track().pads[1].used()); ++n)
         shell.console(now, [](Context& c) { c.select_track((c.ui.track + 1) % track_count); });
     shell.console(now, [](Context& c) {
-        c.ui.menu = menu_closed; c.open(PageId::StepEdit); c.ui.step_pads = true; c.ui.step_cursor = 0;
+        c.ui.menu = menu_closed; c.open(PageId::StepEdit); c.ui.set_step_pads(true); c.ui.step_cursor = 0;
         auto& t = c.track(); t.last_pad = 0; t.bank = 0; t.last_note = uint8_t(sampler_first_note);
         c.edit_pattern(c.ui.track, t.pattern, "Clear", [&] { c.pattern().events.clear(); });
         c.sync_pattern(c.ui.track, t.pattern);
@@ -5568,8 +5978,12 @@ int console_check() {
 } // namespace
 
 std::optional<int> run_tool(int argc, char** argv) {
-    // A companion screen's process (plugin/companion_host.h), started by Melodee itself: first, before anything else.
-    if (argc == 2 && !std::strcmp(argv[1], "--melodee-companion-helper")) return companion_helper_main();
+    // A companion screen's process (sdk/sample-plugin-sdk, sample_host/companion_host.h), started by Melodee itself:
+    // first, before anything else. It also loads screens built against Melodee's earlier header (plugin/screen_ids.h).
+    if (argc == 2 && (!std::strcmp(argv[1], sample_host::companion_helper_arg) || !std::strcmp(argv[1], "--melodee-companion-helper"))) {
+        static const char* const earlier[] {legacy_screen::companion_entry, nullptr};
+        return sample_host::companion_helper_main(earlier);
+    }
     if (argc >= 2 && !std::strcmp(argv[1], "--melodee-monkey")) { // [SEED COUNT MOVES], build.sh's: 1 12 3000
         auto arg = [&](int n, unsigned fallback) { return argc > n ? unsigned(std::strtoul(argv[n], nullptr, 10)) : fallback; };
         return monkey(arg(2, 1), arg(3, 12), arg(4, 3000));
@@ -5603,7 +6017,7 @@ std::optional<int> run_tool(int argc, char** argv) {
     if (argc == 3 && !std::strcmp(argv[1], "--melodee-boot")) return boot_frames(argv[2]);
     if (argc >= 4 && !std::strcmp(argv[1], "--melodee-plugin-screen")) // PLUGIN (.clap or VST2 .so) DIR [STEP...]
         return plugin_screen(argv[2], argv[3], std::vector<std::string>(argv + 4, argv + argc));
-    // Companion screens (sdk/melodee-screen/melodee_companion.h): the plug-in with a package's screen, as the MPC
+    // Companion screens (sdk/sample-plugin-sdk/include/sample_companion.h): the plug-in with a package's screen, as the MPC
     // draws it; the plug-in's parameters for writing screen.json; a package checked against the plug-in.
     if (argc >= 5 && !std::strcmp(argv[1], "--melodee-companion-screen")) // PLUGIN PACKAGE DIR [STEP...]
         return plugin_screen(argv[2], argv[4], std::vector<std::string>(argv + 5, argv + argc), argv[3]);

@@ -27,6 +27,7 @@
 #include <atomic>
 #include <cstdint>
 #include <memory>
+#include <mutex>
 #include <vector>
 
 // Melodee on sample-base (docs/MELODEE.md). This class only hands each
@@ -55,7 +56,7 @@ public:
     void service(Hardware& hardware) override;                          // service thread
     void jack(const JackEvent& event, Hardware& hardware) override;     // service thread
     std::string command(const std::string& action, const std::string& argument, Hardware&) override;
-    std::string command_names() const override { return "melodee-press, melodee-midi, melodee-update, melodee-print, melodee-freeze, melodee-unfreeze, melodee-autosample, melodee-usb-input, melodee-console"; }
+    std::string command_names() const override { return "melodee-press, melodee-midi, melodee-update, melodee-print, melodee-freeze, melodee-unfreeze, melodee-autosample, melodee-usb-input, melodee-usb-host, melodee-console"; }
     std::string status() const override;
     bool claims_wheel_push() const override { return true; }
     bool finished() const override { return shell.leaving() || power_off_failed.load(); }
@@ -76,9 +77,23 @@ private:
     melodee::SampleLibrary library; // service thread: files on the card
     melodee::ProjectStore store;    // service thread: projects on the card
     melodee::InputRoute input_route; // service thread: Input Config's source on the hardware, USB-C in, the speaker
+    // While the USB-C port is a USB host, what the computer would record goes to the audio device on it instead
+    // (base's UsbAudioOutput on "host"): started and stopped on the service thread, fed by the audio thread.
+    UsbAudioOutput host_out;
+    std::atomic<bool> host_out_live {false};
+    std::atomic<float> host_out_peak {0.0f}; // audio thread: the loudest sample sent to the device since the screen looked
+    std::array<int32_t, audio_frames * audio_channels> host_out_block {}; // audio thread: the block at OUT LEVEL
+    // Service thread: the USB audio devices on the port (looked at every second while it is a host), the one opened
+    // ("host:<card id>"; "" none) for USB in (InputRoute) and for host_out (only when it plays).
+    std::vector<UsbHostCard> host_cards;
+    uint32_t host_cards_at = 0;
+    bool host_was = false;
+    std::string host_target, host_out_target;
+    void follow_usb_host(uint32_t now); // service thread
+    unsigned usb_cards_seen = 0; // MIDI thread: the machine.usb_cards_serial last handed to the shell
     melodee::PluginRack plugins;     // its own thread: the plug-ins the project uses (freed before the engine host)
     melodee::PrintEngine printer;    // its own thread: prints (freeze plan F2a), stopped before the rack and library go
-    // About (round 2): how the machine is doing, read on the service thread (each core every half second, the
+    // System (round 2): how the machine is doing, read on the service thread (each core every half second, the
     // card every five) and copied into the snapshot by the screen thread.
     struct MachineReadings {
         std::array<std::atomic<uint8_t>, 8> core_load {};
@@ -86,9 +101,15 @@ private:
         std::atomic<float> plugins_load {0};
         std::atomic<bool> card {false};
         std::atomic<uint64_t> card_free {0}, card_total {0};
+        std::atomic<unsigned> usb_devices {0};
+        std::mutex usb_lock; std::string usb_device; // the first device's name; the lock is never the audio thread's
+        std::vector<std::string> usb_cards;          // the USB audio devices' names (under usb_lock)
+        std::atomic<unsigned> usb_cards_serial {0};  // counts changes to usb_cards
+        std::atomic<unsigned> usb_card_rate {0};
+        std::atomic<bool> usb_card_in {false}, usb_card_out {false};
     } machine;
     std::vector<CpuTimes> cpu_before; // service thread: the last reading of each core
-    uint32_t machine_at = 0, card_at = 0; // service thread: when they were read
+    uint32_t machine_at = 0, card_at = 0, usb_at = 0; // service thread: when they were read
     void read_machine(Hardware& hardware); // service thread
     // Roadmap P2: whether the render threads keep to cores 1-3 and the rest to core 0 unless $MELODEE_RENDER_THREADS
     // says otherwise (measured on the MPC, docs/ROADMAP.md); and the service thread's sweep that keeps the rest there.
@@ -112,6 +133,7 @@ private:
     melodee::ui::BootAnimation boot;          // screen thread: the logo, then the app
     std::atomic<bool> boot_skip {false};      // a button or pad pressed: the boot animation fades out now
     melodee::ui::Screensaver saver;           // screen thread: Settings' Screensaver (shell/screensaver.h)
+    std::string saver_cover;                  // screen thread: the screensaver's Cover art this frame (prepare_screen())
     std::atomic<bool> saver_shows {false};    // the saver covers the screen: the service thread dims the backlight
     std::atomic<uint32_t> touched {0};        // now_ms() of the last control, remote press or MIDI note: the saver waits
     uint64_t power_presses = 0;               // service thread
@@ -129,6 +151,7 @@ private:
     MidiQueue<4, melodee::Context::PrintAsk> remote_print;
     MidiQueue<2, std::array<char, 40>> remote_stems; // `melodee-stems NAME`: STEMS from Song's export, as B2 there
     std::atomic<bool> panic_asked {false}; // `melodee-midi panic`
+    std::atomic<uint8_t> usb_host_done {0}; // UsbHost::Answer of the last USB HOST switch, for the MIDI thread
     bool power_known = false;
     melodee::ScreenReader reader;                 // screen thread: what a device's voice says (speak())
     std::atomic<uint32_t> move_now_seen {0};      // the Move's controls the audio thread handed over (move_now())
