@@ -57,6 +57,12 @@ The pads control the loops too, one column per loop:
 
 Hold **LOOP** on any other page: the pads are this grid until you let go.
 
+A MIDI foot pedal can do the same jobs from any page. On **MIDI Config**
+(**SHIFT** + **Pad 8**), learn **Remote loop CC**, **Remote punch CC**,
+**Remote overdub CC**, **Remote undo CC** and **Remote save CC**; **Remote
+loop target** sets whether punch, overdub and undo act on the selected loop
+or all four. See [Example 8](midi-and-sync.md#example-8-control-the-looper-with-foot-pedals).
+
 **B3** (**MORE**) opens the loop's sheet. **B1** (**BACK**) closes it.
 **B2** (**COMMIT**) puts the loop onto the next empty pad of the selected
 kit (**TO B01**). On an audio track it puts the loop into the pattern in

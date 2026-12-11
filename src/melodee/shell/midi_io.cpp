@@ -7,6 +7,7 @@
 #include "melodee/model/sampler.h"
 #include "melodee/shell/context.h"
 #include "melodee/shell/input_route.h"
+#include "melodee/shell/looper_jobs.h"
 #include "melodee/shell/midi_config_rows.h"
 #include "melodee/shell/project_store.h"
 #include "melodee/shell/scale_keys.h"
@@ -115,7 +116,9 @@ void Context::midi_learn(unsigned row) {
     if (midi_learning() && ui.midi_learn_row == row) { ui.midi_learn_until = 0; notice(ui::Icon::Din, "Learn off"); return; }
     ui.midi_learn_row = uint8_t(row);
     ui.midi_learn_until = std::max<uint32_t>(now + learn_ms, 1);
-    notice(ui::Icon::Din, row == PresetCcRow ? "Turn knob right" : row == PlayCcRow || row == RecordCcRow ? "Press button" : "Move control");
+    const bool pedal = row == PlayCcRow || row == RecordCcRow || row == PunchCcRow || row == OverdubCcRow ||
+                       row == UndoCcRow || row == SaveCcRow;
+    notice(ui::Icon::Din, row == PresetCcRow ? "Turn knob right" : pedal ? "Press pedal" : "Move control");
 }
 
 bool Context::midi_learning() const { return ui.midi_learn_until && now < ui.midi_learn_until && ui.page == PageId::MidiConfig; }
@@ -123,7 +126,9 @@ bool Context::midi_learning() const { return ui.midi_learn_until && now < ui.mid
 void Context::learned_midi(unsigned row) {
     const auto& m = ui.settings.midi;
     const unsigned cc = row == TrackCcRow ? m.track_cc : row == PatternCcRow ? m.pattern_cc : row == SceneCcRow ? m.scene_cc
-                      : row == PlayCcRow ? m.play_cc : row == RecordCcRow ? m.record_cc : m.preset_cc;
+                      : row == PlayCcRow ? m.play_cc : row == RecordCcRow ? m.record_cc
+                      : row == LoopCcRow ? m.loop_cc : row == PunchCcRow ? m.punch_cc : row == OverdubCcRow ? m.overdub_cc
+                      : row == UndoCcRow ? m.undo_cc : row == SaveCcRow ? m.save_cc : m.preset_cc;
     notice(ui::Icon::Din, "CC " + std::to_string(cc) + " learned"); // the row, its channel and the knob's mode: on the page
     if (store) store->save_settings(ui.settings.text());
 }
@@ -360,6 +365,11 @@ void MidiIo::remote_knob(Context& c, unsigned channel, unsigned cc, unsigned val
         else if (row == PatternCcRow) m.pattern_cc = uint8_t(cc);
         else if (row == PlayCcRow) m.play_cc = uint8_t(cc);
         else if (row == RecordCcRow) m.record_cc = uint8_t(cc);
+        else if (row == LoopCcRow) m.loop_cc = uint8_t(cc);
+        else if (row == PunchCcRow) m.punch_cc = uint8_t(cc);
+        else if (row == OverdubCcRow) m.overdub_cc = uint8_t(cc);
+        else if (row == UndoCcRow) m.undo_cc = uint8_t(cc);
+        else if (row == SaveCcRow) m.save_cc = uint8_t(cc);
         else m.scene_cc = uint8_t(cc);
         m.remote_channel = uint8_t(channel);
         c.ui.midi_learn_until = 0;
@@ -371,8 +381,9 @@ void MidiIo::remote_knob(Context& c, unsigned channel, unsigned cc, unsigned val
     if (steps) c.remote_preset(steps);
 }
 
-// Remote: a CC on MIDI Config's Remote channel selects a track, launches a pattern on the selected track or a scene, or
-// presses Play (Stop while playing) or Seq Record (issue 7: a foot pedal, the hands on the keys).
+// Remote: a CC on MIDI Config's Remote channel selects a track, launches a pattern on the selected track or a scene,
+// presses Play (Stop while playing) or Seq Record (issue 7: a foot pedal, the hands on the keys), or works the Looper
+// (loop selection, punch, overdub, undo, save; shell/looper_jobs.cpp).
 void MidiIo::do_remote(Context& c, const RemoteJob& job) {
     using K = RemoteJob::Kind;
     switch (job.kind) {
@@ -393,6 +404,12 @@ void MidiIo::do_remote(Context& c, const RemoteJob& job) {
         else c.play();
         break;
     case K::Record: c.seq_record(); break; // as the button: arm, record now, or stop recording
+    case K::Loop: c.ui.loop = uint8_t(job.index % loop_tracks); c.notice("Loop " + std::to_string(unsigned(c.ui.loop) + 1)); break;
+    case K::LoopNext: looper_pedal(c, PedalJob::Next); break;
+    case K::Punch: looper_pedal(c, PedalJob::Punch); break;
+    case K::Overdub: looper_pedal(c, PedalJob::Overdub); break;
+    case K::Undo: looper_pedal(c, PedalJob::Undo); break;
+    case K::Save: looper_pedal(c, PedalJob::Save); break;
     default: break;
     }
 }
