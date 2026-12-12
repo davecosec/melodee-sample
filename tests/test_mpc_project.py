@@ -156,7 +156,7 @@ class MpcProject(unittest.TestCase):
         self.assertIn("scene 0 name=Hook Part\n", out)
         self.assertIn("song steps=2 steps_left_out=1 songs_left_out=1 clips=2 markers=2 tempo_points=2 bars=9", out)
         self.assertIn("clip track=0 pattern=0 bar=0 bars=6\nclip track=0 pattern=1 bar=6 bars=3", out)
-        self.assertIn("marker bar=0 name=Hook Part\nmarker bar=6 name=SEQ 2", out)
+        self.assertIn("marker bar=0 name=Hook Part\nmarker bar=6 name=SCENE 2", out)
         self.assertIn("tempo bar=0 tempo=1050 ramp=0\ntempo bar=6 tempo=725 ramp=0", out)
         self.assertIn("clips=2 markers=2 tempo_points=0", ignored)
 
