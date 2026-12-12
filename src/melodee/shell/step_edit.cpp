@@ -386,7 +386,7 @@ void set_event_nudge(Context& c, int offset) {
         const auto& e = pattern.events[size_t(lead)];
         const int64_t to = std::clamp<int64_t>(int64_t(nudge_base(pattern, e)) + offset, 0, int64_t(pattern.length) - 1);
         if (to == int64_t(e.tick)) return;
-        if (!roll_marks_shift(pattern, c.ui, to - int64_t(e.tick))) { c.notice(ui::Icon::Ban, "No room to move"); return; }
+        if (!roll_marks_shift(pattern, c.ui, to - int64_t(e.tick))) { c.notice(ui::Icon::Ban, "No room here"); return; }
         c.sync_pattern(c.ui.track, c.track().pattern);
         roll_follow(pattern, c.ui, lane);
         roll_select(pattern, c.ui, lane);

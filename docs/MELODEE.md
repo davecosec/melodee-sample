@@ -871,7 +871,7 @@ hold to steer, Shift + Seq to zoom in**.
   so none passes 1 or 127; 60, 85, 100 up 10: 70, 95, 110), Shift + K1
   NUDGE moves them all by the same ticks (the card reads the note in focus
   when it is marked, else the first marked; nothing moves when one would
-  leave the pattern or land on a note of its row: No room to move), Shift + K2 their
+  leave the pattern or land on a note of its row: No room here), Shift + K2 their
   velocity ramp (VEL RAMP, the last note this far off the first), Erase +
   wheel pulls them a quarter of the way to the grid each detent, − / + move
   them an octave, and Shift + Erase copies them (header COPY: Push pastes

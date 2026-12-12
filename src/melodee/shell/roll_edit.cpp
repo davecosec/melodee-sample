@@ -113,7 +113,7 @@ void roll_shift_up(Context& c) {
     if (ui.shift_used) return;
     switch (roll_shift_tap(ui, c.track().pattern, c.now)) { // a Shift tap; two: SELECT
     case RollShiftTap::Cleared: c.notice(ui::Icon::Note, "Selection off"); break;
-    case RollShiftTap::SelectOn: c.notice(ui::Icon::Note, "SELECT: Push marks notes"); break;
+    case RollShiftTap::SelectOn: c.notice(ui::Icon::Note, "Push marks notes"); break;
     case RollShiftTap::SelectOff: {
         unsigned n = selected(c) ? unsigned(roll_marked_events(c.pattern(), ui).size()) : 0;
         c.notice(ui::Icon::Note, n ? std::to_string(n) + (n == 1 ? " note selected" : " notes selected") : std::string("Select off"));
@@ -160,7 +160,7 @@ bool roll_shift_down(Context& c) {
     std::string what = keys.size() == 1 ? key_label(t, keys[0]) : std::to_string(keys.size()) + " pads";
     if (r.slice) what += slice == slice_random ? std::string(" random slice") : " slice " + std::to_string(slice);
     const std::string count = std::to_string(r.notes) + (r.notes == 1 ? " note" : " notes");
-    if (r.on) c.notice(ui::Icon::Note, what + ": " + count + (r.full ? " (128 max)" : ""));
+    if (r.on) c.notice(ui::Icon::Note, what + ": " + (r.full ? std::string("128 max") : count));
     else c.notice(ui::Icon::Note, what + ": off");
     roll_select(p, ui, -1);
     return true;
