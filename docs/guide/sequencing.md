@@ -285,7 +285,7 @@ as an outline. The cards
 that belong to one pattern name it too: **B4 LENGTH**, **B4 Q**.
 
 A MIDI keyboard playing the track writes notes on Roll and Step Edit as the
-pads do.
+pads do: on Roll with **SEQ RECORD** armed, on Step Edit always.
 
 **Roll**
 
@@ -297,8 +297,14 @@ Roll is a piano roll. On a kit, each row is a pad.
   on to the next step. **−** / **+** walk the chord in the step, then move
   the cursor's pitch a semitone.
 - The note under the cursor is white and named in the header.
-- A pad writes a note at the cursor, one step long. **PAD BANK** moves the
-  pads up an octave (**SHIFT**: down).
+- To write notes with the pads, stop and press **SEQ RECORD** (its light
+  flashes). A pad then writes a note at the cursor, one step long. Press
+  **SEQ RECORD** again when you are done. **PLAY** while it flashes starts a
+  recording.
+- With **SEQ RECORD** off, stopped or playing, a pad only plays its sound and
+  moves the cursor to its row. On a note that starts at the cursor, it picks
+  that note.
+- **PAD BANK** moves the pads up an octave (**SHIFT**: down).
 - **K1** length, **K2** velocity, **K3** chance of the note under the cursor.
   **SHIFT** + **K1**: nudge the note early or late.
 - Hold a pad on the note under the cursor and turn **K1**–**K3** to lock
@@ -319,8 +325,8 @@ Roll is a piano roll. On a kit, each row is a pad.
 one. The header shows how many (**4 SEL**). To mark every note of a pad,
 hold the pad, then press **SHIFT**: all its notes in the pattern are marked,
 added to the notes already marked. Hold more pads to mark theirs too. The
-same again takes them out. A pad pressed on an empty place writes no note
-when **SHIFT** follows while it is held. On a chopped pad whose note under
+same again takes them out. With **SEQ RECORD** armed, a pad pressed on an
+empty place writes no note when **SHIFT** follows while it is held. On a chopped pad whose note under
 the cursor plays a slice, the first **SHIFT** marks that slice's notes, the
 second all the pad's notes, the third none. Let go of **SHIFT**, and the
 controls act on all the marked notes:

@@ -920,8 +920,11 @@ hold to steer, Shift + Seq to zoom in**.
   many ticks it sits early or late of its nearest grid line; the cursor
   follows it), Shift + K3 ZOOM (ROLL again: its ratchet, drawn as its hits along the note). A pad held on the note in
   focus turns the cards to locks on it (Erase + pot: that lock out), as a step held on Step Edit's STEPS mode (header
-  LOCK; a locked note has a square at its start). A pad writes its note
-  at the cursor's place (one step of Q long) or focuses it if it is there; Pad Bank
+  LOCK; a locked note has a square at its start). A pad or a MIDI key
+  writes its note at the cursor's place (one step of Q long) only with Seq Record
+  armed (stopped, its light flashing; `roll_play()`); with it off, stopped or
+  playing, it sounds and the cursor goes to its row, and the first on an empty
+  place since Roll opened says "Arm to write". A note already there is focused either way; Pad Bank
   is the pads' octave (Shift: down). Erase tapped alone deletes the note in
   focus; Erase + pad asks, then erases that key's notes. Push opens its
   sheet: accent, slide, tie, delete as cards (`ui::card_sheet`), accent

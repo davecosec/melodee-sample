@@ -53,7 +53,8 @@ settings** in Settings, **SYSTEM**.
     plays, at once.
   - Remote CCs are heard from any port and are not passed on to the tracks.
     A value past the last track, pattern or sequence does nothing.
-  - On **Step Edit** and **Roll**, keys write notes as the pads do. Step Edit
+  - On **Step Edit** and **Roll**, keys write notes as the pads do (on Roll
+    with **SEQ RECORD** armed). Step Edit
     writes at the caret and moves on when every key is let go. With a step
     held on Step Edit's pads, the keys played go into that step.
 - **MIDI clock in**: Start, Continue, Stop, Song Position and tempo. The
@@ -109,8 +110,9 @@ The MPC's USB-C port is for a computer; a controller cannot plug into it.
 3. Press **SEQ RECORD** and **PLAY** to record. The pitch strip and the mod
    strip record as Motion lanes.
 
-On **Step Edit**, each key writes a note at the caret. On **Roll**, a key
-writes at the cursor.
+On **Step Edit**, each key writes a note at the caret. On **Roll**,
+stop and press **SEQ RECORD**: a key then writes at the cursor. With
+**SEQ RECORD** off, the keys only play.
 
 #### Play the scale on the white keys
 

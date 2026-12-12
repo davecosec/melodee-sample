@@ -13,6 +13,7 @@ Changes in Melodee for the Akai MPC Sample. Install and update steps, and the no
 
 ### Changed
 
+- **Roll writes notes only with SEQ RECORD on.** With **SEQ RECORD** off, a pad or a MIDI key on Roll now only plays its sound and moves the cursor to its row, stopped or playing, so you can play without adding notes. To write at the cursor, stop and press **SEQ RECORD** (its light flashes), then press the pads as before. A pad still picks the note that starts at the cursor. Step Edit works as before.
 - **Eight layers on a pad.** A kit pad holds up to eight samples (four before), as MPC 3's pads do. **K1** on **LAYERS** goes through all eight; the page shows four at a time. MPC 3 pads of five to eight layers now load as the pad's own layers, so you can set each layer's tune, level and velocities. Projects you have open as before. A project with more than four layers on a pad opens in 0.14.2 and earlier without layers 5 to 8, and saving it there removes them.
 - **Copied bars on Song are placed with PLACE too.** After **SHIFT** + **ERASE** on a loop range, **B3** is **PLACE** and **B1** is **CANCEL** until you put the bars down, and the header shows how many they are. With all tracks shown, the copy now brings its markers and tempo changes. A marker's name is shortened when the next marker is close.
 
