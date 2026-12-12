@@ -518,7 +518,7 @@ namespace {
 // from its sample, up the key from the key's root, the sample its own note (as 16 Levels' Scale, kit_root_shift()).
 int pitch_pad_semitones(const Project& project, const Track& track, unsigned pad, unsigned n, int octave) {
     const auto& sound = track.pads[pad % sampler_pads];
-    const int own = sound.used() ? root_shift(project, sound.sample) : 0;
+    const int own = root_shift(project, sound);
     int root = ((int(project.root) + track.transpose - own) % 12 + 12) % 12;
     if (root > 6) root -= 12;
     return root + level_scale_step(project, n % 16) + 12 * octave;
@@ -1037,7 +1037,9 @@ void Context::apply(const Binding& b, int value) {
     }
     case Kind::PadStart: { // Trim's handles, in frames
         auto was = trim_view(project, ui);
-        pad().start = uint32_t(value); send_pad(ui.track, t.last_pad);
+        pad().start = uint32_t(value);
+        if (!stock_sample_mode()) pad().part_moved();
+        send_pad(ui.track, t.last_pad);
         trim_moved(was);
         break;
     }
@@ -1045,6 +1047,7 @@ void Context::apply(const Binding& b, int value) {
         auto was = trim_view(project, ui);
         uint32_t frames = project.samples[pad().sample % sample_slots].frames, at = uint32_t(value);
         pad().end = at >= frames ? 0 : at; // the sample's end is kept as 0, so it follows a longer reload
+        if (!stock_sample_mode()) pad().part_moved();
         send_pad(ui.track, t.last_pad);
         trim_moved(was);
         break;

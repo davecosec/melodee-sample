@@ -23,6 +23,7 @@
 #include "melodee/shell/project_samples.h"
 #include "melodee/shell/sampler_map.h"
 #include "melodee/shell/ask.h"
+#include "melodee/shell/pad_tuner.h"
 #include "melodee/shell/bindings.h"
 #include "melodee/shell/button_jobs.h"
 #include "melodee/shell/fader_job.h"
@@ -242,6 +243,7 @@ void Shell::lights(SurfaceLights& lights, uint32_t now) {
         if (ui_.files_cursor >= ui_.files_count) ui_.files_cursor = uint16_t(ui_.files_count ? ui_.files_count - 1 : 0); // a row deleted: the last one left
         if (ui_.page == PageId::Chop && !ui_.slices.count) context_.rechop();
     }
+    context_.part_notes_tick(now); // the notes of the parts pads play
     // A KEYGROUP track of one sample plays from that sample's note once it is found, and again when its file changes.
     for (unsigned t = 0; t < track_count; ++t) {
         const auto root = int16_t(keyed_root(*project_, project_->tracks[t]));
@@ -569,7 +571,7 @@ void Shell::lights(SurfaceLights& lights, uint32_t now) {
             std::string folder = library_ ? library_->folder() : std::string();
             std::lock_guard<std::mutex> guard(text_lock);
             pad_name_text = pad.used() ? project_->samples[pad.sample % sample_slots].name : "";
-            pad_root_now.store(pad.used() ? project_->samples[pad.sample % sample_slots].root : root_none, std::memory_order_relaxed);
+            pad_root_now.store(pad.used() ? pad_note_of(project_->samples[pad.sample % sample_slots], pad).root : root_none, std::memory_order_relaxed);
             folder_text = folder.empty() ? folder : folder.substr(folder.find_last_of('/') + 1);
             const auto* last = context_.edits.last();
             undo_text = last ? last->what : std::string();

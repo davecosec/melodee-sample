@@ -325,12 +325,13 @@ void Context::tune_pad() {
     const auto& ref = project.samples[pad->sample % sample_slots];
     if (pad->warped() && track().params[sampler::FollowHow] == 2) { notice(ui::Icon::Ban, "Warp by pitch"); return; }
     if (!pad_tuning(ref, *pad).known) { notice(ui::Icon::Ban, "No note found"); return; }
-    const int fine = tuned_fine(ref.cents, pad->fine);
+    const int fine = tuned_fine(pad_note_of(ref, *pad).cents, pad->fine);
     if (fine != pad->fine) {
         close_gesture();
         apply(Binding {Binding::Kind::PadFine, 0, -pad_fine_most, pad_fine_most, pad->fine}, fine);
         close_gesture();
     }
+    pad->note.keyed = true; // tuned by it: it is the pad's note
     const auto now = pad_tuning(ref, *pad);
     notice(ui::Icon::Check, std::string(note_letter(unsigned(now.pitch_class))) + " \xc2\xb7 Fine " + (fine > 0 ? "+" : "") + std::to_string(fine)); // in tune, Fine in cents
 }

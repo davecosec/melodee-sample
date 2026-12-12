@@ -244,7 +244,7 @@ void Context::load_file(const std::string& path, const std::string& name, bool n
     } else sound = empty_pad(ui.track, unsigned(kit)); // Melodee's new pad; an MPC project's: what its instrument holds
     if (sound.sample != uint16_t(slot)) edit.pad_after.trims.clear(); // round 3: another file's zones are not these
     sound.sample = uint16_t(slot);
-    if (start || end) { sound.start = start; sound.end = end; sound.loop_start = start; } // the trim sheet's (shell/browse_trim.h)
+    if (start || end) { sound.start = start; sound.end = end; sound.loop_start = start; sound.part_moved(); } // the trim sheet's (shell/browse_trim.h)
     if (project.samples[size_t(slot)].instrument()) { // played on keys: held while held, no region of its own
         sound.play = PadPlay::Gate; sound.decay = 100; sound.sustain = 100;
         if (!keep) sound.mono = false; // a fresh instrument pad is Poly (chords on Keys); a kept pad keeps its Mono
@@ -438,6 +438,7 @@ void Context::take_landed(unsigned t, unsigned kit, unsigned slot, const LoadedS
         } else {
             sound = PadSound {};
             sound.sample = uint16_t(slot); sound.start = start; sound.end = end;
+            sound.part_moved();
         }
         send_pad(t, pad);
         edit.pads_after.emplace_back(uint8_t(pad), pad_state(track, pad));

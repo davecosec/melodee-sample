@@ -35,8 +35,8 @@ namespace fs = std::filesystem;
 
 namespace {
 // Its note (engine/root_find.h) as SampleRef::root and SampleRef::cents keep it.
-void found_root(const std::vector<float>& mono, int8_t& root, int8_t& cents) {
-    const SampleRoot found = find_root(mono);
+void found_root(const std::vector<float>& mono, int8_t& root, int8_t& cents, bool part = false) {
+    const SampleRoot found = find_root(mono, part);
     root = found.found() ? int8_t(found.pitch_class) : root_none;
     cents = found.found() ? int8_t(std::clamp(found.cents, -50, 50)) : int8_t(0);
 }
@@ -96,6 +96,48 @@ int8_t SampleLibrary::cents_of(unsigned n, const char* path) const {
     std::lock_guard<std::mutex> guard(lock);
     const auto& s = shown_at(n);
     return s.path == path ? s.cents : int8_t(0);
+}
+bool SampleLibrary::find_part_note(unsigned n, uint32_t from, uint32_t to) {
+    if (part_search.load(std::memory_order_acquire) != PartSearch::Idle) return false;
+    part_found = {};
+    part_found.slot = uint16_t(n % sample_slots); part_found.from = from; part_found.to = to;
+    part_search.store(PartSearch::Running, std::memory_order_release);
+    pool.post([this] {
+        auto& out = part_found;
+        const uint32_t most = out.from + 8 * 44100; // what find_root() hears of it
+        const uint32_t last = out.to ? std::min(out.to, most) : most;
+        SampleData part;
+        std::shared_ptr<ZonePart> stream;
+        uint32_t first = 0;
+        {
+            std::lock_guard<std::mutex> guard(lock);
+            const SampleData* data = data_of[out.slot];
+            if (data && !data->multi && !data->growth) {
+                out.path = shown_at(out.slot).path;
+                first = data->own(out.from);
+                const uint32_t end = std::max(data->own(last), first);
+                part.rate = data->rate; part.frames = end - first;
+                if (data->stream) stream = data->stream;
+                else if (end <= data->left.size() && end <= data->right.size()) {
+                    part.left.assign(data->left.begin() + first, data->left.begin() + end);
+                    part.right.assign(data->right.begin() + first, data->right.begin() + end);
+                } else part.frames = 0;
+            }
+        }
+        if (stream && part.frames) { // off the lock: the card's time
+            part.left.resize(part.frames); part.right.resize(part.frames);
+            if (!read_frames(*stream, first, part.frames, part.left.data(), part.right.data())) part.frames = 0;
+        }
+        if (part.frames) found_root(model_mono(part), out.root, out.cents, true);
+        part_search.store(PartSearch::Done, std::memory_order_release);
+    });
+    return true;
+}
+bool SampleLibrary::part_note(PartFound& out) {
+    if (part_search.load(std::memory_order_acquire) != PartSearch::Done) return false;
+    out = std::move(part_found);
+    part_search.store(PartSearch::Idle, std::memory_order_release);
+    return true;
 }
 void SampleLibrary::hold(unsigned n, std::vector<HeldRange> ranges) {
     std::lock_guard<std::mutex> guard(lock);

@@ -119,6 +119,13 @@ Undo (**SHIFT** + **−**) takes it back. A sample with no single note (a drum, 
 chord) shows **No note**, and **TUNE** does nothing. A keygroup track of one
 sample shows the tuner too; a multisampled instrument does not.
 
+On a pad trimmed to a part of its sample, the tuner reads that part alone and
+reads it again when you move **START** or **END**. Two pads that play
+different parts of one sample can show different notes. 16 Levels, chords and
+keygroup tracks then play from that note. A pad trimmed in an earlier version
+keeps its old pitch there until you move **START** or **END** or press
+**TUNE**.
+
 ![TUNE: the tuner reads A, 18 cents flat](../images/screens/tunenote.png)
 
 **PLAY**: **K1** Mono or Poly, **K2** mute group, **K3** start offset.

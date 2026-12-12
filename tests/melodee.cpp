@@ -15051,6 +15051,21 @@ void pad_tuner_maths() {
     CHECK(take.root == root_unread && take.cents == cents_unread);
     keep_note(take, root_none, 0);
     CHECK(!pad_tuning(take, PadSound {}).known);
+    // A pad that plays a part of a take with no one note shows that part's, moved by its Pitch and Fine.
+    take.frames = 41000;
+    PadSound word;
+    word.sample = 0; word.start = 10644; word.end = 24228;
+    CHECK(!pad_tuning(take, word).known);
+    word.note = {10644, 24228, 10, 32, false};
+    t = pad_tuning(take, word);
+    CHECK(t.known && t.pitch_class == 10 && t.cents == 32);
+    word.fine = int8_t(tuned_fine(pad_note_of(take, word).cents, 0));
+    CHECK(word.fine == -32 && pad_tuning(take, word).cents == 0);
+    word.end = 24000; // moved off it: not known until it is found again
+    CHECK(!pad_tuning(take, word).known);
+    keep_note(take, 2, -12); // and over a take with a note, the part's none is none
+    word.note = {10644, 24000, root_none, cents_unread, true};
+    CHECK(!pad_tuning(take, word).known);
 }
 
 void expansion_covers() {
