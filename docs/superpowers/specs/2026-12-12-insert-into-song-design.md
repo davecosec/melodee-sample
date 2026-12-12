@@ -1,6 +1,6 @@
 # Insert into Song, copy a part (issue 129)
 
-Short design, 2026-12-12. Not approved yet.
+Short design, 2026-12-12. Approved by Kerem the same day.
 
 ## Why
 
