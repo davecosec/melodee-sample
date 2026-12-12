@@ -5748,7 +5748,40 @@ void projects_and_polish() {
     CHECK(scope(K::Tempo).kind == S::Tempo && scope_name(project, ui, scope(K::Tempo)) == "Tempo"); // K1 on TEMPO: one step a turn
     project.tempo = 1200; project.pattern_tempo[3] = 900; project.seq_tempo = true;
     CHECK((tempo_of(project) == TempoState {1200, project.pattern_tempo, true}));
-    CHECK(scope(K::ClickLevel).none() && scope(K::PatternLength).none() && scope(K::FileJump).none());
+    CHECK(scope(K::ClickLevel).none() && scope(K::RollZoom).none() && scope(K::FileJump).none());
+    // Issue 172: the pattern's length and Q, and an audio track's take, are the pattern's: a step each, as its notes;
+    // a frozen track's prints hold the same ones. Time Correct's own settings and the project's swing are no pattern's.
+    project.tracks[2].pattern = 5;
+    for (K kind : {K::PatternLength, K::PatternSteps, K::Division, K::RegionGain, K::RegionStart, K::RegionEnd, K::RegionFadeIn,
+                   K::RegionFadeOut, K::RegionReverse, K::RegionWarp, K::RegionBpm, K::RegionSemi, K::RegionFine}) {
+        CHECK(scope(kind) == (UndoScope {S::Pattern, 2, 5}));
+        Binding b; b.kind = kind;
+        CHECK(freeze_scope(project, ui, b) == scope(kind));
+    }
+    CHECK(scope(K::Swing).none() && scope(K::TcSwing).none() && scope(K::TcShift).none());
+    // Roll's cards, every row (NOTE, TRIG, marked notes, a pad held; Shift too): all the pattern's but the view's zoom.
+    {
+        UiState roll;
+        roll.track = 2; roll.page = PageId::Roll; roll.roll_key = uint8_t(sampler_first_note);
+        Pattern notes;
+        for (unsigned n = 0; n < 2; ++n) { Event e; e.tick = n * notes.q(); e.length = notes.q(); e.key = uint8_t(sampler_first_note); e.velocity = 100; notes.add(e); }
+        for (unsigned view = 0; view < 4; ++view) {
+            roll.trig_cards = view == 1;
+            roll.roll_marked = 0;
+            if (view == 2) roll_remark(roll, notes.events), roll.roll_mark_track = 2, roll.roll_mark_pattern = 5;
+            roll.held_note = view == 3 ? 0 : -1;
+            unsigned seen = 0;
+            for (bool shift : {false, true})
+                for (const auto& b : page_bindings(project, roll, notes, shift)) {
+                    if (b.kind == K::None) continue;
+                    ++seen;
+                    if (b.kind == K::RollZoom) CHECK(binding_scope(project, roll, b).none());
+                    else CHECK(binding_scope(project, roll, b) == (UndoScope {S::Pattern, 2, 5}));
+                }
+            CHECK(seen >= 3);
+        }
+    }
+    project.tracks[2].pattern = 0;
     ui.track = 0; // a synth track has no kit pad
     CHECK(scope(K::PadLevel).none());
     using B = SurfaceButton;
@@ -5782,7 +5815,7 @@ void projects_and_polish() {
     CHECK(press_scope(project, ui, B::Play, false).none()); // the transport is not an edit
     CHECK(scope(K::StepVelocity) == (UndoScope {S::Pattern, 2, 3}) && scope(K::StepLength).kind == S::Pattern);
     CHECK(scope(K::StepChance).kind == S::Pattern && scope(K::EventVelocity).kind == S::Pattern && scope(K::EventLength).kind == S::Pattern);
-    CHECK(scope(K::Division).none()); // the grid moves no note
+    CHECK(scope(K::Division) == (UndoScope {S::Pattern, 2, 3})); // the grid moves no note, but it is the pattern's and its feel plays by it
     CHECK(scope_name(project, ui, pattern_scope(project, ui)) == "T3 A4");
     // D4-A: a pattern is named by its bank and pad on every screen and notice; the stock profile keeps P1-P128.
     CHECK(pattern_name(0) == "A1" && pattern_name(17) == "B2" && pattern_name(127) == "H16" && pattern_cell_name(17) == "B2");

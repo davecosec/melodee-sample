@@ -94,9 +94,40 @@ UndoScope binding_scope(const Project& project, const UiState& ui, const Binding
     case Kind::FollowAction: case Kind::FollowOther: case Kind::FollowAfter: case Kind::FollowChance: // roadmap P5: a pattern's follow action
     case Kind::PatternProgram: // a MIDI track's pattern's own program
     case Kind::StockLength: case Kind::StockBars: case Kind::RtSwing: // the stock app's sequence length and RT Swing
+    case Kind::PatternLength: case Kind::PatternSteps: case Kind::Division: // issue 172: its length (Free too) and its Q
+    case Kind::RegionGain: case Kind::RegionStart: case Kind::RegionEnd: case Kind::RegionFadeIn: case Kind::RegionFadeOut:
+    case Kind::RegionReverse: case Kind::RegionWarp: case Kind::RegionBpm: case Kind::RegionSemi: case Kind::RegionFine: // an audio track's take
         return pattern_scope(project, ui);
-    default: return {};
+    // Not kept, each named (no default), so that the compiler asks about a new kind (issue 172).
+    // The view, cursors, lists, sheets and what the next note or take will be: nothing of the project.
+    case Kind::None: case Kind::Jump: case Kind::Audition: case Kind::SongZoom: case Kind::TrimZoom: case Kind::ChopZoom:
+    case Kind::RollZoom: case Kind::BrowseStart: case Kind::BrowseEnd: case Kind::BrowseZoom: case Kind::FileJump: case Kind::PluginJump:
+    case Kind::ProjectJump: case Kind::ProjectSort: case Kind::NameSuggest: case Kind::NameChar: case Kind::NamePlace:
+    case Kind::SoundList: case Kind::NewEngine: case Kind::NewSound: case Kind::NewSource: case Kind::NewPort: case Kind::NewChannel:
+    case Kind::TrackPick: case Kind::LoopPick: case Kind::LayerPick: case Kind::ZonePick: case Kind::ModPick: case Kind::MacroPick:
+    case Kind::EntryLength: case Kind::EntryVelocity: case Kind::EntryChance: case Kind::VaryAmount: case Kind::TcShift: case Kind::TcSwing:
+    case Kind::AutoLow: case Kind::AutoHigh: case Kind::AutoStep: case Kind::AutoLayers: case Kind::AutoHold: case Kind::AutoTail:
+    case Kind::AutoTap: case Kind::AutoLoop: case Kind::AutoLevel: case Kind::PrintTapPick: case Kind::PrintTailPick:
+    case Kind::BuildRoot: case Kind::BuildChord: case Kind::BuildInvert: case Kind::JamFrom: case Kind::JamTo: case Kind::MidiSysexFile:
+    case Kind::MotionLane: // turned as the lane's own card, which has its scope
+    // The settings, and what records.
+    case Kind::Features: case Kind::UsageLog: case Kind::SettingRow: case Kind::MidiRow: case Kind::ClickLevel: case Kind::PreviewLevel:
+    case Kind::RecThreshold: case Kind::RecLength: case Kind::RecGain: case Kind::RecSource: case Kind::RecTap:
+    case Kind::InputMonitor: case Kind::AudioSource: case Kind::AudioMonitorMode:
+    // Played: the wheel, the bend, a macro, a mute, the pattern launched, the Looper.
+    case Kind::ModWheel: case Kind::PitchBend: case Kind::MacroValue: case Kind::PadMute: case Kind::TrackPattern:
+    case Kind::LoopLength: case Kind::LoopLevel: case Kind::LoopFeedback: case Kind::LoopQuantize: case Kind::LoopThen:
+    case Kind::LoopPan: case Kind::LoopSend: case Kind::LoopBus: case Kind::LoopSource:
+    // Of the project or a whole track, with no scope that holds them.
+    case Kind::Root: case Kind::Scale: case Kind::Swing: case Kind::TimeSignature: case Kind::StockSignature: case Kind::StockDivision:
+    case Kind::SceneTempo: case Kind::SceneColour: case Kind::TrackSpeed: case Kind::Engine: case Kind::StageSound: case Kind::PluginParam:
+    case Kind::Layout: case Kind::Transpose: case Kind::ProgKey: case Kind::ProgVoicing:
+    case Kind::LevelsType: case Kind::LevelsLow: case Kind::LevelsHigh: case Kind::MidiPort: case Kind::MidiDrumNote:
+    case Kind::ArpMode: case Kind::ArpRate: case Kind::ArpOctaves: case Kind::ArpGate: case Kind::ArpHold: case Kind::ArpOn:
+    case Kind::ChordType: case Kind::ChordVoicing: case Kind::ChordInvert: case Kind::ChordOn:
+        return {};
     }
+    return {};
 }
 
 bool print_covers(const std::array<TrackFreeze, track_count>& freeze, const UndoScope& s) {
@@ -116,7 +147,7 @@ bool print_covers(const std::array<TrackFreeze, track_count>& freeze, const Undo
 UndoScope freeze_scope(const Project& project, const UiState& ui, const Binding& b) {
     switch (b.kind) {
     case Kind::PadColour: return {}; // a pad's colour is not heard: no print holds it
-    case Kind::PatternSteps: case Kind::PatternLength: case Kind::Division: case Kind::Swing: case Kind::TcShift: case Kind::TcSwing:
+    case Kind::Swing: case Kind::TcShift: case Kind::TcSwing:
         return pattern_scope(project, ui);
     case Kind::TrackSpeed: case Kind::StageSound: case Kind::PluginParam: case Kind::ArpMode: case Kind::ArpRate: case Kind::ArpOctaves:
     case Kind::ArpGate: case Kind::ArpHold: case Kind::ArpOn: case Kind::ChordType: case Kind::ChordVoicing: case Kind::ChordInvert: case Kind::ChordOn:

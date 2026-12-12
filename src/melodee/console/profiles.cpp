@@ -16,6 +16,7 @@
 #include "melodee/shell/spare_bar.h"
 #include "melodee/shell/step_edit.h"
 #include "melodee/shell/step_lane.h"
+#include "melodee/shell/undo_scope.h"
 #include "surface/controls.h"
 #include <algorithm>
 #include <climits>
@@ -406,7 +407,9 @@ bool Console::roll_key(GamepadKey k, bool down, uint32_t now) {
         if (f.focus) { tap(int(B::WheelPush), now); return true; } // a note there: its sheet
         shell.console(now, [](Context& c) { // none: one written there, NEW NOTE long
             if (!c.track().used()) { c.notice(ui::Icon::Ban, "Empty track"); return; }
+            PageEdit step(c, B::WheelPush, false); // one undo step, as a pad's note
             roll_write(c, int(c.ui.roll_key), hear_velocity);
+            step.finish();
         });
         return true;
     }

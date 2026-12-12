@@ -240,7 +240,6 @@ bool roll_marks_quantize(Context& c, int way) {
 bool roll_marks_octave(Context& c, int way) {
     if (!marked(c) || !way) return false;
     auto& ui = c.ui;
-    c.touch_scope(pattern_scope(c.project, ui), 0x5E1EC7B0u);
     const int max_key = c.track().engine == EngineKind::Sampler ? int(sampler_last_key) : 127;
     if (!roll_marks_pitch(c.pattern(), ui, way > 0 ? 12 : -12, roll_lane(c.track()), max_key, 12)) { c.notice(ui::Icon::Ban, "Out of range"); return true; } // no room for an octave
     c.sync_pattern(ui.track, c.track().pattern);

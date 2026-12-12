@@ -2761,7 +2761,9 @@ while following.
   to release: the note it writes, toggles or picks and whatever the wheel,
   the pots or the fader do to it while it is held (undo while holding takes
   that step back). The note cards and Roll's NUDGE are steps like any
-  pot; on Step Edit each step typed in is one. Mute, solo, mode buttons and the transport are not steps.
+  pot, and so are a pattern's length and Q and an audio track's CLIP, FADES
+  and WARP; on Step Edit each step typed in is one. Mute, solo, mode buttons and the transport are not steps,
+  nor are the time signature, a track's speed and the project's swing.
   A load or a new project forgets them. Shift + − undoes as it is let go; held
   0.4 s it opens the undo list (`shell/history_list.h`, `pages/history_sheet.cpp`)
   over the page: the steps kept, newest on top, each with its glyph, its

@@ -129,6 +129,7 @@ void Context::audio_tick() {
         const unsigned p = unsigned(take.pattern) % pattern_count;
         if (free_edit && (free_edit->track != t || free_edit->pattern != int(p))) back(); // it began on another pattern
         if (!r.frames) { back(); continue; }
+        if (free_edit) close_gesture(); // a length turned while its file was written: a step before the take's
         Edit edit = free_edit ? std::move(*free_edit) : begin_edit("Record audio", t, int(p), false);
         auto& pat = patterns.at[t][p];
         if (free_edit) // closed at a bar line it had just passed: it plays to that line (the rest stays in its file)

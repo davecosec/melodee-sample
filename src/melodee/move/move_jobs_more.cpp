@@ -147,9 +147,9 @@ bool MoveLayer::more_job(Job job, const Use& u, const Where& w, uint32_t now) {
         look(now, [&](Context& c) { c.ui.loop_bar = c.ui.steps_bar = uint8_t(u.index % 16); });
         return true;
     case J::LoopRange:
-        edit(now, [&](Context& c) { if (u.held_step >= 0) bar_loop(c, unsigned(u.held_step), unsigned(u.index)); });
+        edit_steps(now, [&](Context& c) { if (u.held_step >= 0) bar_loop(c, unsigned(u.held_step), unsigned(u.index)); });
         return true;
-    case J::OneBarLoop: edit(now, [&](Context& c) { bar_loop(c, unsigned(u.index), unsigned(u.index)); }); return true;
+    case J::OneBarLoop: edit_steps(now, [&](Context& c) { bar_loop(c, unsigned(u.index), unsigned(u.index)); }); return true;
     case J::BarLength: case J::BarVelocity: case J::TransposeBar: case J::NudgeBar:
     case J::TransposeBarOctave: case J::NudgeBarFine: case J::NudgeBarWhole: {
         const int held = u.held_step >= 0 ? u.held_step : -1;
@@ -472,7 +472,8 @@ bool MoveLayer::more_job(Job job, const Use& u, const Where& w, uint32_t now) {
         return true;
     case J::LoopLength: case J::LoopLengthFine:
         unfill();
-        edit(now, [&](Context& c) {
+        look(now, [&](Context& c) { // a turn's detents one undo step, as K1's LENGTH
+            c.touch_gesture(melodee::Binding {melodee::Binding::Kind::PatternLength});
             auto& p = c.pattern();
             const int unit = job == J::LoopLength ? int(c.project.bar_ticks()) : int(p.q());
             const int length = std::clamp(int(p.length) + u.delta * unit, unit, int(c.project.max_length()));

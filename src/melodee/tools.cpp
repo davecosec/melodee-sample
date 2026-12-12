@@ -5612,6 +5612,125 @@ struct KnobPage final : juce::AudioPluginInstance, ScreenSource {
     bool wantsProcess() const override { return false; }
 };
 
+// Undo of a pattern's values on a real shell (issue 172): an audio track's take, the pattern's length and Q, and Roll's
+// octave of marked notes. Each turn one step, undone to the pattern as it was, redone, the edit before it left alone.
+unsigned undo_jobs() {
+    auto owned_host = std::make_unique<EngineHost>(); // large: on the heap, not the stack
+    auto owned_shell = std::make_unique<Shell>(*owned_host);
+    auto& shell = *owned_shell;
+    starter_project(shell.project(), shell.patterns());
+    uint32_t now = 1000;
+    unsigned failed = 0;
+    auto check = [&](bool ok, const std::string& what) {
+        if (!ok) { std::printf("MOVE_JOBS failed: undo, %s\n", what.c_str()); ++failed; }
+    };
+    using K = Binding::Kind;
+    auto turn = [&](K kind, int value) { now += 20; shell.console(now, [&](Context& c) { Binding b; b.kind = kind; b.min = value; b.max = value; c.apply(b, value); }); };
+    auto undo = [&] { now += 20; shell.console(now, [](Context& c) { c.undo(); }); };
+    auto redo = [&] { now += 20; shell.console(now, [](Context& c) { c.redo(); }); };
+    auto pattern = [&] { return shell.console(now, [](Context& c) { return c.pattern(); }); };
+    // `values` turned one after the other on one knob: one step.
+    auto one_step = [&](const char* what, K kind, std::initializer_list<int> values) {
+        turn(K::FeelHumanize, 10 + int(now / 20 % 80)); // the edit before
+        const Pattern before = pattern();
+        for (int v : values) turn(kind, v);
+        const Pattern after = pattern();
+        check(after != before, std::string(what) + ": changed");
+        undo();
+        check(pattern() == before && pattern().lanes == before.lanes, std::string(what) + ": undone, the edit before kept");
+        redo();
+        check(pattern() == after, std::string(what) + ": redone");
+        undo();
+        check(pattern() == before, std::string(what) + ": undone again");
+    };
+    // Every other track off, so that an empty pattern can be Free; track 1 a synth, 2 an audio track.
+    shell.console(now, [](Context& c) {
+        for (unsigned t = 0; t < track_count; ++t) c.project.tracks[t].off = t > 1;
+        auto& audio = c.project.tracks[1];
+        audio = Track {};
+        audio.engine = EngineKind::Audio;
+        c.patterns.at[1][0] = Pattern {};
+        c.select_track(1);
+        auto& r = c.pattern().audio;
+        r.take = 1; r.frames = r.take_frames = 4 * 44100;
+    });
+    one_step("CLIP START", K::RegionStart, {200, 500});
+    one_step("CLIP END", K::RegionEnd, {3500, 3000});
+    one_step("CLIP LEVEL", K::RegionGain, {-10, -60});
+    one_step("FADE IN", K::RegionFadeIn, {100, 300});
+    one_step("FADE OUT", K::RegionFadeOut, {100, 300});
+    one_step("REVERSE", K::RegionReverse, {1});
+    one_step("WARP", K::RegionWarp, {1, 2});
+    one_step("WARP BPM", K::RegionBpm, {1000, 900});
+    one_step("SEMI", K::RegionSemi, {1, 5});
+    one_step("FINE", K::RegionFine, {10, 20});
+    shell.console(now, [](Context& c) {
+        c.patterns.at[1][0] = Pattern {};
+        c.select_track(0);
+        auto& p = c.pattern();
+        p = Pattern {};
+        p.length = 4 * c.project.bar_ticks();
+        p.free = false;
+        for (unsigned n = 0; n < 4; ++n) { Event e; e.tick = n * c.project.bar_ticks(); e.length = p.q(); e.key = 60; e.velocity = 100; p.add(e); }
+        p.set_lane_length(60, 2 * c.project.bar_ticks());
+    });
+    one_step("LENGTH", K::PatternLength, {2, 1, 0});
+    one_step("LENGTH in sixteenths", K::PatternSteps, {40, 20});
+    one_step("Q", K::Division, {0, 1});
+    // Empty: Free to a number of bars, and back to Free.
+    shell.console(now, [](Context& c) { c.pattern() = Pattern {}; });
+    one_step("Free to 8 bars", K::PatternLength, {1, 7});
+    check(pattern().is_free(), "Free again");
+    shell.console(now, [](Context& c) { auto& p = c.pattern(); p.free = false; p.length = 4 * c.project.bar_ticks(); p.set_lane_length(60, 2 * c.project.bar_ticks()); });
+    one_step("4 bars to Free", K::PatternLength, {-1});
+    check(!pattern().is_free() && pattern().lanes.size() == 1, "its length and its lane's back");
+    // A length turned while a Free take grows ends the growing and is the take's: one step, back to Free.
+    shell.console(now, [](Context& c) { c.pattern() = Pattern {}; c.set_recording(true); });
+    check(shell.console(now, [](Context& c) { return c.free_take.track == 0; }), "a Free take grows");
+    turn(K::PatternLength, 2);
+    shell.console(now, [](Context& c) { c.set_recording(false); });
+    check(pattern().length == 3 * shell.project().bar_ticks(), "the length set by hand stays");
+    undo();
+    check(pattern().is_free(), "undo of that take: Free again");
+    redo();
+    check(pattern().length == 3 * shell.project().bar_ticks() && !pattern().is_free(), "redo: the length again");
+    // Roll's marked notes an octave up (Plus): one step a press, none left that undoes nothing.
+    shell.console(now, [](Context& c) {
+        auto& p = c.pattern();
+        Event e; e.length = p.q(); e.key = 60; e.velocity = 100;
+        p.add(e);
+        c.open(PageId::Roll);
+        roll_remark(c.ui, p.events);
+        c.ui.roll_mark_track = c.ui.track; c.ui.roll_mark_pattern = c.track().pattern;
+    });
+    turn(K::FeelHumanize, 77);
+    const size_t steps = shell.console(now, [](Context& c) { c.close_gesture(); return c.edits.size(); });
+    for (bool down : {true, false}) {
+        SurfaceEvent event;
+        event.input.kind = SurfaceInput::Kind::Button;
+        event.input.index = uint8_t(SurfaceButton::Plus);
+        event.input.pressed = down;
+        shell.surface(event, now += 20);
+    }
+    check(pattern().events[0].key == 72, "Plus: the marked note an octave up");
+    check(shell.console(now, [](Context& c) { c.close_gesture(); return c.edits.size(); }) == steps + 1, "an octave is one step");
+    undo();
+    check(pattern().events[0].key == 60 && pattern().feel.humanize == 77, "the octave undone");
+    undo();
+    check(pattern().feel.humanize != 77, "the next undo takes the edit before");
+    // The console's A on an empty place of Roll writes a note: a step of its own.
+    {
+        console::Console con(shell);
+        shell.console(now, [](Context& c) { c.pattern().events.clear(); roll_unmark(c.ui); c.close_gesture(); });
+        turn(K::FeelHumanize, 66);
+        for (bool down : {true, false}) { now += 40; con.gamepad(gamepad_key(GamepadKey::A, down), now); con.tick(now); }
+        check(pattern().events.size() == 1, "A on Roll writes a note");
+        undo();
+        check(pattern().events.empty() && pattern().feel.humanize == 66, "undo takes the note, the edit before kept");
+    }
+    return failed;
+}
+
 // --melodee-move-jobs: the Move layer (melodee/move/) on a real shell: Ableton Move's controls, as the Move sends
 // them, do what docs/MOVE_CONTROLS.md says, and nothing reached here is a job the layer does not do yet.
 int move_jobs() {
@@ -5707,6 +5826,22 @@ int move_jobs() {
     };
     auto touch = [&](unsigned index, bool down) { MoveInput in; in.kind = MoveInput::Kind::Touch; in.index = uint8_t(index); in.down = down; send(in); };
     auto shifted = [&](auto&& what) { now += 400; key(M::Shift, true); what(); key(M::Shift, false); }; // apart: no double press (Shift lock)
+    // Loop held + the wheel: the pattern's length, a turn one undo step (issue 172); a loop's bars in Loop Mode one too.
+    {
+        auto length = [&] { return shell.console(now, [](Context& c) { return c.pattern().length; }); };
+        const uint32_t was = length();
+        now += 3000;
+        key(M::Loop, true); turn(MoveInput::Kind::Wheel, 0, 1); turn(MoveInput::Kind::Wheel, 0, 1); key(M::Loop, false);
+        check(length() == was + 2 * project().bar_ticks(), "Loop held + the wheel: two bars longer");
+        press(M::Undo);
+        check(length() == was, "Undo takes the whole turn back");
+        shell.console(now, [](Context& c) { if (!c.ui.loop_mode) c.ui.loop_mode = true; });
+        step(0, true); step(2, true); step(2, false); step(0, false);
+        check(layer.last_job() == "LoopRange" && length() == 3 * project().bar_ticks(), "Loop Mode, two steps: the loop's bars");
+        press(M::Undo);
+        check(length() == was, "Undo takes the loop's bars back");
+        shell.console(now, [](Context& c) { c.ui.loop_mode = false; });
+    }
     // The mixer (Shift + Step 4): the wheel the channel; Right tracks 9-16, then the second row; Left back.
     shell.console(now, [](Context& c) { c.open(PageId::Stage); c.select_track(0); });
     shifted([&] { tap_step(3); });
@@ -6068,6 +6203,7 @@ int move_jobs() {
     check(ui().page == PageId::Stage && ui().overview_new == 3, "Back on an empty pad: a new project, there at its first save");
     check(layer.jobs_missing() == 0, "every job reached is done");
     if (layer.jobs_missing()) std::printf("MOVE_JOBS missing: %u, last %s\n", layer.jobs_missing(), layer.last_missing().c_str());
+    failed += undo_jobs();
     failed += move_direct();
     failed += move_seq_jobs();
     failed += move_navigation();
