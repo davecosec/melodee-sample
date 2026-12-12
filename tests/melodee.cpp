@@ -13508,6 +13508,7 @@ void free_length() {
         bank->at[0][2].division = Division::Eighth;                       // empty, Free, its own Q
         bank->at[0][3].free = false; bank->at[0][3].length = 4 * bar;     // empty, 4 bars, fixed
         bank->at[0][4].add(note(0, 60));                             // notes
+        bank->at[0][5].follow.action = uint8_t(FollowAction::Next);       // empty, Free, a bar, its follow action set (issue 173)
         auto bytes = save_project(*project, *bank);
         auto back = std::make_unique<Project>();
         auto back_bank = std::make_unique<PatternBank>();
@@ -13516,7 +13517,8 @@ void free_length() {
         CHECK(back_bank->at[0][2].is_free() && back_bank->at[0][2].division == Division::Eighth);
         CHECK(!back_bank->at[0][3].free && back_bank->at[0][3].length == 4 * bar);
         CHECK(!back_bank->at[0][4].free && back_bank->at[0][4] == bank->at[0][4]);
-        for (unsigned p = 0; p < 5; ++p) CHECK(back_bank->at[0][p] == bank->at[0][p]);
+        for (unsigned p = 0; p < 6; ++p) CHECK(back_bank->at[0][p] == bank->at[0][p]);
+        CHECK(back_bank->at[0][5].is_free() && back_bank->at[0][5].follow.on());
     }
     {   // The audio thread: Rebase counts a pattern from the bar playing, so a longer copy goes on from there; with
         // another track playing the same number it counts with that track.
