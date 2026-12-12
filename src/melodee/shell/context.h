@@ -1017,7 +1017,7 @@ public:
     std::array<unsigned, loop_tracks> loop_errors {};
     bool loop_click = false;
     void set_click(unsigned mode); // the metronome: 0 off, 1 on, 2 only while Seq Record
-    void send_click();
+    void send_click(bool hear = false); // `hear`: its sound once now, unless it is playing
     void send_repeat_velocity();
     void send_mute_kind(); // Settings > SEQ > Mute (issue 27): Audio or Notes, to the audio thread
     void send_slice_fade(); // issue 82: Settings' Slice fade to the samplers

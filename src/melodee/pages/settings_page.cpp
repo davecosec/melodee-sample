@@ -60,7 +60,7 @@ const std::array<Door, 8> doors {{
     {Icon::Pads, "PADS", ROWS(Settings::PadResponse, Settings::PadPressure, Settings::RepeatVelocity, Settings::PadLights, Settings::PadFade, Settings::SliceFade,
                               Settings::TapLight)},
     {Icon::Pattern, "SEQ", ROWS(Settings::Sequences, Settings::RecQuantize, Settings::SeqFollow, Settings::NotePreview, Settings::MuteKind, Settings::MuteQuantize, Settings::Launch,
-                            Settings::SeqPads, Settings::DoubleSeq, Settings::CaptureBars, Settings::CaptureQuantize)}, // Autosave: Project's Shift + B2
+                            Settings::SeqPads, Settings::DoubleSeq, Settings::MetronomeSound, Settings::CaptureBars, Settings::CaptureQuantize)}, // Autosave: Project's Shift + B2
     {Icon::Knob, "KNOBS", ROWS(Settings::KnobTakeover, Settings::KnobFxTakeover, Settings::FaderTakeover, Settings::FaderLock)},
     {Icon::Screen, "SCREEN", ROWS(Settings::Palette, Settings::Font, Settings::Screen, Settings::ScreensaverRow, Settings::ScreensaverArt, Settings::ShelfOrder, Settings::PlaceBarRow, Settings::PluginSkins, Settings::Mirror,
                                   Settings::MirrorSize, Settings::MirrorRate)},

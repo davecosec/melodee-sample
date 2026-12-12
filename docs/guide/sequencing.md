@@ -810,7 +810,7 @@ and keep it open. Hold **TAP TEMPO** again there to close it.
   [Keys](instrument-and-midi-tracks.md#keys) (**K1**, **K2**) or with
   [16 Levels](kits-and-sampling.md#16-levels) of type Scale (**K2**, **K3**).
 - **B1** halves, **B3** doubles the tempo. **B2** (**CLICK**) sets the
-  metronome Off, On or Rec.
+  metronome Off, On or Rec. Its sound is in Settings > **SEQ** > **Metronome**.
 - The encoder changes the tempo by 0.1 BPM, **−** / **+** by 1 BPM.
 - Push the encoder to switch between one tempo for the project and a tempo
   for each pattern.

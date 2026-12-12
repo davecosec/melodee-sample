@@ -3038,6 +3038,65 @@ void timing() {
         if (!(lasted[0] > 0.03 && std::fabs(lasted[0] - lasted[1]) < 0.002)) std::fprintf(stderr, "click %g s / %g s\n", lasted[0], lasted[1]);
         CHECK(lasted[0] > 0.03 && std::fabs(lasted[0] - lasted[1]) < 0.002);
     }
+    // Its sounds (engine/click_sounds.h): each heard on every beat, the bar's first its own hit, over within a beat, as
+    // loud as each other, at any device rate; picked in Settings, heard once, and silent with the metronome off.
+    {
+        auto loudest = [](const std::vector<float>& x, double from, double to, float rate) { // a 10 ms run's level
+            const size_t run = size_t(rate / 100);
+            double most = 0;
+            for (size_t at = size_t(from * rate); at + run < std::min(x.size(), size_t(to * rate)); at += run / 4) {
+                double sum = 0;
+                for (size_t n = at; n < at + run; ++n) sum += double(x[n]) * x[n];
+                most = std::max(most, std::sqrt(sum / double(run)));
+            }
+            return most;
+        };
+        for (float rate : {44100.0f, 48000.0f, 96000.0f}) {
+            dsp::device_rate.store(rate);
+            std::vector<std::vector<float>> bars;
+            for (unsigned sound = 0; sound < click_sound_count; ++sound) {
+                auto host = host_with(Pattern {});
+                host->send({Command::Type::Click, uint8_t(sound), 0, 50, 1});
+                host->send({Command::Type::Play});
+                auto x = render(*host, unsigned(1.2f * rate) / 128); // 120 BPM: beats at 0, 0.5 and 1 s
+                const double first = loudest(x, 0, 0.1, rate), second = loudest(x, 0.49, 0.6, rate);
+                CHECK(first > 0.03 && first < 0.3 && second > 0.03 && second <= first * 1.05);
+                CHECK(loudest(x, 0.46, 0.49, rate) < first * 0.02); // rung out before the next beat
+                for (float v : x) CHECK(std::fabs(v) < 0.6f);
+                bars.push_back(std::move(x));
+            }
+            for (unsigned a = 0; a < bars.size(); ++a)
+                for (unsigned b = a + 1; b < bars.size(); ++b) CHECK(bars[a] != bars[b]);
+        }
+        dsp::device_rate.store(44100.0f);
+        auto host = host_with(Pattern {});
+        host->send({Command::Type::Click, uint8_t(ClickSound::Cowbell), 0, 50, 0});
+        CHECK(loudest(render(*host, 100), 0, 0.2, 44100) == 0); // off, stopped: nothing
+        host->send({Command::Type::Click, uint8_t(ClickSound::Cowbell), 1, 50, 0});
+        CHECK(loudest(render(*host, 200), 0, 0.2, 44100) > 0.03); // picked: heard once
+        CHECK(loudest(render(*host, 200), 0.3, 0.5, 44100) == 0);
+        host->send({Command::Type::Click, 200, 0, 50, 1}); // a sound this build does not have: Beep
+        host->send({Command::Type::Play});
+        CHECK(loudest(render(*host, 40), 0, 0.1, 44100) > 0.03);
+        // The count-in plays it too.
+        auto counted = host_with(Pattern {});
+        counted->send({Command::Type::Click, uint8_t(ClickSound::Claves), 0, 50, 0});
+        counted->send({Command::Type::Play, 1});
+        auto beeped = host_with(Pattern {});
+        beeped->send({Command::Type::Click, 0, 0, 50, 0});
+        beeped->send({Command::Type::Play, 1});
+        CHECK(render(*counted, 40) != render(*beeped, 40));
+        Settings fresh;
+        CHECK(fresh.click_sound == 0 && fresh.value_text(Settings::MetronomeSound) == "Beep" && fresh.choices(Settings::MetronomeSound) == click_sound_count &&
+              std::string(Settings::row_name(Settings::MetronomeSound)) == "Metronome");
+        fresh.step(Settings::MetronomeSound, 1);
+        CHECK(fresh.value_text(Settings::MetronomeSound) == "Woodblock");
+        fresh.set_choice(Settings::MetronomeSound, unsigned(ClickSound::Pendulum));
+        Settings back; back.read(fresh.text());
+        CHECK(back.click_sound == unsigned(ClickSound::Pendulum) && back.choice(Settings::MetronomeSound) == 7);
+        back.read("click_sound=99\n");
+        CHECK(back.click_sound == 0);
+    }
     // Time signature 3/4: a queued pattern starts after three beats, not four.
     {
         auto host = host_with(Pattern {});

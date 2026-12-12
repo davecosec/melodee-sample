@@ -5,6 +5,7 @@
 #include <array>
 #include <bitset>
 #include "drivers/screen_mirror.h"
+#include "melodee/engine/click_sounds.h"
 #include "melodee/model/input_config.h"
 #include "melodee/model/midi_config.h"
 #include "melodee/ui/faces.h"
@@ -39,7 +40,7 @@ inline const char* takeover_name(Takeover t) {
 struct Settings {
     enum Row : uint8_t { Palette, PadResponse, PadPressure, PadLights, KnobTakeover, KnobFxTakeover, FaderTakeover, DoubleSeq, CaptureBars, CaptureQuantize,
                          Screen, PlaceBarRow, SampleRate,
-                         AudioBuffer, RecallGrabRow, RecallGap, RecallTrimEnd, TakeAutoEnd, AutoEndAfter, SilenceBelow, Mirror, MirrorSize, MirrorRate, PadFade, TapLight, RepeatVelocity, SeqFollow, Font, RecQuantize, UsbVolume, UsbDirect, DirectLevel, Autosave, NotePreview, MuteKind, PluginSkins, UsbOut, FileSharingRow, ScreensaverRow, SeqPads, MuteQuantize, FaderLock, RecallLength, ScreensaverArt, Launch, Sequences, ShelfOrder, UsbPort, UsbDevOut, UsbDevLevel, UsbDevGain, SliceFade, StickGesture, KeyRepeat, HintBar, Rows };
+                         AudioBuffer, RecallGrabRow, RecallGap, RecallTrimEnd, TakeAutoEnd, AutoEndAfter, SilenceBelow, Mirror, MirrorSize, MirrorRate, PadFade, TapLight, RepeatVelocity, SeqFollow, Font, RecQuantize, UsbVolume, UsbDirect, DirectLevel, Autosave, NotePreview, MuteKind, PluginSkins, UsbOut, FileSharingRow, ScreensaverRow, SeqPads, MuteQuantize, FaderLock, RecallLength, ScreensaverArt, Launch, Sequences, ShelfOrder, UsbPort, UsbDevOut, UsbDevLevel, UsbDevGain, SliceFade, StickGesture, KeyRepeat, HintBar, MetronomeSound, Rows };
     // FEATURES (shell/features.h; Settings' K1): Full shows every page, Basic the stock app's pages plus tracks,
     // plug-ins, the mixer and Song. Full unless the file says Basic: a first install, and a file without the row
     // (from before it, or never saved with a setting changed), start on Full (read()).
@@ -70,6 +71,7 @@ struct Settings {
     uint8_t capture_bars = 0, capture_quantise = 1;
     uint8_t click = 0;        // the metronome: 0 off, 1 on, 2 only while Seq Record (Shift + Tap Tempo)
     uint8_t click_level = 40;
+    uint8_t click_sound = 0;  // and what it plays, a ClickSound (core engine/click_sounds.h): Beep unless the file says
     // The stock app's Project Defaults an app with app_profile stock_sequencer reads from its settings file (never
     // written, not in Melodee's file): a sequence not made yet's length in bars and time signature.
     uint8_t stock_sequence_bars = 2, stock_signature_beats = 4, stock_signature_unit = 4;
@@ -261,7 +263,7 @@ struct Settings {
                                     "Recall trim end", "Take auto end", "Auto end after", "Silence below", "Screen mirror", "Resolution", "Frame rate",
                                     "Pad fade", "Tap Tempo light", "Repeat velocity", "Follow", "Font", "Rec quantize", "USB volume",
                                     "USB-C in", "Direct level", "Autosave", "Note preview", "Mute", "Plug-in screens", "USB out", "File sharing", "Screensaver", "Seq + pad", "Mute quantize", "Fader lock", "Recall length", "Screensaver art", "Launch", "Sequences", "Expansions", "USB host", "Out to", "Out level", "In gain", "Slice fade",
-                                    "Right stick", "Key repeat", "Hint bar"};
+                                    "Right stick", "Key repeat", "Hint bar", "Metronome"};
         return names[row % Rows];
     }
     std::string value_text(unsigned row) const {
@@ -314,6 +316,7 @@ struct Settings {
         case StickGesture: return stick_gesture ? "Push, hold" : "Circle";
         case KeyRepeat: return key_repeat == 0 ? "Slow" : key_repeat == 2 ? "Fast" : "Normal";
         case HintBar: return hint_bar ? "On" : "Off";
+        case MetronomeSound: return click_sound_name(click_sound);
         case SeqPads: return seq_pads_sequences ? "Sequences" : "Patterns";
         case PluginSkins: return plugin_skins ? "On" : "Off";
         case RepeatVelocity: return repeat_pressure ? "Pressure" : "Strike";
@@ -378,6 +381,7 @@ struct Settings {
         case StickGesture: stick_gesture = !stick_gesture; break;
         case KeyRepeat: key_repeat = uint8_t(step_in(key_repeat % 3, 3, way)); break;
         case HintBar: hint_bar = !hint_bar; break;
+        case MetronomeSound: click_sound = uint8_t(step_in(click_sound % click_sound_count, click_sound_count, way)); break;
         case SeqPads: seq_pads_sequences = !seq_pads_sequences; break;
         case PluginSkins: plugin_skins = !plugin_skins; break;
         case RepeatVelocity: repeat_pressure = !repeat_pressure; break;
@@ -426,6 +430,7 @@ struct Settings {
         case PadFade: return unsigned(fades.size());
         case SliceFade: return unsigned(slice_fades.size());
         case KeyRepeat: return 3;
+        case MetronomeSound: return click_sound_count;
         case DirectLevel: return unsigned(direct_levels.size());
         case UsbPort: return 2;
         case UsbDevOut: return 3;
@@ -475,6 +480,7 @@ struct Settings {
         case StickGesture: return stick_gesture % 2u;
         case KeyRepeat: return key_repeat % 3u;
         case HintBar: return hint_bar;
+        case MetronomeSound: return click_sound % click_sound_count;
         case SeqPads: return seq_pads_sequences;
         case PluginSkins: return plugin_skins;
         case RepeatVelocity: return repeat_pressure;
@@ -536,6 +542,7 @@ struct Settings {
         case StickGesture: stick_gesture = uint8_t(n % 2); break;
         case KeyRepeat: key_repeat = uint8_t(n % 3); break;
         case HintBar: hint_bar = n; break;
+        case MetronomeSound: click_sound = uint8_t(n % click_sound_count); break;
         case SeqPads: seq_pads_sequences = n; break;
         case PluginSkins: plugin_skins = n; break;
         case RepeatVelocity: repeat_pressure = n; break;
@@ -592,7 +599,7 @@ struct Settings {
             << "\npickup=" << int(knob_takeover != Takeover::Instant) << "\nknob_takeover=" << int(knob_takeover)
             << "\nknob_fx_takeover=" << int(knob_fx_takeover) << "\nfader_takeover=" << int(fader_takeover) << "\nfader_lock=" << int(fader_lock)
             << "\nscreen=" << int(screen) << "\npalette=" << int(palette) << "\nfont=" << int(font) << "\nplace_bar=" << int(place_bottom) << "\ncount_in=" << int(count_in) << "\nrec_quantize=" << int(rec_quantize)
-            << "\nzero_snap=" << int(zero_snap) << "\nslice_play=" << int(slice_play) << "\nslice_pattern=" << int(slice_pattern) << "\nchop_mode=" << int(chop_mode) << "\nchop_preview=" << int(chop_preview) << "\nstems_best=" << int(stems_best) << "\npreview=" << int(preview) << "\nproject_sort=" << int(project_sort) << "\npreview_level=" << int(preview_level) << "\nmain_volume=" << int(main_volume) << "\ndouble_copies=" << int(double_copies) << "\nclick=" << int(click) << "\nclick_level=" << int(click_level)
+            << "\nzero_snap=" << int(zero_snap) << "\nslice_play=" << int(slice_play) << "\nslice_pattern=" << int(slice_pattern) << "\nchop_mode=" << int(chop_mode) << "\nchop_preview=" << int(chop_preview) << "\nstems_best=" << int(stems_best) << "\npreview=" << int(preview) << "\nproject_sort=" << int(project_sort) << "\npreview_level=" << int(preview_level) << "\nmain_volume=" << int(main_volume) << "\ndouble_copies=" << int(double_copies) << "\nclick=" << int(click) << "\nclick_level=" << int(click_level) << "\nclick_sound=" << int(click_sound)
             << "\ncapture_bars=" << int(capture_bars) << "\ncapture_quantize=" << int(capture_quantise)
             << "\nresponse_before=" << int(response_before) << "\npressure=" << int(pressure) << "\nrepeat_pressure=" << int(repeat_pressure) << "\nseq_follow=" << int(seq_follow) << "\nnote_preview=" << int(note_preview) << "\nnote_mutes=" << int(note_mutes) << "\nmute_quantize=" << int(mute_quantize) << "\nlaunch_end=" << int(launch_at_end) << "\nsequences=" << int(sequences) << "\nstick_gesture=" << int(stick_gesture) << "\nkey_repeat=" << int(key_repeat) << "\nhint_bar=" << int(hint_bar) << "\nseq_pads=" << int(seq_pads_sequences) << "\nplugin_skins=" << int(plugin_skins)
             << "\ninput_source=" << int(input.source) << "\nmonitor=" << int(input.monitor) << "\nmonitor_before_mic=" << int(input.before_mic) << "\nthreshold=" << int(input.threshold)
@@ -682,6 +689,7 @@ struct Settings {
             else if (key == "capture_bars") { capture_bars = 0; for (auto n : capture_lengths) if (n && int(n) <= value) capture_bars = n; } // the nearest below; 0 Auto
             else if (key == "capture_quantize") capture_quantise = uint8_t(std::clamp(value, 0, 2));
             else if (key == "click") click = uint8_t(std::clamp(value, 0, 2));
+            else if (key == "click_sound") click_sound = uint8_t(value >= 0 && value < int(click_sound_count) ? value : 0);
             else if (key == "click_level") click_level = uint8_t(std::clamp(value, 0, 100));
             else if (key == "response_before") response_before = uint8_t(std::clamp(value, 0, 2));
             else if (key == "input_source") input.source = InputSource(std::clamp(value, 0, int(InputSource::Count) - 1));

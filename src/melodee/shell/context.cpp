@@ -1397,6 +1397,7 @@ void Context::change_setting(unsigned row, int way) {
     if (row == Settings::RepeatVelocity || row == Settings::PadResponse || row == Settings::PadPressure) send_repeat_velocity();
     if (row == Settings::MuteKind) send_mute_kind();
     if (row == Settings::SliceFade) send_slice_fade();
+    if (row == Settings::MetronomeSound) send_click(true); // heard as it is picked
     if (row == Settings::UsbPort) apply_usb_port();
     if (row == Settings::UsbDevOut || row == Settings::UsbDevLevel || row == Settings::UsbDevGain) ui.settings.keep_usb_device();
     if (store) store->save_settings(ui.settings.text());
@@ -1448,6 +1449,7 @@ void Context::set_setting(unsigned row, unsigned value) {
     if (row == Settings::RepeatVelocity || row == Settings::PadResponse || row == Settings::PadPressure) send_repeat_velocity();
     if (row == Settings::MuteKind) send_mute_kind();
     if (row == Settings::SliceFade) send_slice_fade();
+    if (row == Settings::MetronomeSound) send_click(true); // heard as it is picked
     if (row == Settings::UsbPort) apply_usb_port();
     if (row == Settings::UsbDevOut || row == Settings::UsbDevLevel || row == Settings::UsbDevGain) ui.settings.keep_usb_device();
     settings_save_at = std::max<uint32_t>(now, 1) + 1000; // pots move in many steps: the card gets the last
@@ -2869,10 +2871,10 @@ void Context::send_repeat_velocity() {
 void Context::send_mute_kind() { send({Type::MuteMode, 0, 0, 0, int16_t(ui.settings.note_mutes)}); }
 void Context::send_slice_fade() { send({Type::SliceFade, 0, 0, 0, int16_t(ui.settings.slice_fade_ms())}); }
 
-void Context::send_click() {
+void Context::send_click(bool hear) {
     const auto& set = ui.settings;
     bool on = set.click == 1 || (set.click == 2 && (ui.recording || loop_click)); // a loop recording counts (docs/LOOPER.md)
-    send({Type::Click, 0, 0, set.click_level, int16_t(on)});
+    send({Type::Click, set.click_sound, uint8_t(hear), set.click_level, int16_t(on)});
 }
 
 // Play: from the start (on Song, the arrangement from the cursor). Seq Record
