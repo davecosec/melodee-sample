@@ -103,6 +103,7 @@ void Context::open_jams(bool open) {
         else notice(ui::Icon::Ban, "No jams yet");
         return;
     }
+    if (ui.copying == UiState::Copying::Bars) ui.stop_copying(); // Song's keys are the jams' now: what was in hand is put down
     ui.jam_sheet = true;
     ui.jam_pick = uint8_t(jams.jams.size() - 1); // the newest
     ui.jam_pick_bars = 0;                        // all of it

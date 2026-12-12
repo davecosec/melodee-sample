@@ -252,7 +252,6 @@ inline void song_paste_tempo(Song& song, const SongSection& section, unsigned at
     const bool starts = !points.empty() && !points[0].bar; // it sets a tempo on its first bar
     const unsigned own = starts ? points[0].tempo : before;
     TempoLane lane = song.tempo;
-    if (end == song_bars) while (lane.count && lane.points[lane.count - 1].bar >= at) --lane.count; // moved past the last bar
     if (song_ramp_cut(was, at)) {
         if (!song_cut_ramp(lane, was, at, end, own, base_tempo)) return;
     } else {
@@ -267,6 +266,20 @@ inline void song_paste_tempo(Song& song, const SongSection& section, unsigned at
     song.tempo = lane;
 }
 
+// Room made in [at, end) by song_insert_bars on every lane: a marker or tempo point still there was held at the song's
+// last bar, with no room after the section. It goes.
+inline void song_drop_held(Song& song, unsigned at, unsigned end) {
+    unsigned kept = 0;
+    for (unsigned m = 0; m < song.marker_count; ++m)
+        if (song.markers[m].bar < at || song.markers[m].bar >= end) song.markers[kept++] = song.markers[m];
+    song.marker_count = uint8_t(kept);
+    kept = 0;
+    auto& lane = song.tempo;
+    for (unsigned k = 0; k < lane.count; ++k)
+        if (lane.points[k].bar < at || lane.points[k].bar >= end) lane.points[kept++] = lane.points[k];
+    lane.count = uint8_t(kept);
+}
+
 // A section pasted at `at`, room made for it first (song_insert_bars on the section's lanes), with its markers and
 // tempo points; `base_tempo` is the project's. False, the song as it was, when its clips or bars do not fit.
 inline bool song_paste(Song& song, const SongSection& section, unsigned at, unsigned base_tempo) {
@@ -275,6 +288,7 @@ inline bool song_paste(Song& song, const SongSection& section, unsigned at, unsi
     if (at + section.bars > song_bars) return false;
     Song out = song;
     if (!song_insert_bars(out, at, section.bars, section.lanes)) return false;
+    if (section.lanes == song_all_lanes) song_drop_held(out, at, at + section.bars);
     for (Clip c : section.clips) {
         c.bar = uint16_t(c.bar + at);
         if (!out.place(c)) return false;

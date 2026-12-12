@@ -69,6 +69,7 @@ std::string swap_waits(const Context& c, unsigned a, unsigned b) {
 void trade_tracks(Context& c, unsigned a, unsigned b) {
     a %= track_count; b %= track_count;
     if (a == b) return;
+    if (c.ui.copying == UiState::Copying::Bars) c.ui.stop_copying(); // a section in hand on Song names its tracks by number
     c.stage_tick(UINT32_MAX); // a sound still waiting to load lands on the track it was turned on first
     auto changed = swap_tracks(c.project, c.patterns, a, b);
     swap_track_views(c.ui, a, b);

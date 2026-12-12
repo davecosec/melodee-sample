@@ -2250,6 +2250,7 @@ void Context::apply_edit(const Edit& e, bool after) {
     if (e.pattern >= 0 && pattern) restore_pattern(e.track, unsigned(e.pattern), *pattern);
     const auto& song = after ? e.song_after : e.song_before;
     if (song) restore_song(*song);
+    if (e.song_from >= 0 && ui.copying == UiState::Copying::Bars) ui.song_cursor = uint16_t(after ? e.song_to : e.song_from); // a placing, its part in hand: placed again from there
     const auto& motion = after ? e.motion_after : e.motion_before;
     if (motion) restore_motion(*motion);
     const auto& whole = after ? e.track_after : e.track_before;

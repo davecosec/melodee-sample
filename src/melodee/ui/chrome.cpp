@@ -7,6 +7,8 @@
 namespace melodee::ui {
 namespace {
 constexpr float item_h = 15; // a pill or chip: capitals with 2 px above and below
+constexpr float pill_edges = 8; // beside its text, both sides
+constexpr float item_gap = 4, sides_gap = 2; // after each item; at least, between the left items and the right
 constexpr float header_mid = zone::header_y + zone::header_h / 2.0f;
 
 } // namespace
@@ -41,10 +43,10 @@ float item(Paint& p, const HeaderItem& it, float x, bool measure_only) {
         bool glyph = it.icon != Icon::None;
         float tw = it.text.isEmpty() ? 0 : p.width(it.text, style);
         float gw = glyph ? 10 + (tw > 0 ? 3 : 0) : 0;
-        float w = gw + tw + 8;
+        float w = gw + tw + pill_edges;
         // A chip's second part, 2 px after it: a play glyph and its text on its own fill.
         const bool then = it.kind == Kind::Chip && it.then.isNotEmpty();
-        const float tw2 = then ? p.width(it.then, style) : 0, w2 = then ? 10 + 3 + tw2 + 8 : 0;
+        const float tw2 = then ? p.width(it.then, style) : 0, w2 = then ? 10 + 3 + tw2 + pill_edges : 0;
         if (!measure_only) {
             p.fill(x, top, w, item_h, it.kind == Kind::Pill ? colour::surf : it.colour, 3);
             if (glyph && it.icon == Icon::DeepSnow && it.kind == Kind::Chip) deep_snow(p, x + 4, header_mid - 5, 10, colour::bg, it.colour, 1.5f); // on the chip's fill
@@ -91,6 +93,13 @@ float item(Paint& p, const HeaderItem& it, float x, bool measure_only) {
 Paint::Text bpm_text() { return plain(colour::text, type::bpm, Weight::Medium); }
 // Where the chips start: after the transport sign and the tempo.
 float chips_x(Paint& p, const Header& h) { return zone::pad + 13 + p.width(h.bpm, bpm_text()) + 5; }
+// The items' widths, the gap after each with them.
+float row_width(Paint& p, const std::vector<HeaderItem>& items) {
+    float total = 0;
+    for (const auto& it : items) total += item(p, it, 0, true) + item_gap;
+    return total;
+}
+float right_width(Paint& p, const std::vector<HeaderItem>& items) { return std::max(0.0f, row_width(p, items) - item_gap); } // none after the last
 } // namespace
 
 void soft_keys(Paint& p, const SoftKeys& keys) {
@@ -148,31 +157,22 @@ void header(Paint& p, const Header& h) {
     // Two chips at most: the state chips come first (header_of), a page's own after them.
     std::vector<HeaderItem> left(h.left.begin(), h.left.begin() + std::min<size_t>(h.left.size(), 2));
     float start = chips_x(p, h);
-    auto left_width = [&] {
-        float total = 0;
-        for (const auto& it : left) total += item(p, it, 0, true) + 4;
-        return total;
-    };
+    auto left_width = [&] { return row_width(p, left); };
     auto right_items = h.right;
-    auto right_width = [&] {
-        float total = 0;
-        for (const auto& it : right_items) total += item(p, it, 0, true) + 4;
-        return total > 0 ? total - 4 : 0;
-    };
-    float right = zone::width - zone::pad, total = right_width();
-    auto fits = [&] { return start + left_width() + 2 <= right - total; };
+    float right = zone::width - zone::pad, total = right_width(p, right_items);
+    auto fits = [&] { return start + left_width() + sides_gap <= right - total; };
     // When both sides do not fit, the track tag gives up its engine name
     // first, then its sound name; its numbered box always stays.
     if (!fits())
         for (auto& it : right_items) if (it.kind == HeaderItem::Kind::Tag) it.engine = {};
-    total = right_width();
+    total = right_width(p, right_items);
     if (!fits())
         for (auto& it : right_items) if (it.kind == HeaderItem::Kind::Tag) it.text = {};
-    total = right_width();
+    total = right_width(p, right_items);
     // Still too wide (a long folder, sample or track name): an item its page marked spare is left out, the right
     // side's first, then the left's, last first, rather than run under the tag; what is shown is never cut.
     for (size_t n = right_items.size(); n-- > 0 && !fits();)
-        if (right_items[n].spare) { right_items.erase(right_items.begin() + std::ptrdiff_t(n)); total = right_width(); }
+        if (right_items[n].spare) { right_items.erase(right_items.begin() + std::ptrdiff_t(n)); total = right_width(p, right_items); }
     for (size_t n = left.size(); n-- > 0 && !fits();)
         if (left[n].spare) left.erase(left.begin() + std::ptrdiff_t(n));
     for (auto& it : left) // and a pill with a shorter way to say it says that ("Velvet Organs" without its count)
@@ -196,20 +196,15 @@ void header(Paint& p, const Header& h) {
         p.text(h.bpm, x + 13, zone::header_y, 50, zone::header_h, tempo);
     }
     x = start;
-    for (const auto& it : left) x += item(p, it, x, false) + 4;
+    for (const auto& it : left) x += item(p, it, x, false) + item_gap;
     float at = right - total;
-    for (const auto& it : right_items) at += item(p, it, at, false) + 4;
+    for (const auto& it : right_items) at += item(p, it, at, false) + item_gap;
 }
 
 float header_room(Paint& p, const Header& h) {
-    float room = zone::width - zone::pad - chips_x(p, h) - 2 - (8 + 4); // a pill's own edges and the gap after it
-    for (const auto& it : h.left) room -= item(p, it, 0, true) + 4;
-    float right = 0;
-    for (auto it : h.right) {
-        if (it.kind == HeaderItem::Kind::Tag) { it.engine = {}; it.text = {}; }
-        right += item(p, it, 0, true) + 4;
-    }
-    return room - (right > 0 ? right - 4 : 0);
+    auto right = h.right;
+    for (auto& it : right) if (it.kind == HeaderItem::Kind::Tag) { it.engine = {}; it.text = {}; }
+    return zone::width - zone::pad - right_width(p, right) - chips_x(p, h) - row_width(p, h.left) - (pill_edges + item_gap) - sides_gap;
 }
 
 } // namespace melodee::ui

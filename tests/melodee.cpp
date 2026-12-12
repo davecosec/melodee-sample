@@ -8022,6 +8022,18 @@ static void song_buttons() {
     CHECK(song.step_marker(16) && song.step_marker(12) && song.next_marker(8) == 12);
     song.markers[size_t(song.marker_at(8))].bar = 2; // now the next is past the clip's end
     CHECK(song.next_marker(4) == 12 && job(B::NoteRepeat));
+    { // a section in hand (issue 129): K2 and K3 edit the clip under the cursor, and have no job off the clips
+        const Pattern pattern;
+        UiState at = ui;
+        at.copying = UiState::Copying::Bars;
+        auto cards = page_bindings(*project, at, pattern);
+        CHECK(cards[0].bound() && cards[1].id == 0 && cards[2].bound());
+        at.song_cursor = 40;
+        cards = page_bindings(*project, at, pattern);
+        CHECK(cards[0].bound() && cards[1].kind == Binding::Kind::None && cards[2].kind == Binding::Kind::None);
+        at.copying = UiState::Copying::Off;
+        CHECK(page_bindings(*project, at, pattern)[2].bound());
+    }
     ui.song_export = true; // the export sheet: the page's rules, not the clip's
     CHECK(!job(B::Erase));
     ui.song_export = false;
@@ -15021,6 +15033,11 @@ void song_parts() {
         CHECK(plays(song, {{2, 1300}, {3, 1350}, {4, 900}, {7.9, 900}, {8, 1400}, {10, 1500}, {12, 1600}}));
         CHECK(song.tempo.count == 5);
     }
+    {   // A bar after the one the ramp starts on: that bar's point is all the ramp leaves before it.
+        Song song = ramped();
+        CHECK(song_paste(song, section_at(900), 1, 1200));
+        CHECK(plays(song, {{0, 1200}, {1, 900}, {4.9, 900}, {5, 1250}, {12, 1600}}));
+    }
     {   // On the bar the ramp ends on.
         Song song = ramped();
         CHECK(song_paste(song, section_at(900), 8, 1200));
@@ -15086,6 +15103,27 @@ void song_parts() {
         song.tempo.set(990, 1200, false); song.tempo.set(996, 1500, true);
         CHECK(song_paste(song, section_at(900), 995, 1200));
         CHECK(plays(song, {{994, 1400}, {995, 900}, {998, 900}, {998.9, 900}}));
+        Song step; // so for a step, and a marker
+        step.place({0, 0, 0, 995, false});
+        step.tempo.set(996, 1500, false);
+        mark(step, 10, "HOOK"); mark(step, 997, "OUTRO");
+        CHECK(song_paste(step, section_at(0), 995, 1200));
+        CHECK(plays(step, {{994, 1200}, {995, 1200}, {998, 1200}, {998.9, 1200}}));
+        CHECK(step.tempo.empty() && step.marker_count == 1 && name_at(step, 10) == "HOOK");
+        Song lane; // T1 alone: the markers and the tempo lane did not move, and stay
+        lane.place({0, 0, 0, 995, false});
+        lane.tempo.set(996, 1500, false);
+        mark(lane, 997, "OUTRO");
+        auto alone = section_at(0);
+        alone.lanes = song_lanes(false, 0);
+        CHECK(song_paste(lane, alone, 995, 1200) && lane.tempo.count == 1 && name_at(lane, 997) == "OUTRO");
+    }
+    {   // One marker free, inside a part: the section's name is placed, the part's name after it left out.
+        Song song;
+        song.place({0, 0, 0, 80, false});
+        for (unsigned m = 0; m + 1 < song_markers; ++m) mark(song, m * 2, m ? "PART" : "INTRO");
+        CHECK(song_paste(song, verse, 1, 1200));
+        CHECK(song.marker_count == song_markers && name_at(song, 0) == "INTRO" && name_at(song, 1) == "VERSE" && name_at(song, 5) == "-");
     }
     {   // Every marker and tempo point used: the clips alone.
         Song song;

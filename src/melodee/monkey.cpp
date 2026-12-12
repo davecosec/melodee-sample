@@ -14,6 +14,7 @@
 #include "melodee/shell/bindings.h"
 #include "melodee/shell/fader_job.h"
 #include "melodee/shell/motion_points.h"
+#include "melodee/shell/track_copy.h"
 #include "melodee/model/limits.h"
 #include <algorithm>
 #include "melodee/shell/snapshot.h"
@@ -402,6 +403,143 @@ unsigned motion_script() {
     std::printf("MELODEE_MONKEY motion script: %u checks, %u failed\n", checked, failed);
     return failed;
 }
+// A section in hand on Song (issue 129: INSERT INTO SONG, COPY PART, LOOP's copy), by its own hand: taken from the
+// Menu's card, placed, undone and put down. The number of checks broken.
+unsigned song_script() {
+    auto host = std::make_unique<EngineHost>();
+    auto shell = std::make_unique<Shell>(*host);
+    shell->load_engine();
+    auto& c = shell->context();
+    auto& ui = shell->ui();
+    auto& song = c.project.song;
+    SurfaceLights lights;
+    uint32_t now = 1000;
+    unsigned failed = 0, checked = 0;
+    auto expect = [&](bool ok, const char* what) {
+        ++checked;
+        if (ok) return;
+        ++failed;
+        std::printf("MELODEE_MONKEY song script: %s (notice \"%s\", cursor %u, %u clips)\n", what, ui.notice, unsigned(ui.song_cursor), unsigned(song.count));
+    };
+    auto button = [&](B b, bool pressed) {
+        SurfaceEvent e;
+        e.input.kind = SurfaceInput::Kind::Button;
+        e.input.index = uint8_t(b);
+        e.input.pressed = pressed;
+        now += 40;
+        shell->surface(e, now);
+    };
+    auto pad = [&](unsigned n, bool down) {
+        SurfaceEvent e;
+        e.pad = int(n);
+        e.midi.status = uint8_t(down ? 0x90 : 0x80);
+        e.midi.key = uint8_t(n);
+        e.midi.value = down ? 100 : 0;
+        now += 40;
+        shell->surface(e, now);
+    };
+    auto wait = [&](unsigned ms) { for (unsigned t = 0; t < ms; t += 20) { now += 20; shell->lights(lights, now); } };
+    auto tap = [&](B b) { button(b, true); button(b, false); wait(20); };
+    auto with_shift = [&](B b) { button(B::Shift, true); tap(b); button(B::Shift, false); };
+    auto undo = [&] { with_shift(B::Minus); };
+    auto redo = [&] { with_shift(B::Plus); };
+    auto open_menu = [&] { button(B::WheelPush, true); wait(400); button(B::WheelPush, false); wait(20); }; // on HERE's first card
+    auto hand = [&] { return ui.copying == UiState::Copying::Bars; };
+    auto said = [&](const char* text) { return std::string(ui.notice) == text; };
+
+    for (unsigned t = 0; t < 2; ++t) { // sequence 5, VERSE: two tracks, 4 bars
+        auto& track = c.project.tracks[t];
+        if (!track.used()) track.engine = EngineKind::Sampler;
+        track.in_scene[4] = 1;
+        Event e;
+        e.key = 60; e.velocity = 100; e.length = 100;
+        auto& p = c.patterns.at[t][0];
+        p.length = 4 * c.project.bar_ticks();
+        p.events.push_back(e);
+    }
+    c.project.scenes[4].set_name("VERSE");
+    c.project.scene = 4;
+    ui.settings.sequences = true;
+    song = Song {};
+
+    c.open(PageId::Scenes);
+    open_menu();
+    button(B::WheelPush, true);
+    expect(ui.page == PageId::Song && hand() && said("Places 4 bars"), "INSERT INTO SONG opens Song, the sequence in hand");
+    wait(400); button(B::WheelPush, false); wait(20);
+    expect(hand() && !song.count && !ui.menu, "the card's push let go late places nothing");
+    tap(B::WheelPush);
+    expect(song.count == 2 && ui.song_cursor == 4 && hand(), "Push places it, the cursor at its end");
+    tap(B::TopRight);
+    expect(song.count == 4 && ui.song_cursor == 8 && hand(), "B3 places it again");
+    undo();
+    expect(song.count == 2 && ui.song_cursor == 4 && hand(), "undo takes the second back, the cursor where it was placed");
+    undo();
+    expect(!song.count && !song.marker_count && ui.song_cursor == 0 && hand(), "undo takes the first back, the cursor where it was placed");
+    redo();
+    expect(song.count == 2 && ui.song_cursor == 4, "redo places the first, the cursor at its end");
+    redo();
+    expect(song.count == 4 && ui.song_cursor == 8, "redo places the second, the cursor at its end");
+    undo(); tap(B::WheelPush);
+    expect(song.length() == 8 && song.clip_at(0, 4) >= 0 && ui.song_cursor == 8, "undo, then Push: no gap");
+    ui.song_cursor = 6; with_shift(B::WheelPush); // a marker
+    expect(song.marker_at(6) >= 0, "Shift + Push sets a marker with a part in hand");
+    ui.song_cursor = 2; undo();
+    expect(song.marker_at(6) < 0 && ui.song_cursor == 2 && hand(), "undo of anything else leaves the cursor");
+
+    ui.song_cursor = 20;
+    tap(B::TopLeft);
+    expect(!hand() && !ui.song_export && said("Copy off"), "CANCEL puts it down");
+    tap(B::WheelPush);
+    expect(song.count == 5 && song.marker_count == 1, "Push after CANCEL places a clip, no section");
+    ui.song_cursor = 30; undo(); undo();
+    expect(song.count == 2 && ui.song_cursor == 30, "nothing in hand: undo leaves the cursor");
+    redo();
+
+    auto part = [&] { // COPY PART, from bar 3
+        c.open(PageId::Song);
+        ui.song_cursor = 2;
+        open_menu();
+        tap(B::WheelPush);
+        expect(hand() && ui.song_cursor == 2 && ui.song_hand_bars == 8 && std::string(ui.song_hand) == "VERSE", "COPY PART: the part in hand, the cursor stays");
+    };
+    part(); tap(B::Erase);
+    expect(!hand() && song.count == 4, "ERASE puts it down, no clip erased");
+    part(); tap(B::Seq);
+    expect(ui.page != PageId::Song && !hand(), "left by SEQ: put down");
+    part(); tap(B::Sample);
+    expect(ui.page != PageId::Song && !hand(), "left by SAMPLE: put down");
+    part(); button(B::Shift, true); pad(7, true); pad(7, false); button(B::Shift, false);
+    expect(ui.page == PageId::SettingsPage && !hand(), "left by Shift + pad 8: put down");
+    JamLog jam;
+    jam.bars.resize(2);
+    c.jams.keep(std::move(jam));
+    c.publish_jams();
+    part(); with_shift(B::TopLeft);
+    expect(ui.jam_sheet && !hand(), "JAMS puts it down");
+    tap(B::TopLeft);
+
+    song.loop_start = 0; song.loop_end = 1;
+    with_shift(B::Erase);
+    expect(hand() && !ui.song_hand[0] && said("Places 1 bar"), "LOOP's copy in hand");
+    ui.song_cursor = 0; tap(B::TopRight);
+    expect(song.length() == 9 && ui.song_cursor == 1 && hand(), "B3 places the bar copied");
+    undo(); tap(B::TopLeft);
+    song.loop_start = song.loop_end = 0;
+
+    move_track(c, 0, 5);
+    part(); undo();
+    expect(song.clip_at(0, 0) >= 0 && !hand(), "undo of a track's move puts it down");
+    part(); redo();
+    expect(song.clip_at(5, 0) >= 0 && !hand(), "so does redo");
+
+    c.project.scene = 9;
+    c.open(PageId::Scenes);
+    open_menu(); tap(B::WheelPush);
+    expect(ui.page == PageId::Scenes && !hand() && said("SEQ 10 empty"), "an empty sequence stays on Sequences");
+    std::printf("MELODEE_MONKEY song script: %u checks, %u failed\n", checked, failed);
+    return failed;
+}
 } // namespace
 
 int monkey(unsigned first, unsigned seeds, unsigned steps) {
@@ -410,7 +548,7 @@ int monkey(unsigned first, unsigned seeds, unsigned steps) {
         std::puts("MELODEE_MONKEY retained preview edit or light snapshot check failed");
         return 1;
     }
-    if (motion_script()) return 1;
+    if (motion_script() || song_script()) return 1;
     unsigned failed = 0;
     for (unsigned s = first; s < first + seeds; ++s) {
         auto m = std::make_unique<Monkey>(s); // large: off the stack

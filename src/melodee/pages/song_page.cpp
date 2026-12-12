@@ -538,10 +538,15 @@ void take_in_hand(Context& c, SongSection section) {
 void paste(Context& c) {
     auto& ui = c.ui;
     const auto& section = c.song_section;
+    Edit edit = c.begin_edit("Song", ui.track, -1, true); // its own step, with the cursor: undone, the next push places it there again
+    edit.song_from = int16_t(ui.song_cursor);
     if (!song_paste(c.project.song, section, ui.song_cursor, c.project.tempo)) { c.notice(ui::Icon::Bars, "Song full"); return; }
     ui.song_cursor = uint16_t(std::min<unsigned>(ui.song_cursor + section.bars, song_bars - 1));
     ui.song_view = uint16_t(view_of(ui));
     c.sync_song();
+    edit.song_to = int16_t(ui.song_cursor);
+    if (!ui.recording) c.commit_edit(std::move(edit)); // Seq Record keeps no step, as for any press
+    c.dirty = true;
     c.notice(ui::Icon::Copy, std::to_string(section.bars) + (section.bars == 1 ? " bar" : " bars"));
 }
 

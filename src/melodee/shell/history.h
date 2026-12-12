@@ -195,6 +195,7 @@ struct Edit {
     std::unique_ptr<Pattern> pattern_before, pattern_after;
     int16_t pattern_was = -1;     // the track's pattern before the edit made `pattern` the one it plays (Chop's TO PADS), or -1
     std::unique_ptr<Song> song_before, song_after;       // a take into the song
+    int16_t song_from = -1, song_to = -1; // a section placed on Song (issue 129): the cursor before and after, or -1
     std::unique_ptr<TrackMotion> motion_before, motion_after; // a track's patterns' motion (an effect moved or removed)
     std::unique_ptr<TrackState> track_before, track_after; // a track copied onto this one (`track`)
     int8_t swap_a = -1, swap_b = -1; // a track move: the two that traded places; undo and redo trade them again
