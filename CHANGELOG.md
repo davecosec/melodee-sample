@@ -11,6 +11,7 @@ Changes in Melodee for the Akai MPC Sample. Install and update steps, and the no
 ### Fixed
 
 - **FOLLOW is kept on a pattern without notes.** A one-bar pattern of **Free** length with no notes lost its follow action when the project was saved and opened again (issue 173).
+- **Sequences shows five-letter names again.** Names such as `ARR-B` were a fraction of a pixel too wide for their cell and were left out (issue 165).
 
 ## 0.14.2 (2026-12-10)
 

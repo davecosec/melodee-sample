@@ -3524,6 +3524,7 @@ const Preview previews[] {
          s.ui.page = PageId::Scenes; s.ui.track = 2; s.project.scene = 1; preview_links(s); s.playing = true;
          s.project.scenes[0].set_name("INTRO"); s.project.scenes[1].set_name("VERSE"); s.project.scenes[1].tempo = 1240;
          s.project.scenes[2].set_name("DROP"); s.project.scenes[2].tempo = 1280; s.project.scenes[5].set_name("BREAK");
+         s.project.scenes[3].set_name("ARR-A"); s.project.scenes[4].set_name("ARR-B"); // issue 165
          s.project.tracks[2].pattern = 1;
          for (unsigned t = 0; t < track_count; ++t) { s.playing_patterns[t] = t == 2 ? 1 : 0; s.positions[t] = t == 5 ? -1 : int(t * sixteenth_ticks); }
          auto& f = shell.patterns().at[2][1].follow;

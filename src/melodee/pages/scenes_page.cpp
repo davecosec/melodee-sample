@@ -94,7 +94,8 @@ void draw(Paint& p, const Snapshot& s) {
         if (sc.name[0]) { // its name when it fits whole, never cut; the one in hand's is beside the grid in full
             auto style = plain(text, type::small, Weight::Medium);
             juce::String name(sc.name);
-            if (p.width(name, style) <= cw - 6) p.text(name, x + 3, y + ch - 15, cw - 6, 13, style);
+            constexpr float room = cw - 3; // a name of five capitals fits ("ARR-B", issue 165)
+            if (p.width(name, style) <= room) p.text(name, x + (cw - room) / 2, y + ch - 15, room, 13, style);
         }
     }
 
