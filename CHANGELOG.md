@@ -8,11 +8,13 @@ Changes in Melodee for the Akai MPC Sample. Install and update steps, and the no
 
 - **Seven new metronome sounds.** Settings > **SEQ** > **Metronome** picks what the metronome and the count-in play: **Beep** (as before, the default), **Woodblock**, **Claves**, **Sticks**, **Side stick**, **Cowbell**, **Shaker** or **Pendulum**, a wind-up metronome with a bell on the bar. Each is heard once as you pick it, and the first beat of the bar stands out on all of them.
 - **Flex Beat records to Motion.** With **SEQ RECORD** on, the pads you press on Flex Beat and its mix go into the selected track's pattern, on two new Motion lanes: **FLEX BEAT** and **FLEX MIX**. You can also draw, move and erase their points on Motion. Melodee 0.14.2 and earlier opens such a project without these two lanes, and saving it there removes them.
+- **Put a whole sequence into Song.** On Sequences, press a sequence's pad, hold the encoder and push **INSERT INTO SONG**. Song opens with the sequence in hand: a push of the encoder or **B3** (**PLACE**) places it at the cursor, on every track at once, and another push places it again. It brings its muted tracks, its name as a marker and its own tempo, and what comes after moves on to make room. On Song, hold the encoder and push **COPY PART** to copy the part at the cursor, from its marker to the next, without setting **LOOP** (issue 129).
 - **Follow action Return.** A pattern's **FOLLOW** can now be **Return**: after its bars or plays, the track goes back to the pattern it played before, wherever that is. Set it on a drum fill and launch the fill from any pattern. Fills launched one after another go back to the pattern before them, and a track that was off goes silent again. Melodee 0.14.2 and earlier opens such a pattern with **FOLLOW** Off (issue 156).
 
 ### Changed
 
 - **Eight layers on a pad.** A kit pad holds up to eight samples (four before), as MPC 3's pads do. **K1** on **LAYERS** goes through all eight; the page shows four at a time. MPC 3 pads of five to eight layers now load as the pad's own layers, so you can set each layer's tune, level and velocities. Projects you have open as before. A project with more than four layers on a pad opens in 0.14.2 and earlier without layers 5 to 8, and saving it there removes them.
+- **Copied bars on Song are placed with PLACE too.** After **SHIFT** + **ERASE** on a loop range, **B3** is **PLACE** and **B1** is **CANCEL** until you put the bars down, and the header shows how many they are. With all tracks shown, the copy now brings its markers and tempo changes. A marker's name is shortened when the next marker is close.
 
 ### Fixed
 

@@ -780,6 +780,9 @@ With **Sequences** on, **SEQ** opens **Sequences**. On Patterns, press **B1**.
 - The sequence launched last is the sequence in hand. The encoder sets its tempo
   (below 30 is None). **SHIFT** + encoder sets its colour: its cell and its pad
   light in it. Push the encoder to name it. **ERASE** clears it.
+- **Into the song**: hold the encoder to open the Menu and push **INSERT INTO
+  SONG**. Song opens with the sequence in hand, to place with a push (see
+  [Insert a sequence](song.md#insert-a-sequence)).
 - **Sequence colour**: hold the encoder to open the Menu and push **COLOUR**
   (on Patterns: **SEQUENCE COLOUR**). The pads light in the 16 colours.
   Press a pad, or turn the encoder, to pick a colour for the sequence in

@@ -16,13 +16,14 @@ cursor's bar and time, and the loop.
 | Pads | Select a lane. An empty track opens its [new track cards](tracks.md#make-a-new-track), then comes back to Song. |
 | **K1** | Zoom (4–64 bars). |
 | **K2** / **K3** | The next clip's pattern and length (1–128 bars), or those of the clip under the cursor. **K2** steps through the track's patterns that hold notes and the next empty one (A1, A2 … H16). |
-| **PAD BANK** | Show all 16 tracks at once, or the selected track's lanes again. With all tracks shown, copy, paste and erase of a loop range work on every track. |
+| **PAD BANK** | Show all 16 tracks at once, or the selected track's lanes again. With all tracks shown, copy, place and erase of a loop range work on every track. |
 | **B3** | Place a clip of the pattern and length on **K2** and **K3** at the cursor. The cursor moves to the clip's end, where the next one goes. On a clip: duplicate it after itself, the cursor on the copy. |
 | **B2** | Mute or unmute the clip. |
 | **SHIFT** + **B2** (**MOTION**) | Open the clip's pattern on the Motion page. |
 | **SHIFT** + **B3** (**OWN PATTERN**) | Make the clip's pattern its own copy. |
 | **SHIFT** + **B1** (**JAMS**) | The jams you played outside Song, to put after the end of the song (see [Jam capture](#jam-capture)). |
-| Encoder push | Open the clip's notes: Roll, or Step Edit on a kit. On empty time, place a clip, as **B3** does. After a copy of bars: paste them at the cursor. |
+| Encoder push | Open the clip's notes: Roll, or Step Edit on a kit. On empty time, place a clip, as **B3** does. With a part in hand: place it at the cursor. |
+| Encoder held | The Menu, with **COPY PART** (see [Sections](#sections)). |
 | **CHOP** | Split the clip at the cursor. |
 | **ERASE** | Delete the clip. With a loop range: take its bars out (see [Sections](#sections)). |
 | **SHIFT** + **ERASE** | Copy the clip, placed after itself. With a loop range: copy its bars. |
@@ -51,9 +52,53 @@ With points, the lane shows over the tracks with the tempo at the cursor.
 
 ![The tempo lane](../images/screens/songtempo.png)
 
+## Insert a sequence
+
+Put a whole sequence into the song, on every track at once:
+
+1. On [Sequences](sequencing.md#sequences-page), press the sequence's pad.
+2. Hold the encoder to open the Menu and push **INSERT INTO SONG**. Song
+   opens with the cursor at the song's end. The header shows what is in
+   hand: **VERSE · 4 BARS**.
+3. Turn the encoder to the bar you want, or press **−** / **+** to jump
+   between markers. To add it at the end, leave the cursor where it is.
+4. Push the encoder, or press **B3** (**PLACE**). What is at the cursor and
+   after it moves on to make room, on every track. The cursor goes to the
+   part's end: push again to place it once more.
+5. Press **B1** (**CANCEL**) or **ERASE** to put it down. Leaving Song does
+   that too.
+
+![A sequence in hand on Song](../images/screens/songinsert.png)
+
+- The part is as long as the sequence's longest pattern with notes, in whole
+  bars. Shorter patterns repeat.
+- Each track gets a clip of the pattern the sequence keeps for it. A track
+  that is off, or on an empty pattern, gets none. A track muted in the
+  sequence gets a muted clip.
+- The clips play the sequence's own patterns: edit one and both change.
+  **SHIFT** + **B3** (**OWN PATTERN**) gives a clip its own copy.
+- The sequence's name, or **SEQ** and its number, becomes a marker. Placed
+  twice in a row, it gets one marker.
+- The sequence's own tempo goes into the tempo lane. What comes after keeps
+  the tempo it had.
+- Each placing is one undo step. With no room left (256 clips or 999 bars)
+  nothing changes and the screen says **Song full**.
+
 ## Sections
 
-The loop range marks a section of the song to copy, paste or take out.
+**COPY PART** copies the part at the cursor, from its marker to the next one
+(or the song's end), on every track:
+
+1. Put the cursor in the part.
+2. Hold the encoder to open the Menu and push **COPY PART**. The header
+   shows the part's name and bars.
+3. Move the cursor and push the encoder, or press **B3** (**PLACE**), as for
+   a sequence.
+
+The part's markers and tempo changes come with it. In a song without
+markers, the whole song is one part.
+
+The loop range marks any other section to copy or take out.
 
 1. Move the cursor to the section's first bar and press **LOOP**. Move
    the cursor to its last bar and press **LOOP** again. The
@@ -61,14 +106,16 @@ The loop range marks a section of the song to copy, paste or take out.
 2. Press **PAD BANK** to work on all tracks (the header shows **ALL**), or
    leave it to work on the selected track.
 3. Press **SHIFT** + **ERASE** to copy the section. The header shows
-   **COPY**.
-4. Move the cursor and push the encoder to paste. What is at the cursor and
-   after it moves on to make room. Push again to paste another copy after
-   it, for example to make a part longer. Press **ERASE** to stop pasting.
+   **COPY** and its bars.
+4. Move the cursor and push the encoder, or press **B3** (**PLACE**). What
+   is at the cursor and after it moves on to make room. Push again to place
+   another copy after it, for example to make a part longer. Press **B1**
+   (**CANCEL**) or **ERASE** to stop.
 
 To take a section out, set the loop range and press **ERASE**. What comes
 after it moves back to close the gap. With all tracks shown, markers and
-tempo points move too. Each paste and each erase is one undo step.
+tempo points move too, and a copy brings its own. Each placing and each
+erase is one undo step.
 
 Playing from a bar after the loop range, the song plays on to its end and
 stops.
