@@ -11786,8 +11786,8 @@ void track_speed() {
     }
 }
 
-// Roadmap P3: up to four samples a pad, picked by velocity, in turn or at random; kept in LAYR and bank files;
-// an MPC drum pad of two to four layers mapped onto them.
+// Roadmap P3: up to eight samples a pad, picked by velocity, in turn or at random; kept in LAYR and bank files;
+// an MPC drum pad of two to eight layers mapped onto them.
 void pad_layers_p3() {
     std::array<SampleData, 3> data;
     for (unsigned n = 0; n < 3; ++n) {
@@ -12006,7 +12006,77 @@ void pad_layers_p3() {
         KeygroupInstrument five = snare;
         five.tags["TriggerMode"] = "0";
         for (unsigned n = 0; n < 2; ++n) five.layers.push_back(five.layers[0]);
-        CHECK(!keygroup_pad_layers(five, {1, 2, 3, 4}, {1.0, 1.0, 1.0, 1.0}, off)); // five: streamed as an instrument still
+        std::array<uint16_t, pad_layers> slots {};
+        std::array<double, pad_layers> to_model {};
+        for (unsigned n = 0; n < pad_layers; ++n) { slots[n] = uint16_t(n + 1); to_model[n] = 1.0; }
+        PadSound more;
+        CHECK(keygroup_pad_layers(five, slots, to_model, more) && more.layers[3].sample == 5 && !more.layers[4].used()); // an MPC 3 pad's eight fit
+        for (unsigned n = 0; n < 3; ++n) five.layers.push_back(five.layers[0]);
+        CHECK(keygroup_pad_layers(five, slots, to_model, more) && more.layers[6].sample == 8);
+        five.layers.push_back(five.layers[0]);
+        CHECK(!keygroup_pad_layers(five, slots, to_model, off)); // nine: streamed as an instrument still
+    }
+    {   // Eight layers, as an MPC 3 pad has: each plays by its velocities, in turn, and is kept in projects and bank files.
+        CHECK(pad_layers == 8);
+        std::array<SampleData, 8> eight_data;
+        SamplerEngine::Table eight_table {};
+        PadSound eight;
+        eight.layer_play = LayerPlay::Velocity;
+        for (unsigned n = 0; n < 8; ++n) {
+            eight_data[n].frames = 4410;
+            eight_data[n].left.assign(4410, 0.1f); eight_data[n].right.assign(4410, 0.1f);
+            eight_table[10 + n] = &eight_data[n];
+            const uint8_t low = uint8_t(std::max(1u, n * 16)), high = uint8_t(n * 16 + 15);
+            if (!n) { eight.sample = 10; eight.low_velocity = low; eight.high_velocity = high; continue; }
+            eight.layers[n - 1].sample = uint16_t(10 + n); eight.layers[n - 1].low = low; eight.layers[n - 1].high = high;
+        }
+        SamplerEngine e;
+        e.set_samples(&eight_table);
+        e.set_pad(2, eight);
+        for (unsigned n = 0; n < 8; ++n) CHECK((hit(e, int(n * 16 + 8)) == std::vector<uint16_t> {uint16_t(10 + n)}));
+        PadSound turns = eight;
+        turns.layer_play = LayerPlay::Cycle;
+        e.set_pad(2, turns);
+        for (unsigned n = 0; n < 9; ++n) CHECK((hit(e, 64) == std::vector<uint16_t> {uint16_t(10 + n % 8)}));
+        PadSound spread = eight; // CC first, every layer on the whole range: eight even parts
+        spread.low_velocity = 1; spread.high_velocity = 127;
+        for (auto& layer : spread.layers) { layer.low = 1; layer.high = 127; }
+        set_layer_play_choice(spread, int(LayerPlay::Cc) + 3);
+        CHECK(spread.high_velocity == 15 && spread.layers[0].low == 16 && spread.layers[6].low == 112 && spread.layers[6].high == 127);
+
+        auto project = std::make_unique<Project>();
+        auto bank = std::make_unique<PatternBank>();
+        load_sound(project->tracks[3], EngineKind::Sampler, 0);
+        eight.layers[6].pitch = 5; eight.layers[6].gain = -200;
+        project->tracks[3].pads[64] = eight;
+        PadSound four = pad; // four layers or fewer: three written past the first, the file as it was before eight
+        auto back = std::make_unique<Project>();
+        auto back_bank = std::make_unique<PatternBank>();
+        CHECK(load_project(save_project(*project, *bank), *back, *back_bank).empty());
+        const auto& b = back->tracks[3].pads[64];
+        for (unsigned n = 0; n < 8; ++n) CHECK(b.layer(n).sample == 10 + n && b.layer(n).low == eight.layer(n).low && b.layer(n).high == eight.layer(n).high);
+        CHECK(b.layers[6].pitch == 5 && b.layers[6].gain == -200);
+        auto layr_size = [&](const PadSound& sound) {
+            project->tracks[3].pads[64] = sound;
+            const auto file = save_project(*project, *bank);
+            const size_t at = std::string(file.begin(), file.end()).find("LAYR");
+            return at == std::string::npos ? 0u : unsigned(file[at + 4] | file[at + 5] << 8 | file[at + 6] << 16);
+        };
+        const unsigned small = layr_size(four);
+        CHECK(small && layr_size(eight) == small + 4 * 20); // a layer is 20 bytes
+        for (unsigned n = 0; n < 8; ++n) std::snprintf(project->samples.edit(10 + n).path, sizeof(SampleRef::path), "l%u.wav", n);
+        for (unsigned k = 64; k < 80; ++k) project->tracks[3].pads[k] = eight;
+        BankFile loaded;
+        CHECK(load_bank(save_bank(bank_of(*project, 3, 4, "EIGHT")), loaded));
+        for (unsigned n = 0; n < 8; ++n) CHECK(std::string(loaded.samples[loaded.pads[15].layer(n).sample].path) == "l" + std::to_string(n) + ".wav");
+
+        project->tracks[3].last_pad = 64;
+        UiState ui;
+        ui.track = 3; ui.page = PageId::LayersPage; ui.pad_layer = 7;
+        Pattern none;
+        auto cards = base_bindings(*project, ui, none);
+        CHECK(cards[0].max == 7 && cards[0].value == 7 && cards[1].kind == Binding::Kind::LayerLow && cards[1].value == 112);
+        CHECK(shift_bindings(*project, ui, none)[1].kind == Binding::Kind::LayerPitch && shift_bindings(*project, ui, none)[1].value == 5);
     }
 }
 

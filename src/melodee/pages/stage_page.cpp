@@ -404,7 +404,8 @@ juce::String seconds(uint32_t frames) {
     return text;
 }
 
-// LAYERS (roadmap P3): the last pad's four layers as rows, the one in hand lit (K1), a sounding one tinted; each its
+// LAYERS (roadmap P3): the last pad's eight layers, four rows in view (they scroll with the one in
+// hand, K1, lit; a bar at the right edge shows where once a layer past 4 is used), a sounding one tinted; each its
 // sample, its tune and level over the pad's, and on the right how a hit reaches it: Velocity its range across
 // 1-127 (K2 and K3 its ends), Cycle a dot a layer with its own turn lit, Random every dot half lit.
 void layers_picture(Paint& p, const Snapshot& s) {
@@ -416,10 +417,19 @@ void layers_picture(Paint& p, const Snapshot& s) {
     unsigned used = 0;
     for (unsigned n = 0; n < pad_layers; ++n) turn[n] = pad.layer(n).used() ? used++ : pad_layers;
     constexpr float gap = 4;
-    const float rh = (zone::picture_h - 6 - gap * (pad_layers - 1)) / pad_layers, lane_x = px + 168, lane_w = pw - 172;
-    for (unsigned n = 0; n < pad_layers; ++n) {
+    constexpr unsigned rows = 4;
+    const unsigned first = hand < rows ? 0 : hand - (rows - 1);
+    const float rh = (zone::picture_h - 6 - gap * (rows - 1)) / rows, lane_x = px + 168, lane_w = pw - 172;
+    bool past = first > 0;
+    for (unsigned n = rows; n < pad_layers; ++n) past |= pad.layer(n).used();
+    if (past) {
+        const float bar_h = zone::picture_h - 6, step = bar_h / pad_layers;
+        p.fill(px + pw - 2, top + 3, 2, bar_h, colour::line, 1);
+        p.fill(px + pw - 2, top + 3 + first * step, 2, rows * step, colour::mid, 1);
+    }
+    for (unsigned n = first; n < first + rows; ++n) {
         const PadLayer l = pad.layer(n);
-        const float y = top + 3 + n * (rh + gap);
+        const float y = top + 3 + (n - first) * (rh + gap);
         const bool in_hand = n == hand, sounding = l.used() && pad_voices(s.heads, int(kit), l.sample).sounding > 0;
         ListRow r; // a list row (ui::list_row): the one in hand raised with the accent bar, a sounding one tinted
         r.number = juce::String(n + 1); r.current = in_hand; r.accent = c; r.h = rh; r.lane = px + pw - lane_x - 1; // the names end 6 px before the lane

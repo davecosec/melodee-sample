@@ -336,7 +336,7 @@ beat; the meters show the mix.
     (Push the next one; with none yet, Push opens the effect picker; Shift +
     Knob FX adds effects), all six slots drawn with their family glyphs.
   - **A kit**: Akai's pages on the last pad hit, B1 **TRIM →
-    LAYERS → TUNE → AMP ENV** (LAYERS the pad's four samples; on a pad holding an instrument **ZONES → TUNE → AMP ENV**), B2 **PLAY → COLOUR → FOLLOW → CLOUD**, B3 **MIX → SENDS → FX → FILTER →
+    LAYERS → TUNE → AMP ENV** (LAYERS the pad's samples; on a pad holding an instrument **ZONES → TUNE → AMP ENV**), B2 **PLAY → COLOUR → FOLLOW → CLOUD**, B3 **MIX → SENDS → FX → FILTER →
     FILT ENV** (F4-B, 2026-12-09; SENDS the last pad's own four, K1 its send, no Shift row (the kit's own sends are the mixer's); the pads light by
     their send into the bus shown; FX the last pad's own chain, the PadFx page's (`stage_fx_chain()`), Push on + opening
     its picker there; the sampler pages keep their groups, without SENDS and FX): the pad's
@@ -1824,7 +1824,7 @@ the file holds, to the bit.
   and the kit's own values stay. WHOLE KIT loads the
   program as the selected kit track's kit, as Load Kit does (one undo), each
   instrument onto its pad (1 is A01, 17 is B01). A pad of one layer plays its
-  WAV; one of two to four layers takes them as its own pad layers (roadmap
+  WAV; one of two to eight layers takes them as its own pad layers (roadmap
   P3: Velocity, Cycle or Random as ZonePlay says, each layer's file, region,
   velocities, tune, volume and pan) while the project's free sample slots
   hold every layer's file; one of more, or one the slots no longer hold,
@@ -1884,8 +1884,8 @@ the file holds, to the bit.
   - Trim: K1 start, K2 end, K3 loop point; Shift + K1–K3 zoom at that
     handle; Shift + B1 Loop Lock; Shift + B2 Normalize (a gain, one undo).
     On a pad holding an instrument it is ZONES (above, SFZ instruments).
-  - Layers (roadmap P3): up to four samples on a pad. Layer 1 is the pad's
-    own sample and region; layers 2–4 each play another sample (its whole
+  - Layers (roadmap P3): up to eight samples on a pad, as MPC 3 has. Layer 1 is the pad's
+    own sample and region; layers 2–8 each play another sample (its whole
     file, or the region an MPC program gave it) with a tune and level of
     their own over the pad's. A hit plays every layer its velocity reaches
     (**Velocity**, the MPC's default: two ranges that overlap both play),
@@ -1900,7 +1900,7 @@ the file holds, to the bit.
     layer in hand and comes back (one undo; a layer keeps its tune, level
     and velocities when its sample changes; an instrument is refused);
     Shift + B2 **CLEAR** takes the layer off (layer 1 is the pad). The
-    picture: a row a layer, the one in hand outlined, one heard tinted, each
+    picture: a row a layer, four in view (scrolled by K1), the one in hand outlined, one heard tinted, each
     with its sample's name, its offsets, and on the right its velocity range
     across 1–127 (K2 and K3 its ends) or, under Cycle and Random, a dot a
     layer with its own turn lit. The header pill says how a hit picks. A

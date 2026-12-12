@@ -190,7 +190,7 @@ void Context::save_sample_as(const std::string& name) {
     // the header's job pill shows it while it runs (Context::job_tick)
 }
 
-// A file onto layer ui.layer_load (2-4) of the last pad (roadmap P3): its sample and region new, its tune, level
+// A file onto layer ui.layer_load (2-8) of the last pad (roadmap P3): its sample and region new, its tune, level
 // and velocities kept when the layer had a sample; one undo; then back to the page LOAD came from.
 void Context::load_layer(const std::string& path, const std::string& name, uint32_t start, uint32_t end) {
     auto& t = track();

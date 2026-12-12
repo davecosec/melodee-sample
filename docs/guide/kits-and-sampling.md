@@ -49,12 +49,12 @@ and the kit filter on **FILTER**, are in Full (see
 A stereo sample's waveform shows both sides, left above right, on every
 Stage page and on Chop.
 
-**LAYERS**: up to four samples on one pad. A pad with a sampled instrument
+**LAYERS**: up to eight samples on one pad. A pad with a sampled instrument
 has no **LAYERS** page (see [Sampled instruments](#sampled-instruments)).
 
 ![LAYERS](../images/screens/stagekitlayers.png)
 
-- **K1**: the layer. **K2** / **K3**: the lowest and highest velocity that
+- **K1**: the layer. The page shows four at a time and scrolls. **K2** / **K3**: the lowest and highest velocity that
   plays it.
 - **SHIFT** + **K1**: how a hit picks layers: **Velocity** (every layer in
   range plays), **Cycle** (the next layer each hit), **Random**, **Cycle hold**

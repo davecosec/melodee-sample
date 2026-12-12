@@ -3113,6 +3113,18 @@ const Preview previews[] {
          layered_pad(s, LayerPlay::Velocity); s.ui.turning = 1; s.ui.turned_at = s.now; }},
     {"layerscycle", [](Shell&, Snapshot& s) { s.ui.page = PageId::LayersPage; s.ui.track = 3; s.sample = break_sample(); s.playing = true;
          layered_pad(s, LayerPlay::Cycle); s.ui.pad_layer = 2; }},
+    {"layerseight", [](Shell&, Snapshot& s) { // a pad of eight, layer 7 in hand: rows 4-7 in view
+         s.ui.page = PageId::LayersPage; s.ui.track = 3; s.sample = break_sample(); s.playing = true;
+         layered_pad(s, LayerPlay::Velocity);
+         auto& pad = s.project.tracks[3].pads[8];
+         pad.high_velocity = 15;
+         for (unsigned n = 1; n < pad_layers; ++n) { auto& l = pad.layers[n - 1]; l.sample = uint16_t(1 + n % 2); l.low = uint8_t(n * 16); l.high = uint8_t(n * 16 + 15); }
+         s.ui.pad_layer = 6; }},
+    {"layerseightcycle", [](Shell&, Snapshot& s) {
+         s.ui.page = PageId::LayersPage; s.ui.track = 3; s.sample = break_sample(); s.playing = true;
+         layered_pad(s, LayerPlay::Cycle);
+         for (unsigned n = 1; n < pad_layers; ++n) s.project.tracks[3].pads[8].layers[n - 1].sample = uint16_t(1 + n % 2);
+         s.ui.pad_layer = 2; }},
     {"play", [](Shell&, Snapshot& s) { s.ui.page = PageId::PlayPage; s.ui.track = 3; s.sample = break_sample(); s.playing = true;
          auto& t = s.project.tracks[3]; t.last_pad = 3; t.pads[2].group = 1; t.pads[3].group = 1; t.pads[3].link = 7; t.pads[3].offset = 25; t.pads[3].loop = true;
          s.ui.turning = 0; s.ui.turned_at = s.now; }},

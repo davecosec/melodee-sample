@@ -745,7 +745,7 @@ void import_mpc(LoadedProject& l, const std::string& root) {
         l.note = "Not read"; l.note_glyph = ui::Icon::Warn;
         return;
     }
-    layers_from_programs(*project); // roadmap P3: pads of two to four layers take them as their own where slots allow
+    layers_from_programs(*project); // roadmap P3: pads of two to eight layers take them as their own where slots allow
     if (!root.empty()) clear_import_takes(root);
     if (!report.takes.empty() && !root.empty()) { // its Audio tracks' files, as takes, where the project will find them
         const std::string stem = std::string(import_prefix) + fs::path(l.path).stem().string();
