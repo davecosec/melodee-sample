@@ -64,7 +64,11 @@ Rules the tests pin:
 - `song_copy_range` on all lanes also takes the markers in the range and, when the song has tempo points, a point at 0 with the tempo in play at `from` followed by the points after `from` in the range. On one lane it takes neither.
 - `song_paste` works on a copy of the song and assigns it on success. After the clips:
   - Markers: the section's marker at 0 is left out when the last marker before `at` has the same name. When a marker was placed, the song has clips after the section, no marker stood at `at`, and a marker came before it, that earlier name is put at `at + bars`. Markers that do not fit are left out.
-  - Tempo: a point at 0 is left out when the song already plays that tempo at `at`. When any point was placed, the song has clips after the section, and no point stands at `at + bars`, the tempo the song played at `at` before is put there as a step. Points that do not fit are left out.
+  - Tempo, in every lane only (a one-lane paste leaves the tempo lane alone). `before` is the tempo the song played at `at`. A ramp is *cut* when the song's first point at or after `at` is a ramp.
+    - No ramp cut: the section's point at 0 is left out only when the song, after making room, already plays that tempo at `at` and the section's next point is not a ramp. When a point was placed, the song has clips after the section and no point stands at `at + bars`, `before` is put there as a step.
+    - Ramp cut: the bars before `at` ramp as they did, and what comes after the section goes on from `before`. `at + bars` gets `before` as a step, in place of a ramp point that moved there. When the section starts with no tempo or with `before`, `at` gets `before`, as a ramp (a step at bar 0), and the section holds it. When it starts with another tempo, that is a step at `at`, and the ramp ends on `at - 1` at the tempo it had there, when that bar is after the ramp's start.
+    - The section's other points follow. When the points at the cut, the section's start and its end do not all fit in 64, no tempo point is placed and the clips still are. Later points of the section that do not fit are left out.
+- `song_copy_range`: when a ramp is cut at `to`, the part's last bar also gets a ramp point with the tempo the song plays on that bar, when it is after the part's last point.
 
 - [ ] **Step 1: Write the failing tests** in `song_parts()`, each a `CHECK` with exact values:
 
