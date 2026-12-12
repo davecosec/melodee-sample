@@ -35,8 +35,25 @@ CommitTo commit_to(const Track& track, bool saved);
 
 // The mic and the rear line inputs share one ADC: one loop on each can never record at once.
 bool loop_source_clashes(const LooperSettings& looper, unsigned loop, uint8_t source);
-// What the loops' own hardware inputs need routed (InputRoute::need_*); none while the Looper is off.
-unsigned loop_input_needs(const LooperSettings& looper);
+// Who else wants the ADC, for the loops' share of it. A loop that rests (empty, playing or stopped) holds nothing.
+struct LoopClaim {
+    InputSource source = InputSource::Rear; // Input Config's, or the selected audio track's
+    uint8_t busy = 0;                       // a bit a loop: it waits for, records or overdubs a take
+    uint8_t held = 0, midi = 0;             // the sides (InputRoute::need_*) that running takes and MIDI tracks are on
+    int8_t in_hand = -1;                    // the loop selected while the Looper or its held grid is up: routed before it records
+};
+// What the loops' own hardware inputs need routed (InputRoute::need_*); none while the Looper is off. A loop gets its
+// ADC side while it is busy; at rest it gives way to a take, a MIDI track, a busy loop, the loop in hand and the source.
+unsigned loop_input_needs(const LooperSettings& looper, const LoopClaim& claim);
+// A loop's own input gave way: it must not be heard (Monitor On), the ADC brings the other input.
+bool loop_yields(const LooperSettings& looper, const LoopClaim& claim);
+// The busy loop that keeps `source` off the ADC; -1 none.
+int loop_holding(const LooperSettings& looper, const LoopClaim& claim, InputSource source);
+// The loop cannot begin: a running take or another busy loop is on the ADC's other side.
+bool loop_blocked(const LooperSettings& looper, const LoopClaim& claim, unsigned loop);
+// The ADC side a source is on (InputRoute::need_line, need_mic), 0 neither; a loop's, the input source's with it.
+unsigned adc_side(InputSource source);
+unsigned loop_side(const LooperSettings& looper, const LoopClaim& claim, unsigned loop);
 // The sources K1 turns through, in order: the input, the tracks that exist, the other loops, the mix, then the
 // hardware inputs (Rear, Rear L/R, USB, USB L/R, Mic) that do not clash with another loop's; the loop's own source
 // always among them. Returns how many, `at` where its own one is.

@@ -23,6 +23,8 @@
 //   Settings page says (recall_bounds), written by the service thread. With
 //   Resample chosen the ring keeps the mix, also while an audio track's input
 //   takes the engine's source (its Monitor puts that input in the mix).
+#include "melodee/shell/loop_sheet.h"
+#include "melodee/shell/features.h"
 #include "melodee/engine/engine_host.h"
 #include "melodee/shell/app_profile.h"
 #include "melodee/model/scales.h"
@@ -250,8 +252,12 @@ void Context::audio_recall() {
 }
 
 bool Context::input_free(InputSource source) {
-    if (!InputRoute::adc_taken(source, loop_input_needs(project.looper) | midi_input_needs(project))) return true;
-    if (source == InputSource::Mic) notice(ui::Icon::Jack, "Rear in use");
+    LoopClaim claim = ui.loop_claim; // as it will be once the take runs: the loop in hand gives way to it
+    claim.source = source; claim.held = uint8_t(adc_side(source)); claim.in_hand = -1;
+    if (!InputRoute::adc_taken(source, loop_input_needs(project.looper, claim) | midi_input_needs(project))) return true;
+    const int loop = loop_holding(project.looper, claim, source);
+    if (loop >= 0) notice(ui::Icon::Loop, "L" + std::to_string(loop + 1) + (source == InputSource::Mic ? " has Rear" : " has Mic"));
+    else if (source == InputSource::Mic) notice(ui::Icon::Jack, "Rear in use");
     else notice(ui::Icon::Mic, "Mic in use");
     return false;
 }
@@ -285,8 +291,25 @@ void Context::record_tick(uint32_t at) {
     if (recall_mix_sent != int(recall_mix)) { send({Type::RecallMix, 0, 0, 0, int16_t(recall_mix)}); recall_mix_sent = int(recall_mix); }
     if (library && autosample_source < 0) library->recall_length(stock_record() ? SamplingPrefs::recall_lengths[0] : ui.settings.sampling.recall_seconds());
     // Loops on a hardware input of their own: routed too, heard as Monitor says (the mic quiets the speaker then).
-    if (loop_monitor_sent != int(in.monitor)) { send({Type::LoopMonitor, 0, 0, 0, int16_t(in.monitor)}); loop_monitor_sent = int(in.monitor); }
-    unsigned loops = loop_input_needs(project.looper), midi_needs = midi_input_needs(project); // roadmap P4 (M5): MIDI tracks' inputs too
+    // A loop holds its side of the ADC while it waits for or writes a take, and 250 ms on (Looper writes as late as the
+    // input comes, with a fade); the one in hand on the Looper gets it before it records, unless a take runs on the
+    // other side.
+    const unsigned midi_needs = midi_input_needs(project); // roadmap P4 (M5): MIDI tracks' inputs too
+    LoopClaim claim;
+    claim.source = in.source; claim.midi = uint8_t(midi_needs & (InputRoute::need_line | InputRoute::need_mic));
+    if (host.recorder().state() != State::Idle) claim.held = uint8_t(claim.held | adc_side(ui.settings.input.source));
+    if (audio_take_track >= 0) claim.held = uint8_t(claim.held | adc_side(project.tracks[unsigned(audio_take_track) % track_count].audio.source));
+    for (unsigned n = 0; n < loop_tracks; ++n) {
+        const auto state = host.looper().view(n).state;
+        if (state == Looper::State::Armed || state == Looper::State::Recording || state == Looper::State::Overdub) ui.loop_busy_at[n] = std::max<uint32_t>(at, 1);
+        if (ui.loop_busy_at[n] && at - ui.loop_busy_at[n] < 250) claim.busy = uint8_t(claim.busy | 1u << n);
+    }
+    if (ui.page == PageId::Looper || loop_grid_held(ui)) claim.in_hand = int8_t(ui.loop % loop_tracks);
+    ui.loop_claim = claim;
+    const unsigned loops = loop_input_needs(project.looper, claim);
+    // Monitor On: a loop whose input gave way is not heard, the ADC brings the other one under its name (Auto: the busy ones).
+    const Monitor loop_heard = in.monitor == Monitor::On && loop_yields(project.looper, claim) ? Monitor::Auto : in.monitor;
+    if (loop_monitor_sent != int(loop_heard)) { send({Type::LoopMonitor, 0, 0, 0, int16_t(loop_heard)}); loop_monitor_sent = int(loop_heard); }
     // The source on the ADC side a loop or MIDI track took: silent and IN USE, not the other input under its name.
     // Not while the auto sampler has the engine's source (it checks its own INPUT).
     const bool taken = autosample_source < 0 && InputRoute::adc_taken(in.source, loops | midi_needs);

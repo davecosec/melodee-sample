@@ -10,6 +10,7 @@ Changes in Melodee for the Akai MPC Sample. Install and update steps, and the no
 
 ### Fixed
 
+- **An idle loop no longer blocks the mic.** A Looper loop set to a rear input kept Mic **IN USE** even when the loop was empty. A loop now holds its input only while it waits for, records or overdubs a take. If a loop does hold it, the notice names it: **L1 has Rear**. During a take from Mic, a loop on Rear does not start, and the other way round.
 - **The tuner shows the note of what you just recorded.** A take, a recalled or trimmed sample or a stem showed **No note** on **TUNE** however clear its pitch was, until another file was loaded. Hummed and sung notes are also found now when the pitch wanders, the take has pauses with room noise, or there is low rumble under it. A hummed melody still shows **No note**.
 - **FOLLOW is kept on a pattern without notes.** A one-bar pattern of **Free** length with no notes lost its follow action when the project was saved and opened again (issue 173).
 - **Sequences shows five-letter names again.** Names such as `ARR-B` were a fraction of a pixel too wide for their cell and were left out (issue 165).

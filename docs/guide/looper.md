@@ -33,7 +33,9 @@ To record a loop:
    loop records: the input, a track, another loop, the mix, or an input of
    its own (Rear, Rear L, Rear R, USB, USB L, USB R or Mic). Loops on
    different inputs can record at once. Mic and Rear share one input, so
-   two loops cannot take one each.
+   two loops cannot take one each. A loop holds its input only while it
+   waits for, records or overdubs a take. During a take from Mic, a loop on
+   Rear does not start (**Mic in use**), and the other way round.
 2. Press **PLAY**, then push the encoder. The loop starts recording at the
    next bar, or where the longest loop playing starts again.
 3. Push again: the loop closes on whole bars, then does what **SHIFT** +

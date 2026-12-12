@@ -3939,6 +3939,30 @@ void input_taken() {
     for (auto s : {InputSource::Usb, InputSource::UsbL, InputSource::UsbR, InputSource::Resample, InputSource::Track})
         CHECK(!R::adc_taken(s, R::need_line | R::need_mic | R::need_usb));
 
+    // Who gets it: a loop holds its side while it waits for, records or overdubs a take; one that rests gives way to
+    // the input source, to a take on it and to a MIDI track, and takes its side again in hand on the Looper.
+    LooperSettings lp; lp.on = true;
+    lp.loops[0].source = looper::source_of(InputSource::RearL);
+    LoopClaim claim; claim.source = InputSource::Mic;
+    CHECK(loop_input_needs(lp, claim) == 0 && loop_yields(lp, claim));                    // all rest: the mic is free
+    claim.busy = 1;
+    CHECK(loop_input_needs(lp, claim) == R::need_line && !loop_yields(lp, claim));        // L1 records the rear
+    CHECK(loop_holding(lp, claim, InputSource::Mic) == 0 && loop_holding(lp, claim, InputSource::Rear) == -1 && loop_holding(lp, claim, InputSource::Usb) == -1);
+    claim.busy = 2; // L2 plays along, on the input source
+    CHECK(loop_input_needs(lp, claim) == 0 && loop_holding(lp, claim, InputSource::Rear) == 1);
+    claim.busy = 0; claim.in_hand = 0;
+    CHECK(loop_input_needs(lp, claim) == R::need_line);                                   // L1 in hand on the Looper
+    claim.in_hand = 1;
+    CHECK(loop_input_needs(lp, claim) == 0);                                              // L2 in hand, on the input source: the mic
+    claim.in_hand = 0; claim.held = R::need_mic;
+    CHECK(loop_input_needs(lp, claim) == 0);                                              // a take runs on the mic: not pulled from it
+    claim.held = 0; claim.in_hand = -1; claim.source = InputSource::Usb;
+    CHECK(loop_input_needs(lp, claim) == R::need_line && !loop_yields(lp, claim));        // nothing else wants the ADC: heard as Monitor says
+    lp.loops[1].source = looper::source_of(InputSource::UsbR); claim.source = InputSource::Mic;
+    CHECK(loop_input_needs(lp, claim) == R::need_usb);                                    // USB-C is no part of it
+    lp.on = false; claim.busy = 1;
+    CHECK(loop_input_needs(lp, claim) == 0 && loop_holding(lp, claim, InputSource::Mic) == -1);
+
     auto project = std::make_unique<Project>();
     auto bank = std::make_unique<PatternBank>();
     for (auto& t : project->tracks) t.engine = EngineKind::None;

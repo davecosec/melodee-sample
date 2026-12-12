@@ -56,7 +56,11 @@ Each loop is in one state: **Empty**, **Armed** (waits for its boundary),
   its own, so L1 on Rear L, L2 on Rear R and L3 on USB-C record at once. The
   mic and the rear inputs share one converter pair, so one loop on each is
   refused (the mic and "Input in use") and the picker skips the other;
-  a loop's pick routes it whatever Input Config says, and USB-C stays open
+  a loop's pick routes it while the loop is armed, records or overdubs (and
+  250 ms on), or is selected with the Looper or its held grid up. Otherwise
+  Input Config's source, a running take or a MIDI track on the other side has
+  the converter (`loop_input_needs()`). A loop does not start against a
+  running take or another loop on the other side. USB-C stays open
   while a loop uses it. A loop on its own input hears it through its track
   as Input Config's **Monitor** says: Off never, On always, Auto while it
   is armed, records or overdubs (a block after Monitor). A loop never

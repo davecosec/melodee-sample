@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
+#include "melodee/shell/input_route.h"
 #include "melodee/shell/looper_jobs.h"
 #include "melodee/shell/note_jobs.h"
 #include "melodee/engine/engine_host.h"
@@ -79,6 +80,12 @@ void looper_do(Context& c, Do what, unsigned loop, int value, uint32_t position)
     case Do::Clear: lp.loops[loop].frames = 0; break; // nothing kept for the file any more
     default:
         if (!lp.on) { c.notice(ui::Icon::Ban, "Looper off"); return; }
+        // Mic and Rear share one input: none taken from a running take, nor from another loop's.
+        if (what == Do::Primary && (view.state == Looper::State::Empty || view.state == Looper::State::Playing) && loop_blocked(lp, c.ui.loop_claim, loop)) {
+            const bool mic = loop_side(lp, c.ui.loop_claim, loop) == InputRoute::need_mic;
+            c.notice(mic ? ui::Icon::Jack : ui::Icon::Mic, mic ? "Rear in use" : "Mic in use");
+            return;
+        }
         break;
     }
     Command cmd {Type::Looper, uint8_t(loop), 0, uint16_t(what), int16_t(value)};

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 #pragma once
+#include "melodee/shell/loop_sheet.h"
 #include "melodee/model/limits.h"
 #include "melodee/model/print.h"
 #include "melodee/model/project.h"
@@ -302,6 +303,8 @@ struct UiState {
     // What the loops and MIDI tracks need of the inputs (InputRoute::need_line, need_mic, need_usb): a source on the ADC
     // side they did not get is IN USE (InputRoute::adc_taken).
     uint8_t adc_needs = 0;
+    LoopClaim loop_claim;                             // who else wants the ADC, as Context::record_tick() last saw it
+    std::array<uint32_t, loop_tracks> loop_busy_at {}; // when a loop last waited for or wrote a take (0 never)
     // Roadmap P4, Song's Export: what B2 makes, the wheel's pick (export_kinds): a mixdown as 32-bit float, 24-bit or
     // 16-bit (both dithered), the stems, a MIDI file, an MPC 3 project or an Ableton Live Set.
     uint8_t export_kind = 0;

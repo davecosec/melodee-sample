@@ -746,9 +746,11 @@ that had a sound gives it the default settings; the message says
   input is monitored, and they are recorded. The LED shows on.
 
 The mic and the rear inputs cannot be used at the same time. While a MIDI
-track or a Looper loop uses the rear inputs, the source Mic shows **IN USE**,
-is silent and does not record. While one uses the mic and none uses the rear
-inputs, Rear shows **IN USE** the same way.
+track uses the rear inputs, or a Looper loop waits for, records or overdubs a
+take from them, the source Mic shows **IN USE**, is silent and does not
+record. While one uses the mic and none uses the rear inputs, Rear shows
+**IN USE** the same way. A loop that is empty, plays or is stopped does not
+hold its input.
 
 ![Record before a take: the inputs](../images/screens/inputconfig.png)
 
