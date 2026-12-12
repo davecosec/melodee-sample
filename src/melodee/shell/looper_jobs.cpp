@@ -82,8 +82,8 @@ void looper_do(Context& c, Do what, unsigned loop, int value, uint32_t position)
         if (!lp.on) { c.notice(ui::Icon::Ban, "Looper off"); return; }
         // Mic and Rear share one input: none taken from a running take, nor from another loop's.
         if (what == Do::Primary && (view.state == Looper::State::Empty || view.state == Looper::State::Playing) && loop_blocked(lp, c.ui.loop_claim, loop)) {
-            const bool mic = loop_side(lp, c.ui.loop_claim, loop) == InputRoute::need_mic;
-            c.notice(mic ? ui::Icon::Jack : ui::Icon::Mic, mic ? "Rear in use" : "Mic in use");
+            if (loop_side(lp, c.ui.loop_claim, loop) == InputRoute::need_mic) c.notice(ui::Icon::Jack, "Rear in use");
+            else c.notice(ui::Icon::Mic, "Mic in use");
             return;
         }
         break;
