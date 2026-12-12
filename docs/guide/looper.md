@@ -61,8 +61,8 @@ Hold **LOOP** on any other page: the pads are this grid until you let go.
 
 **B3** (**MORE**) opens the loop's sheet. **B1** (**BACK**) closes it.
 **B2** (**COMMIT**) puts the loop onto the next empty pad of the selected
-kit (**TO B01**). On an audio track it puts the loop into the pattern in
-hand, as its take (**TO 13 · A1**): the pattern takes the loop's length in
+kit (**TO B01**). On an audio track it puts the loop into the clip in
+hand, as its take (**TO 13 · A1**): the clip takes the loop's length in
 whole bars, and one undo puts it back. The project must have been saved
 once (**SAVE FIRST**). **B3** plays or stops the loop at the next bar or
 beat, as quantize says; press it again to cancel. With **SHIFT** held:

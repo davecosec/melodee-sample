@@ -170,15 +170,15 @@ To chop a sample into slices, press **CHOP**. See [Chop](guide/kits-and-sampling
 
 ## 6. Record a beat
 
-1. Press **SEQ** to open **Patterns**. If Roll or Motion opens instead,
-   press **B1** (**PATTERNS**). The selected track's patterns of bank A are
+1. Press **SEQ** to open **Clips**. If Roll or Motion opens instead,
+   press **B1** (**CLIPS**). The selected track's clips of bank A are
    laid out as the pads: pad 1 bottom left is **A1** (bank A, pad 1). A new
-   track is on **A1**. On Patterns, a pad launches its pattern on the selected track.
+   track is on **A1**. On Clips, a pad launches its clip on the selected track.
    It does not play the kit.
-2. Use **K1** to set the pattern length in bars, **K2** the grid (Q) and
-   **K3** the swing of the selected track's pattern (50 % is straight). The
+2. Use **K1** to set the clip length in bars, **K2** the grid (Q) and
+   **K3** the swing of the selected track's clip (50 % is straight). The
    swing for every track is **K2** on the Tempo page (hold **TAP TEMPO**).
-   A new pattern is **Free**: leave **K1** on **Free** and the
+   A new clip is **Free**: leave **K1** on **Free** and the
    first take sets the length (see
    [Free length](guide/sequencing.md#free-length)). To set these cards on
    any page, hold **SEQ** and turn **K1**–**K3**.
@@ -198,15 +198,15 @@ Recording options:
 
 - **SHIFT** + **Pad 4**: turn the one-bar count-in on or off.
 - **SHIFT** + **Pad 10**: turn **Rec Quantize** on or off. It is on at
-  first: recorded notes land on the pattern's Q.
+  first: recorded notes land on the clip's Q.
 - **SHIFT** + **TAP TEMPO**: set the metronome to Off, On or Rec.
 
-To record into another pattern, hold **SEQ** and press its pad, on any
-page. While playing, it starts when the pattern playing ends.
+To record into another clip, hold **SEQ** and press its pad, on any
+page. While playing, it starts when the clip playing ends.
 
-Sequences are off by default. A sequence keeps one pattern for each track,
+Scenes are off by default. A scene keeps one clip for each track,
 so one pad changes every track. To use them, see
-[Sequences](guide/sequencing.md#sequences).
+[Scenes](guide/sequencing.md#scenes).
 
 To edit the notes, press **SEQ**, then **B2** (**ROLL**) for the piano roll,
 or press **SHIFT** + **SEQ** for **Step Edit**. In Step Edit, press
@@ -300,13 +300,13 @@ When Melodee starts again, it opens the project you had open.
 
 - [Coming from the stock MPC Sample](guide/coming-from-the-stock-mpc-sample.md):
   what is the same and what is different.
-- [Sequencing](guide/sequencing.md): patterns, sequences, Roll, Step Edit and
+- [Sequencing](guide/sequencing.md): clips, scenes, Roll, Step Edit and
   parameter locks.
-- [Song](guide/song.md): arrange patterns and export a mixdown or an MPC 3
+- [Song](guide/song.md): arrange clips and export a mixdown or an MPC 3
   project.
 - [Keygroup tracks](guide/instrument-and-midi-tracks.md#keygroup-tracks) and
   the auto sampler, which samples a plug-in or an external instrument.
-- [Audio tracks](guide/audio-tracks.md): record the input into a pattern.
+- [Audio tracks](guide/audio-tracks.md): record the input into a clip.
 - [Chord progressions](guide/instrument-and-midi-tracks.md#chord-progressions):
   hold **16 LEVELS** and press **B2** (**CHORDS**).
 - [Looper](guide/looper.md): press **LOOP** and **16 LEVELS** together (in

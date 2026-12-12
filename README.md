@@ -7,8 +7,8 @@
 Melodee is a 16-track groovebox for the **Akai MPC Sample**. It runs on the
 MPC in place of the stock app, started from the microSD card. Each pad is a
 track: a drum kit, a keygroup (a sampled instrument), a plug-in instrument,
-a MIDI track for external gear, or an audio track. Tracks play patterns,
-patterns make sequences and a song, and every track has a mixer strip and an
+a MIDI track for external gear, or an audio track. Tracks play clips,
+clips make scenes and a song, and every track has a mixer strip and an
 effect chain that takes plug-in effects.
 
 Melodee does not change anything on the MPC itself. It runs from files on
@@ -51,15 +51,15 @@ page and control, read the [user guide](docs/GUIDE.md).
   track or a kit pad. Stock MPC Sample projects (`.xpj`) open too.
 - **Auto sampler**: samples a plug-in track, or an external instrument on a
   MIDI track, into an MPC keygroup program on a new keygroup track.
-- **Audio tracks**: record the input into a pattern, as on the MPC 3. Each
+- **Audio tracks**: record the input into a clip, as on the MPC 3. Each
   take has its level, start and end, fades, reverse and warp.
 - **MIDI tracks** for external synths and drum machines over USB-C or the
   MIDI jacks, with program changes, CC knobs and SysEx.
 - **Chords**: MPC 3 chord progressions on the pads, on any track, and a
   chord builder for your own.
-- **Sequencing**: 128 patterns per track in 8 banks, up to 128 bars each. Step
+- **Sequencing**: 128 clips per track in 8 banks, up to 128 bars each. Step
   sequencer, piano roll, step entry, parameter locks, ratchets and trig
-  conditions. Sequences, as on the stock app, sequence chains and follow
+  conditions. Scenes (the stock app's sequences), scene chains and follow
   actions.
 - **Song**: an arrangement with a lane per track, markers and a tempo lane.
   Export a WAV mixdown, stems, a MIDI file, an MPC 3 project or an Ableton

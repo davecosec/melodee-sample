@@ -1,7 +1,7 @@
 # Melodee on the MPC Sample
 
 Melodee is a groovebox app on sample-base: sixteen tracks, one per pad,
-each a kit of samples, a synth or a MIDI track, sequenced in patterns and a
+each a kit of samples, a synth or a MIDI track, sequenced in clips and a
 song, mixed and effected on the MPC. Its synths are plug-ins of their own
 (below, "Synths"): Melodee Poly, PD and Chip, played on PLUGIN tracks. Every printed button
 keeps its MPC meaning; Melodee's own pages sit where the MPC leaves room.
@@ -22,7 +22,7 @@ sample-base runtime in the `base/` submodule. Layering follows
 | Folder | Responsibility |
 | --- | --- |
 | `melodee_app.*` | The `App`: hands each runtime hook to its owner below. Thin. |
-| `model/` | The project: tracks, patterns (event lists), song, mix, motion, kits, limits (`limits.h`). Plain data, no threads. |
+| `model/` | The project: tracks, clips (event lists), song, mix, motion, kits, limits (`limits.h`). Plain data, no threads. |
 | `engine/` | Audio: DSP pieces, the sampler, PLUGIN tracks' engine and MIDI's silent one, effects and punches, the Looper (`looper.*`), the engine host (16 tracks and L1–L4, mixer, sequencer clock, MIDI out timing) and the command queue that feeds it. |
 | `plugin/` | Plug-ins (below, "Plug-ins"): the rack that loads them on its own thread, JUCE's headless VST3 and LV2 hosts, Melodee's own CLAP host (`clap_instance.*`) and VST2 host with its 32-bit bridge (`bridge32/`), the GUI-library stubs and bridge runtime carried in the binary. Only `plugin_runner.h` reaches the engine host. |
 | `ui/` | The design system: tokens, the Rubik typeface, the components every page is built from. |
@@ -49,16 +49,16 @@ one owner per piece of state.
   that frame (`EngineHost::send_at`), so two hits keep their spacing;
   status `melodee_timed` counts those on their frame, those that came
   after it, and the latest by (frames).
-- **Audio thread** owns the engines and copies of the patterns. Each block
+- **Audio thread** owns the engines and copies of the clips. Each block
   drains the queue (a timed note waits for its frame and splits the block
   there; what was sent after it waits behind it, and inside a block only
   notes and values are applied), advances the clock, plays the engines, mixes and
   effects the tracks, and decides which MIDI goes out at which frame. It
-  never allocates, locks or waits: patterns, samples, projects and track
+  never allocates, locks or waits: clips, samples, projects and track
   copies arrive whole by pointer and go back to be freed elsewhere.
 - **Render workers** (`engine/render_pool.*`, three on the MPC's four
   cores, `$MELODEE_RENDER_THREADS` to choose) share the audio thread's
-  block at its real-time priority. The audio thread first sequences the
+  block at its real-time priority. The audio thread first scenes the
   whole block (ticks, notes by hand at their frames, ratchets, Motion):
   what each track's engine is told past the block's first frame is kept
   with its frame. Then one run: a job a track, its engine over the whole
@@ -125,11 +125,11 @@ cards.
 | --- | --- | --- |
 | Main volume | Master level, at once | |
 | Sample | The SOUND hub (docs/HUBS_PLAN.md): Stage from any page; on Stage, B1's first page; it opens no other page. Held: after 0.3 s the track's pads (Pads on a kit, Keys otherwise) over the page, K1-K3 theirs, B1-B3 Stage's sections; on Step Edit and Roll the editor stays and the header names the held sound. Held + pad: that kit pad becomes the last pad, unheard. A hold released after 0.3 s with nothing used opens nothing | Input Config: Record, its inputs (R8-A; the stock profile its own page) |
-| Seq | The SEQUENCE hub (docs/HUBS_PLAN.md). Tap: the hub page last open on the track (Patterns, Roll or Motion; Patterns until another is opened) from anywhere; on a hub page home, Patterns; on Step Edit back to the page under it. B1-B3 PATTERNS, ROLL, MOTION on all three. Held, on any page: the Sequence layer (Sequencing, below); after 0.3 s the Sequence sheet | Step Edit, over the page in view; again back to it |
+| Seq | The SEQ hub (docs/HUBS_PLAN.md). Tap: the hub page last open on the track (Clips, Roll or Motion; Clips until another is opened) from anywhere; on a hub page home, Clips; on Step Edit back to the page under it. B1-B3 CLIPS, ROLL, MOTION on all three. Held, on any page: the Seq layer (Sequencing, below); after 0.3 s the Seq sheet | Step Edit, over the page in view; again back to it |
 | Pad FX | Pad FX (the punches). Acts on its release: with Knob FX, in either order, the mixer (shell/mix_hub.h), and neither's own job | Flex Beat (at once) |
 | Knob FX | Knob FX mode on (lit, its page) or off, on its release; with Pad FX, the mixer | FX Select: the effect chains, Track → Bus → Master (on the mixer, the channel in hand's; at once) |
 | Shift | The second layer, held | |
-| Pad Bank | Next bank of the kit, A–H round. Held: the pads are the tracks, a pad picks one (the screen stays the page's; Pad FX + Knob FX shows the tracks); −/+ or the wheel jump banks; B2 MOVE moves a track to another pad (one there trades places with it), B3 COPY (or Shift + Erase) copies one, B1 steps back; Erase + pad clears that track, asked first (sound, kit, patterns; its mix strip stays; one undo). One job a tap, on release: no double tap. On Roll with a synth or MIDI track: the pads an octave up | Previous bank; on Roll the octave down |
+| Pad Bank | Next bank of the kit, A–H round. Held: the pads are the tracks, a pad picks one (the screen stays the page's; Pad FX + Knob FX shows the tracks); −/+ or the wheel jump banks; B2 MOVE moves a track to another pad (one there trades places with it), B3 COPY (or Shift + Erase) copies one, B1 steps back; Erase + pad clears that track, asked first (sound, kit, clips; its mix strip stays; one undo). One job a tap, on release: no double tap. On Roll with a synth or MIDI track: the pads an octave up | Previous bank; on Roll the octave down |
 | Fader | The pot turned last on the track (PIN keeps it) or a target the Fader page's wheel picks (and pins, issue 57), or the page's own job (Fader below); its light follows the value | |
 | Erase | Held + pad, pot, step or fader: clear it (below). A tap on its own erases the page's selection (below); on Song, the clip under the cursor | Copy of what the page holds (below). With Pad Bank held, Erase + pad clears a track |
 | Note Repeat | A tap latches, a hold lasts. Every pad held repeats together on each step; the arp is separate (Stage's ARP, Shift + K2). On Song, repeats the clip to the next marker | |
@@ -141,9 +141,9 @@ cards.
 | Tap Tempo | Tap the tempo; held half a second, the Tempo page | Metronome Off → On → Rec |
 | Wheel | Moves the cursor or the value; turned while a pot was touched last with Shift, fine edit (on Roll: marks notes; the wheel alone walks each chord's notes, then a quarter step on or the next note between) | |
 | Push | Opens or confirms | Back along the page stack (16 deep; on Song a marker, on Project up a folder) |
-| − / + | Lists move as the wheel does; on play pages the octave (16 Levels held: its octave or Zones' page; on Roll the pitch: the chord at the cursor, then a semitone); Settings and Tempo the value; Song markers; Patterns the track; sampler pages and Punch the bank | Undo / redo, on every page; Shift + − undoes as it is let go, and held 0.4 s opens the undo list |
-| Sample Record | Record on a kit (there it ends the take and opens Stage's TRIM on the pad; B3 PRINT the PRINT sheet); the PRINT sheet on a PLUGIN or MIDI track (Print and freeze, below); with Seq held, the pattern pads freeze or thaw | Audio Recall: the ring's last stretch (Recall length) onto the next empty pad |
-| Seq Record | Stopped: arms (flashing), Play starts; playing: records at once; recording: stops recording, playback goes on | Recall (Capture): what every track played last into the pattern it plays when empty, else its next empty pattern, no page |
+| − / + | Lists move as the wheel does; on play pages the octave (16 Levels held: its octave or Zones' page; on Roll the pitch: the chord at the cursor, then a semitone); Settings and Tempo the value; Song markers; Clips the track; sampler pages and Punch the bank | Undo / redo, on every page; Shift + − undoes as it is let go, and held 0.4 s opens the undo list |
+| Sample Record | Record on a kit (there it ends the take and opens Stage's TRIM on the pad; B3 PRINT the PRINT sheet); the PRINT sheet on a PLUGIN or MIDI track (Print and freeze, below); with Seq held, the clip pads freeze or thaw | Audio Recall: the ring's last stretch (Recall length) onto the next empty pad |
+| Seq Record | Stopped: arms (flashing), Play starts; playing: records at once; recording: stops recording, playback goes on | Recall (Capture): what every track played last into the clip it plays when empty, else its next empty clip, no page |
 | Stop | Stop (on Record, ends the take) | All notes off |
 | Play | Play from the start (on Song from the cursor); held while playing, Fill (FILL trig conditions play) | Continue from where it stopped or the wheel put it |
 | B1–B3 | The page's soft keys, named above them; with Note Repeat on, its rate (on Stage only while Note Repeat is held; not on Song or the Looper) | Page jobs (Stage's TRIM on a kit, Chop) |
@@ -159,7 +159,7 @@ holds the table the dispatch and the lights share.
 | Pad | Job | Pad | Job |
 | --- | --- | --- | --- |
 | 1 | Full Level (every hit at 127; again back) | 9 | Fader page |
-| 2 | Half Seq | 10 | Rec Quantize: on / off (onto the pattern's Q) |
+| 2 | Half Seq | 10 | Rec Quantize: on / off (onto the clip's Q) |
 | 3 | Double Seq | 11 | Resample (then a pad; on a plug-in or MIDI track AUTO SAMPLE) |
 | 4 | Count-In on / off | 12 | Song |
 | 5 | Compressor | 13 | Trim Sample |
@@ -170,7 +170,7 @@ holds the table the dispatch and the lights share.
 Toggles (1, 4, 10) are kept in the settings file. While Shift is held the
 pads light white, the panel's own: a toggle that is on Full, a job Dim, and
 dark where the job would only answer with a notice (Half and Double Seq,
-Half and Double Speed and Time Correct with no notes in the pattern;
+Half and Double Speed and Time Correct with no notes in the clip;
 Resample off a kit, a plug-in or a MIDI track, Trim Sample and Warp off a kit or
 on an instrument). The screen draws no
 Shift layer, since the jobs are printed on the MPC: the page stays, and
@@ -219,19 +219,19 @@ grammar (`shell/pad_light.h`):
   the wheel picks, B1 BACK, B2 DEFAULT, B3 DONE or Push keeps it, one undo
   step). `ui::track_slot()` maps a track to its colour for the screen
   (`track_colour`, `knob_shade`), the LEDs (`pad_light::track`) and the Live
-  Set export; a sequence's colour and the MENU's groups are the sixteen
+  Set export; a scene's colour and the MENU's groups are the sixteen
   themselves (`slot_colour`, `pad_light::colour_slot`). The same sheet
-  (`ui.colour_seq`) sets the sequence in hand's colour from Sequences'
-  MENU COLOUR or Patterns' SEQUENCE COLOUR: B2 NONE, DONE one undo step
+  (`ui.colour_seq`) sets the scene in hand's colour from Scenes'
+  MENU COLOUR or Clips' SCENE COLOUR: B2 NONE, DONE one undo step
   (`Context::scene_colour_kept`). Moved, copied or
   cleared, a track keeps its colour.
 - **Brightness** has five rungs: Off, Faint 0.25, Dim 0.4, Mid 0.65 and
   Full. The LEDs square a level before the 0–127 drive, so below about 0.2
   a colour falls apart; Faint is the lowest rung at which all sixteen track
   colours keep their hue.
-- **Motion** is timing: a blink waits for a boundary (a pattern or a track's
-  next pattern for the bar), a flare is a sound fading (a kit's voices, the
-  pattern at the playhead for synths and MIDI, a pad let go; a sound that
+- **Motion** is timing: a blink waits for a boundary (a clip or a track's
+  next clip for the bar), a flare is a sound fading (a kit's voices, the
+  clip at the playhead for synths and MIDI, a pad let go; a sound that
   stops, as a one-shot's end, fades as a pad let go does, over Settings'
   Pad fade), the
   Count-In pulses every pad white on its beats, the bar's first brighter.
@@ -241,26 +241,26 @@ grammar (`shell/pad_light.h`):
 | A kit (play pages, the sample pages, the browser) | The selected pad Full (an empty one too), a sample Dim, empty dark, a muted pad Faint red; each flares as it sounds; held white, red while Seq Record writes it |
 | A synth or MIDI track | The key's roots in the track's colour (Mid), its other notes white Dim, out of the key (chromatic) white Faint; a held chord's notes white Full. The key is the track's: the project's moved by its transpose. Record with a synth as the source shows its keys the same way |
 | 16 Levels | Soft to loud (Velocity, Filter) Faint to Full; Scale the key's roots in the track's colour (Mid) from pad 1, its other notes white Dim; Tune the same, out of the key white Faint (a kit's sample as recorded counts as the root; a synth's pads by the note they play); Zones a pad holding a key in the track's colour Full, the rest dark; the pad hit last white as its sound fades |
-| Tracks, Pad Bank held | Picked Full, heard Dim rising with the meter, muted Faint red, a pattern change blinking for the bar; a solo white, the tracks it silences Faint; a track copy's source white, where it lands Faint (red where it replaces); a move's in their own colour, Dim where a track trades places |
+| Tracks, Pad Bank held | Picked Full, heard Dim rising with the meter, muted Faint red, a clip change blinking for the bar; a solo white, the tracks it silences Faint; a track copy's source white, where it lands Faint (red where it replaces); a move's in their own colour, Dim where a track trades places |
 | Mute mode | Muted Dim red, heard Mid (kit pads flaring), soloed white, silenced by a solo Faint |
 | Song | The lane picked Full, a clip under the cursor Mid, clips elsewhere Dim, not in the song Faint |
-| Seq held | The pattern playing Full, queued blinking, with notes Dim, frozen white (Dim; playing Full); + Shift a column, white by how many tracks hold notes there; + Erase red; a copy's source white, where it lands Faint (red where it replaces); + Sample Record the patterns to freeze white |
-| PRINT sheet | Patterns lit for printing Full, others with notes Faint; printing: done white, the one printing blinking white, waiting Dim |
+| Seq held | The clip playing Full, queued blinking, with notes Dim, frozen white (Dim; playing Full); + Shift a column, white by how many tracks hold notes there; + Erase red; a copy's source white, where it lands Faint (red where it replaces); + Sample Record the clips to freeze white |
+| PRINT sheet | Clips lit for printing Full, others with notes Faint; printing: done white, the one printing blinking white, waiting Dim |
 | A deep-frozen track | Its own pads dark: they play nothing |
-| Patterns | As the Seq held pads: the selected track's patterns of the bank in view as the cells show them |
-| Step Edit, STEPS mode | The bar's steps by velocity (accent Full, 90 and up Mid, softer Dim, empty Faint), past the pattern's end Faint while a step there would make it longer (else dark), the playhead white (red while recording); on a kit the last pad's lane |
+| Clips | As the Seq held pads: the selected track's clips of the bank in view as the cells show them |
+| Step Edit, STEPS mode | The bar's steps by velocity (accent Full, 90 and up Mid, softer Dim, empty Faint), past the clip's end Faint while a step there would make it longer (else dark), the playhead white (red while recording); on a kit the last pad's lane |
 | Step Edit, PLAY mode | The step's events by velocity, the chosen one white |
 | Roll | The note in focus white, the cursor's step Full, notes elsewhere Dim, none Faint |
 | Motion on a kit | Pads with recorded motion Full, other pads Dim, the lane in hand's pad white |
 | Chop | The slices, the one in hand Full, flaring as they play; Manual armed: pad 1 flashing red; cutting: the slices so far (the newest Full) and the next slice's pad flashing red, in its bank; + Erase the slices that would go Faint red |
 | Record, Resample | The take's pad red (flashing while it waits), cuts white; Resample's empty pads pulse |
-| Punch | A held punch white as deep as it is pressed, latched Full, waiting blinking; Erase held: the punches the pattern keeps Dim red, the rest dark |
+| Punch | A held punch white as deep as it is pressed, latched Full, waiting blinking; Erase held: the punches the clip keeps Dim red, the rest dark |
 | Knob FX, Flex Beat, sidechain | On or playing Full, the rest Dim or Faint, empty dark |
 | Shift held | The jobs white (above) |
 | Erase held on a kit | Stopped: the pads that would empty Faint red; playing: the pads with notes Dim red, flaring as they play |
-| Pad Bank + Erase held | The tracks Erase + pad would clear Faint red (a sound, or notes in its patterns), empty ones dark |
+| Pad Bank + Erase held | The tracks Erase + pad would clear Faint red (a sound, or notes in its clips), empty ones dark |
 | Shift + Erase on a kit | The pads that can be copied Dim; then the source white, where it lands Faint (red where it replaces) |
-| Erase held on a synth's keys | The keys with notes in the pattern Dim red, flaring as they play |
+| Erase held on a synth's keys | The keys with notes in the clip Dim red, flaring as they play |
 | Key or step copy | The keys (or Step Edit's steps in STEPS mode) with notes Dim; then the source white, where it lands Faint (red where it replaces) |
 | Name sheet | Keys white Dim, delete red, the key just typed bright for the retap window |
 | A question, Exit | The pad the question is about flashing red, the rest dark; Exit all dark |
@@ -279,7 +279,7 @@ at startup.
 Every style keeps time with the tempo (stopped: at the tempo, half as
 bright) and changes colour every four bars. A pad press flashes that pad
 white; a sound starting on a pad of the selected track's bank in view (the
-sequence, Note Repeat) flashes it more softly. Playing, the bank lights A-H
+scene, Note Repeat) flashes it more softly. Playing, the bank lights A-H
 step through the bar in eighths, Play is lit and Tap Tempo flashes on the
 beat; the meters show the mix.
 
@@ -418,11 +418,11 @@ beat; the meters show the mix.
   the channel; −/+ move through the lit block (a row, a group of bands, an effect); Shift + Push names a track; Mute +
   pad mutes (Shift: solos) the row's channels; Erase + pad clears a track. Pads light in the channel's colour by its
   meter. Shift + Knob FX opens the channel's full FX page; B1 MIXER comes back to it.
-- **Track speed** (Patterns, Shift + K3): ×1/64, ×1/32, ×1/16, ×1/8, ×¼, ×½, ×¾, ×1, ×1½, ×2, ×4: the track's
-  patterns play that much faster or slower against the tempo, their notes and motion as written, ×1½ turning
-  sixteenths into sixteenth triplets; Patterns' header and track list name it; kept in TSP2 (and TSPD, the five older
+- **Track speed** (Clips, Shift + K3): ×1/64, ×1/32, ×1/16, ×1/8, ×¼, ×½, ×¾, ×1, ×1½, ×2, ×4: the track's
+  clips play that much faster or slower against the tempo, their notes and motion as written, ×1½ turning
+  sixteenths into sixteenth triplets; Clips' header and track list name it; kept in TSP2 (and TSPD, the five older
   builds read). CPU and the selected track's share are on the MENU's header.
-- **Track direction** (Patterns, Shift + Loop): FWD, REV or RND, the steps of Q played forward, backward or shuffled
+- **Track direction** (Clips, Shift + Loop): FWD, REV or RND, the steps of Q played forward, backward or shuffled
   each pass (every step once, the same orders from the top); notes keep their place in their step; Motion follows;
   kept in TDIR (core model/step_order.h).
 - **Step SOUND** (Step Edit's B1 SOUND on a kit or keygroup; Elektron's sample lock): K1 any sample on a kit or
@@ -519,7 +519,7 @@ beat; the meters show the mix.
   octave; at first Velocity 8–127, Tune −3 to +12 with the original on pad
   4, Filter 0–100). The pad's own pitch, volume and pan are on Pads.
   Seq Record keeps a Filter pad's cutoff with each note it writes (roadmap
-  P3, the file's `LVCF`), so the pattern plays that note at that cutoff
+  P3, the file's `LVCF`), so the clip plays that note at that cutoff
   (the pad's filter, Classic where it has none), as it was heard.
   Shift + 16 Levels goes round the types too. The pad lights show the
   levels, and so does Pads while 16 Levels is on (not the stock app's 16 Levels, not Zones or Chords): Velocity
@@ -546,7 +546,7 @@ beat; the meters show the mix.
   B3 doubles, B2 CLICK the metronome Off / On / Rec (its LED green on,
   amber on Rec); the wheel by 0.1, −/+ by 1. A tempo change is one undo
   step: K1's or the wheel's turns until a press or two seconds still, each
-  press of B1, B3, −/+ or Tap Tempo, Push's BPM per pattern. The picture is a ring that
+  press of B1, B3, −/+ or Tap Tempo, Push's BPM per clip. The picture is a ring that
   beats: sixteen marks for the sixteenths, the swung ones off their places,
   an arc sweeping the bar as it plays, the tempo in the middle.
 
@@ -573,7 +573,7 @@ a mix strip (level, pan, mute, solo, send and bus) and a chain of six.
   no list: three panels as the keys sit, under B1 the loop itself (its ring,
   state and length), under B2 and B3 their jobs. **B1** BACK, **B2** COMMIT
   (the loop onto the kit's next empty pad, or on an audio track into the
-  pattern in hand as its take; the panel names it), **B3**
+  clip in hand as its take; the panel names it), **B3**
   PLAY or STOP on the next boundary (a change waiting: CANCEL); with Shift
   held **B1** CLEAR (asks), **B2** + NOTE (commit and a note at bar 1, the
   loop stopped), **B3** STOP at once (a take closes on its whole bars) or
@@ -610,37 +610,37 @@ a mix strip (level, pan, mute, solo, send and bus) and a chain of six.
   it); a loop saved stopped comes back stopped. **Commit to pad** (a kit
   track selected): `Melodee/Samples/Looper/L<n> Loop m.wav` onto the kit's next empty
   pad, one undo; + note writes a note at bar 1 as long as the loop (the
-  pattern made long enough) and stops the loop. **Commit to a take** (an
+  clip made long enough) and stops the loop. **Commit to a take** (an
   audio track selected, the project saved): the loop as the track's next
-  `Take NNN.wav` into the pattern in hand, one undo; the pattern takes the
+  `Take NNN.wav` into the clip in hand, one undo; the clip takes the
   loop's whole bars, WARP off, BPM the loop's tempo; the loop plays on.
 
 ### Sequencing
 
 The clock runs at 960 ticks a quarter, as on the MPC. Projects saved at
-96 ticks a quarter load with every tick ten times. A pattern is a list of note events
+96 ticks a quarter load with every tick ten times. A clip is a list of note events
 (tick, length, key, velocity, chance, accent / slide / tie, a ratchet) up
 to 128 bars of the project's time signature; its **Q** (1/4 .. 1/64 with
 triplets) is only the grid. Swing (50–75 %) stretches the first sixteenth
 of each eighth.
 
-**Free length** (shell/free_length.h): an empty pattern is Free until a
+**Free length** (shell/free_length.h): an empty clip is Free until a
 take or a length set by hand (K1 or Shift + K1, Half / Double Seq, a launch
-that gives it the playing pattern's length, an MPC or MIDI file import).
-K1 shows Free below 1 bar. A Seq Record take on a Free pattern with no
-notes on another track in its sequence grows it a bar at a time: the bar
+that gives it the playing clip's length, an MPC or MIDI file import).
+K1 shows Free below 1 bar. A Seq Record take on a Free clip with no
+notes on another track in its scene grows it a bar at a time: the bar
 playing and the next are always in it, and the audio thread counts it from
 the bar the take began in (Rebase). The take ends at the end of the bar
 playing; in the first eighth of a bar after the first, at that bar line,
 with what was played since moved to the top. With notes on another track in
-its sequence, the take gets the longest of those lengths and counts with
+its scene, the take gets the longest of those lengths and counts with
 that track. Nothing taken: Free again. Not while the song plays; 128 bars
-at most. An audio track's take on an empty Free pattern (D13-B) grows it the
-same way, counted from the pattern's top where the take begins; Seq Record
+at most. An audio track's take on an empty Free clip (D13-B) grows it the
+same way, counted from the clip's top where the take begins; Seq Record
 off or Stop closes it by the same rule, and the engine ends the take where
-the pattern goes back to its top (a take closed in a bar's first eighth
-plays to that bar line; the rest stays in its file). A pattern with a
-length set or a take records one pass. Files leave out an empty Free pattern of a 4/4 bar, as before, and
+the clip goes back to its top (a take closed in a bar's first eighth
+plays to that bar line; the rest stays in its file). A clip with a
+length set or a take records one pass. Files leave out an empty Free clip of a 4/4 bar, as before, and
 mark any other with FREE after its EVNT; an EVNT without FREE loads fixed.
 
 A **ratchet** plays a note as 1–8 hits spread evenly over its length, each
@@ -656,7 +656,7 @@ ramp (a kit); again, back. Files keep them in RTCH.
 A **trig condition** (the TRIG row's K3, beside the chance on K3 of the
 main row) picks the passes a note plays on: ALWAYS, n:m (the n-th of every
 m passes, 1:2 .. 8:8), FILL / NOT FILL (Play held while playing is Fill),
-FIRST / NOT FIRST (the first pass since the pattern began: launched, Play,
+FIRST / NOT FIRST (the first pass since the clip began: launched, Play,
 or its clip), PRE / NOT PRE (the last note weighed before it on its lane
 played, or not: a kit's pad, else the track), NEI / NOT NEI (the same of
 the lane before: a kit's pad below, else the track before; nothing weighed
@@ -671,124 +671,124 @@ Seq has three levels and a layer (`shell/seq_layer.h`): **tap to look,
 hold to steer, Shift + Seq to zoom in**.
 
 - A **tap** of Seq opens the selected track's hub page from any page: the
-  one last open on that track (Patterns, Roll or Motion), Patterns until
-  another is opened. On a hub page it goes home, Patterns; on Step Edit
-  back to the page under it. B1–B3 on all three are PATTERNS, ROLL,
+  one last open on that track (Clips, Roll or Motion), Clips until
+  another is opened. On a hub page it goes home, Clips; on Step Edit
+  back to the page under it. B1–B3 on all three are CLIPS, ROLL,
   MOTION. Song is Shift + Pad 12, as printed; again on Song closes it (Song
   keeps its own keys).
-- **Seq held**, on any page, is the Sequence layer. A track has 128
-  patterns, eight banks of sixteen (A–H, as the MPC's 128 sequences). The
-  pads light at once as the track's patterns in the bank in view (playing
+- **Seq held**, on any page, is the Seq layer. A track has 128
+  clips, eight banks of sixteen (A–H, as the MPC's 128 sequences). The
+  pads light at once as the track's clips in the bank in view (playing
   bright, queued blinking, with notes faint, empty dark) and the bank
-  lights show that bank; after 0.3 s the **Sequence sheet** shows them as the
+  lights show that bank; after 0.3 s the **Seq sheet** shows them as the
   pads sit and beside them the tempo: the cells say what plays (lit), what
   waits (blinking) and a chain's order (each chained pad carries its place);
   under the tempo only what the cells cannot say, NOW OFF for a track off in
-  the sequence in hand and OWN for a track on a pattern of its own. Let go within 0.3 s with
+  the scene in hand and OWN for a track on a clip of its own. Let go within 0.3 s with
   nothing touched: a tap. While held:
-  - a pad launches that pattern of the selected track (on its bar, Launch;
+  - a pad launches that clip of the selected track (on its bar, Launch;
     stopped, at once); an empty one starts as long as the one playing. More pads
-    tapped in the same hold make a **pattern chain** (up to eight): each
-    pattern plays once through and the next starts at its end, round
+    tapped in the same hold make a **clip chain** (up to eight): each
+    clip plays once through and the next starts at its end, round
     again, a song for one track without Song (kept in the project, CHAN). A
-    single tap, or a pattern launched any other way, ends it. Shift + pad
-    launches that **sequence** on every used track, with the sequence's
-    tempo; while Shift is held the pads and the sheet show the sequences,
-    and Shift + pads after the first chain the sequences. Hold a pad
+    single tap, or a clip launched any other way, ends it. Shift + pad
+    launches that **scene** on every used track, with the scene's
+    tempo; while Shift is held the pads and the sheet show the scenes,
+    and Shift + pads after the first chain the scenes. Hold a pad
     and tap another to copy. Erase + pad asks,
-    then clears that pattern, its notes and its Motion (one undo). Shift + Erase starts a pattern
-    copy: the pattern, then where (on this or another track; the pads stay
-    patterns until it ends).
-  - Pad Bank the next bank of patterns (Shift: the previous); the pads,
-    the sheet and Patterns show it. It
-    follows the selected track's pattern again whenever that changes. Hold
+    then clears that clip, its notes and its Motion (one undo). Shift + Erase starts a clip
+    copy: the clip, then where (on this or another track; the pads stay
+    clips until it ends).
+  - Pad Bank the next bank of clips (Shift: the previous); the pads,
+    the sheet and Clips show it. It
+    follows the selected track's clip again whenever that changes. Hold
     a pad, step the bank, tap a pad: a copy across banks.
-  - −/+ the previous / next pattern, across the banks; the wheel the tempo (Push: whole BPM
-    or tenths); K1–K3 the pattern's length, Q and swing (Shift: the length
+  - −/+ the previous / next clip, across the banks; the wheel the tempo (Push: whole BPM
+    or tenths); K1–K3 the clip's length, Q and swing (Shift: the length
     in sixteenths 1–64, time signature, metronome level), over Knob FX's.
-  - B1–B3 open Sequences, Roll and Motion (the sheet stays away until Seq is
-    let go); Seq Record starts a new take in the next empty pattern, armed
+  - B1–B3 open Scenes, Roll and Motion (the sheet stays away until Seq is
+    let go); Seq Record starts a new take in the next empty clip, armed
     (playing: recording at once). Other buttons keep their jobs.
-- **Patterns** (B1 again on Sequences, Seq's home): the selected
-  track's sixteen patterns of the bank in view, drawn as the pads sit (pad
+- **Clips** (B1 again on Scenes, Seq's home): the selected
+  track's sixteen clips of the bank in view, drawn as the pads sit (pad
   1 bottom left, pad 13 top left), so a cell is the pad that launches it.
-  Each cell: the pattern number, ▶ while it plays, NEXT (a blinking ring)
+  Each cell: the clip number, ▶ while it plays, NEXT (a blinking ring)
   while it waits for its bar, tinted when it has notes, an arrow for a
-  follow action, a dot for a sequence with a tempo of its own, and a
+  follow action, a dot for a scene with a tempo of its own, and a
   small dot for each other track in view (a ring: that track has notes in
-  this pattern; filled: it plays it). Right: the eight tracks in view, each
-  with ▶ and the pattern it plays and a progress bar (– when nothing
+  this clip; filled: it plays it). Right: the eight tracks in view, each
+  with ▶ and the clip it plays and a progress bar (– when nothing
   plays). The pads light as the cells. A pad launches the selected track's
-  pattern (on its bar, Launch; stopped, at once); hold a pad and tap another to
+  clip (on its bar, Launch; stopped, at once); hold a pad and tap another to
   copy; Erase + pad asks, then clears it; Shift + pad keeps the printed
   Shift jobs. Pad Bank steps the bank A–H (the bank lights show it), as
   Seq held + Pad Bank. Minus / Plus move the track. K1 length (Free, 1 ..
   16 bars, 24, 32, 48, 64, 96, 128, issue 52; Shift: any count), K2 Q (Shift: time signature, 1/4 .. 15/16),
   K3 swing (Shift: metronome level). The wheel selects the track; the
-  selected track's pattern is the sequence in view (cell n is also sequence n),
+  selected track's clip is the scene in view (cell n is also scene n),
   and Push launches it.
   Shift + wheel moves the playhead by Q; stopped, that is where Shift +
-  Play continues (the selected track's place in its pattern, at its own
-  speed too). The header chip shows SEQ <n> and the sequence's name, then
-  Rec Quantize when there is room. BPM per pattern (each
-  pattern number its own tempo, the one launched last leading) or one for
-  the project: Push on the Tempo page. Shift + B1 SEQUENCE and Shift + B2
-  FOLLOW turn the cards to the sequence and the follow action; again (or B1
-  PATTERNS) back to the pattern cards. Shift + B3 VARY opens the
+  Play continues (the selected track's place in its clip, at its own
+  speed too). The header chip shows SCENE <n> and the scene's name, then
+  Rec Quantize when there is room. BPM per clip (each
+  clip number its own tempo, the one launched last leading) or one for
+  the project: Push on the Tempo page. Shift + B1 SCENE and Shift + B2
+  FOLLOW turn the cards to the scene and the follow action; again (or B1
+  CLIPS) back to the clip cards. Shift + B3 VARY opens the
   variation sheet: Thinner (the weakest notes by where they fall in the
   bar and how hard), Busier (a kit: softer hits beside a lane's; a line:
   passing notes in the project's key), Humanised, Reversed, Octave up and
   down (not on a kit), as a card sheet with the knob strip kept in view and
-  its title the pattern it makes (Into A3); the wheel picks, K1 the amount of the first three,
-  B3 DO IT or Push makes it into the next empty pattern, which plays from
+  its title the clip it makes (Into A3); the wheel picks, K1 the amount of the first three,
+  B3 DO IT or Push makes it into the next empty clip, which plays from
   the next bar (one undo); B1 BACK.
-- **Sequences setting** (Settings > SEQ > Sequences, `Settings::sequences`, key `sequences`, Off by default): Off is
-  patterns only. `sequences_on()` (shell/sequences.h; always on for the stock sequencer) gates Context::keep and
+- **Scenes setting** (Settings > SEQ > Scenes, `Settings::sequences`, key `sequences`, Off by default): Off is
+  clips only. `sequences_on()` (shell/sequences.h; always on for the stock sequencer) gates Context::keep and
   keep_mute (nothing kept), launch_scene (a notice), pad_launches_sequence (Shift + pad in the Seq hold is a
-  pattern), own_pattern (no ≠), seq_home() (Patterns; Context::open turns Scenes into Patterns), and on Patterns the
-  SEQ n chip, the S1 S2 cell marks, B1's two-page dots, Shift + B1 SEQUENCE and Push's relaunch. The SEQL links stay
-  in the file. The Sequences lesson turns it On.
-- **Sequences** (roadmap P5, sequence links): a sequence keeps a pattern, or off, for each track
-  (Track::in_scene, model/scene_links.h), with a name and a tempo of its own. A pattern launched by
-  hand (Patterns, Seq held, Recall, VARY, TO PADS, a Remote pattern CC) is kept in the sequence in
-  hand (Project::scene, the one launched last); on the first pick in a sequence that keeps nothing,
-  every used track keeps what it is on (off when stopped). Launching a sequence queues each track's
-  kept pattern for its bar (Launch; stopped, at once), stops a track kept off, and leaves a track it
+  clip), own_pattern (no ≠), seq_home() (Clips; Context::open turns Scenes into Clips), and on Clips the
+  SCENE n chip, the S1 S2 cell marks, B1's two-page dots, Shift + B1 SCENE and Push's relaunch. The SEQL links stay
+  in the file. The Scenes lesson turns it On.
+- **Scenes** (roadmap P5, scene links): a scene keeps a clip, or off, for each track
+  (Track::in_scene, model/scene_links.h), with a name and a tempo of its own. A clip launched by
+  hand (Clips, Seq held, Recall, VARY, TO PADS, a Remote clip CC) is kept in the scene in
+  hand (Project::scene, the one launched last); on the first pick in a scene that keeps nothing,
+  every used track keeps what it is on (off when stopped). Launching a scene queues each track's
+  kept clip for its bar (Launch; stopped, at once), stops a track kept off, and leaves a track it
   keeps nothing for playing; follow actions, chains, Song and Program Change keep nothing. Seq +
-  Stop keeps the selected track off. Push on Patterns launches the sequence in hand again; its
-  tempo takes over on that bar, or with its patterns when Stop comes first (with BPM per pattern
-  on, a pattern's own still leads). Shift + B1 SEQUENCE: K1 sets the sequence's tempo (below 30
-  BPM: None), Push names it (the ready names are the markers'). Files keep sequences in SCNE and
-  the links, the tracks off and the sequence in hand in SEQL; a file without SEQL keeps pattern n
-  on every used track in each sequence with notes, a name, tempo or colour.
-- **Follow actions** (Patterns' Shift + B2 FOLLOW cards): what the selected track's pattern
+  Stop keeps the selected track off. Push on Clips launches the scene in hand again; its
+  tempo takes over on that bar, or with its clips when Stop comes first (with BPM per clip
+  on, a clip's own still leads). Shift + B1 SCENE: K1 sets the scene's tempo (below 30
+  BPM: None), Push names it (the ready names are the markers'). Files keep scenes in SCNE and
+  the links, the tracks off and the scene in hand in SEQL; a file without SEQL keeps clip n
+  on every used track in each scene with notes, a name, tempo or colour.
+- **Follow actions** (Clips' Shift + B2 FOLLOW cards): what the selected track's clip
   does once it has played a while, as melodee-ios's clips. K1 FOLLOW Next,
-  Previous (round the track's patterns with notes), Any (another at
+  Previous (round the track's clips with notes), Any (another at
   random), Again (from its top), Stop (the track silent until a launch or
   Play); K2 AFTER 1-64 bars or 1-64 plays of itself (at its track's
   speed); K3 CHANCE, the first action's odds; Shift + K1 OR, the second,
-  on the odds the first leaves (with none, the pattern plays on another
+  on the odds the first leaves (with none, the clip plays on another
   stretch and the dice roll again). The audio thread brings it on the tick
-  it is due, so a pattern of 1.5 bars followed after a play changes there,
+  it is due, so a clip of 1.5 bars followed after a play changes there,
   not on a bar line. A launch waiting for its bar comes first; in the song
-  none come. A track playing a **pattern chain** plays the chain: its
-  patterns' follow actions wait while it is chained (the chain is the
+  none come. A track playing a **clip chain** plays the chain: its
+  clips' follow actions wait while it is chained (the chain is the
   order asked for). Push puts the follow action on every track's
-  pattern with notes in its column (one undo); each turn is one undo of
-  the pattern. Files keep them in FOLW. `status`: `melodee_follows`,
+  clip with notes in its column (one undo); each turn is one undo of
+  the clip. Files keep them in FOLW. `status`: `melodee_follows`,
   `melodee_stopped`.
 - **Seq Record**: arm and Play, or record at once; again stops recording.
   **Count-In** plays a bar of clicks first. Notes keep the tick and length
   they were heard at (the pad's stamp less the output latency, to the
   nearest tick, not where the playhead has got to by the time the MIDI
-  thread sees it); with **Rec Quantize** on they land on the pattern's Q (a note
+  thread sees it); with **Rec Quantize** on they land on the clip's Q (a note
   moved ahead of the playhead is not played twice). A pad hit in the
   count-in's last sixteenth goes on the take's first tick. Shift + Pad 10
   turns Rec Quantize on or off in one press, as on the MPC (also Settings'
   SEQ door, Rec quantize), kept with Melodee's settings; on, notes land on
-  the pattern's Q, as the MPC's Rec Quantize uses its Q. Patterns' header
+  the clip's Q, as the MPC's Rec Quantize uses its Q. Clips' header
   shows it (a magnet, ON or OFF). Overdub. A take is one undo.
-  While the song plays, a pattern launched is written as a clip.
+  While the song plays, a clip launched is placed in the song.
 - **Step Edit** (Shift + Seq, over the page in view): the step editor. A
   caret stands on a step of Q (shared with Roll); the wheel moves it
   through every bar. The screen draws the caret's bar as a drum machine
@@ -796,7 +796,7 @@ hold to steer, Shift + Seq to zoom in**.
   pitch, taller for harder hits (a ratchet as its hits side by side, each
   as tall as it plays), a dot over it for an accent, an arc under it for a
   tie, a slide sign, a square for a lock, a ring for a condition, the
-  playhead tick, the caret's column amber with its mark, the pattern's bars
+  playhead tick, the caret's column amber with its mark, the clip's bars
   as blocks at the foot, and a panel with the pads held (else what the step
   holds) and the step the caret goes to. Header chip STEP n · BAR b. Shift
   + B1 PADS switches the pads between two modes (its LED lit: STEPS).
@@ -812,8 +812,8 @@ hold to steer, Shift + Seq to zoom in**.
     edits the whole kit); on a synth the last note. A tap sets or clears
     the step; the pads light the bar's steps. K1–K3 the step's length,
     velocity and chance; on a kit Shift + K1 is the lane's own **length**
-    (LANE: 1 step to the pattern's, All): a shorter lane loops on its own
-    from where the pattern began, polymeter inside the kit, and counts its
+    (LANE: 1 step to the clip's, All): a shorter lane loops on its own
+    from where the clip began, polymeter inside the kit, and counts its
     own passes for trig conditions; the bar darkens what lies past it, its
     playhead goes round with it and the header names it (LANE 6). Seq
     Record and Note Repeat write a lane's notes where the lane plays
@@ -835,10 +835,10 @@ hold to steer, Shift + Seq to zoom in**.
   (1–64), K3 rotation, Shift + K1 the lane length; each turn lays that
   rhythm on the lane at once as notes a step of Q each (its old notes go,
   one undo), the lane looping over its steps on its own; the header names
-  it (E(5,8)) and EUCL keeps it with the pattern. Shift + B2 TIE ties the
+  it (E(5,8)) and EUCL keeps it with the clip. Shift + B2 TIE ties the
   caret's notes into the next step (again: untie). Shift + B3 INSERT puts
   an empty step at the caret and moves the rest later (the last step's
-  notes fall off the end). Otherwise Shift + K1 the pattern's length,
+  notes fall off the end). Otherwise Shift + K1 the clip's length,
   Shift + K2 Q, Shift + K3 the time signature; −/+ the octave (a kit's
   bank). Push, Seq or Shift + Seq go back to the page under it.
   Spare steps (shell/spare_bar.h): past the last step the caret walks on
@@ -846,13 +846,13 @@ hold to steer, Shift + Seq to zoom in**.
   full (UiState::spare_step; step_cursor stays on the last step, so every
   reader of it sees a real step). They draw as outlines, the header says
   NEW BAR, and a + over an arrow at the right edge (amber in them) shows
-  while the caret is on the last page and the pattern can grow. A step
-  written there (a pad in either mode, MIDI in) makes the pattern long
+  while the caret is on the last page and the clip can grow. A step
+  written there (a pad in either mode, MIDI in) makes the clip long
   enough to hold it, to the end of its bar (128 bars at most), in the same
   undo; Free ends. Empty, nothing changes; past them the caret goes to step
   1. There the selection, TIE, INSERT, Erase and the step's cards see no
   step.
-- **Roll** (B2): the pattern's notes, each at its own tick for its own length, over bar
+- **Roll** (B2): the clip's notes, each at its own tick for its own length, over bar
   lines, any number to a step. The cursor is a place and a pitch: the
   wheel goes through the notes starting there one by one, then on to the
   next place, a quarter of a step of Q on or where a note starts in
@@ -871,13 +871,13 @@ hold to steer, Shift + Seq to zoom in**.
   so none passes 1 or 127; 60, 85, 100 up 10: 70, 95, 110), Shift + K1
   NUDGE moves them all by the same ticks (the card reads the note in focus
   when it is marked, else the first marked; nothing moves when one would
-  leave the pattern or land on a note of its row: No room here), Shift + K2 their
+  leave the clip or land on a note of its row: No room here), Shift + K2 their
   velocity ramp (VEL RAMP, the last note this far off the first), Erase +
   wheel pulls them a quarter of the way to the grid each detent, − / + move
   them an octave, and Shift + Erase copies them (header COPY: Push pastes
   them at the cursor, the copies marked; Erase leaves). A Shift tap clears
   the marks. Pads held, then Shift (issue 110): every note of those pads
-  in the pattern is marked, added to the marks there; the same again
+  in the clip is marked, added to the marks there; the same again
   unmarks them, and the note the press wrote at the cursor goes back out.
   A chopped pad whose note in focus plays a slice marks that slice's
   notes first, then (again) all its notes, then none. Not with 16 Levels
@@ -895,17 +895,17 @@ hold to steer, Shift + Seq to zoom in**.
   notes (with none marked, the chord in the cursor's step; keys only), and a
   Loop tap plays only the bars in view (the marked notes' bars) over and
   over, Loop lit and header LOOP, until Loop again or the editor, track or
-  pattern changes (the same bars on a track at another speed; a project
+  clip changes (the same bars on a track at another speed; a project
   loaded after it plays whole);
   the view scrolls a step at a time. It is 16 steps of Q across until
   Shift + K3 ZOOM sets its width: 1 or 2 beats, 1, 2, 4 or 8 bars, or ALL
-  (the whole pattern), each track its own, not saved with the project.
+  (the whole clip), each track its own, not saved with the project.
   Zoomed, the ruler names steps, beats or bars as room allows, grid lines
   too close together are left out, zoomed in the wheel's quarter stops are
   drawn, and the cursor stays an eighth of the view from either edge; Q
   still sets the wheel's stops and the note lengths. Notes too narrow for
   their marks show them in the header for the note in focus, as thin rows
-  do. Its rows reach from the pattern's
+  do. Its rows reach from the clip's
   lowest note to its highest (and the cursor's pitch), a row spare each
   side: 12 rows at least, thinner rows as the notes spread, down to 4 px
   (31 rows, about two and a half octaves). Under 7 px the notes are plain
@@ -913,7 +913,7 @@ hold to steer, Shift + Seq to zoom in**.
   lock, condition and mute as icons in the header; fewer rows are named so
   the names keep their size. Past 31 rows the view follows the cursor's
   pitch, dots on its edges mark notes above and below and a bar on the
-  right shows where it sits. It opens on the pattern's notes: when none
+  right shows where it sits. It opens on the clip's notes: when none
   lies in the rows it would show, the cursor's pitch goes to the note
   nearest its step. The note at the cursor is in focus, drawn white and named in
   the header; K1 its length, K2 velocity, K3 chance, Shift + K1 NUDGE (how
@@ -941,29 +941,29 @@ hold to steer, Shift + Seq to zoom in**.
   live. On a kit the rows are its pads, a lane
   each, the kit's bank in view and numbered as the pads are (every other
   lane, the cursor's always); it opens on the last pad's lane.
-- **Launch** (Settings > SEQ > Launch, `Settings::launch_at_end`, Pattern end by
-  default; shell/launch_at.cpp): while playing patterns, a launch by hand waits for
+- **Launch** (Settings > SEQ > Launch, `Settings::launch_at_end`, Clip end by
+  default; shell/launch_at.cpp): while playing clips, a launch by hand waits for
   the bar line at or after the end of the pass playing (`pass_end_bar()`,
-  engine/command.h): a pattern for its track's pattern, a sequence for the longest
-  pattern playing on any track (all its tracks, its tempo and mutes and its offs on
+  engine/command.h): a clip for the one its track plays, a scene for the longest
+  clip playing on any track (all its tracks, its tempo and mutes and its offs on
   that one bar line), an off by hand (Seq + Stop) for its track's. Next bar: the
-  next bar, as before. Command::Pattern, SceneTempo and SceneMutes carry `LaunchAt`
+  next bar, as before. Command::Clip, SceneTempo and SceneMutes carry `LaunchAt`
   in `pattern`; the engine works the tick out as the command comes
   (`EngineHost::launch_tick()`, kept in `Slot::launch_at`, `scene_at`), again from
   the new place after a Locate, and `bar_start()` and the MIDI read-ahead wait for
   it (`launch_due()`; the stock app's per-track rule, `use_stock_launch()`, is
   unchanged and now also in the read-ahead). The shell works out the same tick from
-  `EngineHost::start_of()` for the first sequence of a
+  `EngineHost::start_of()` for the first scene of a
   chain, the jam marker, and Seq Record into the song (`song_launch_bar()`: the
   launch's clip waits in `record_wait_bar` while the clip playing grows on).
-  Chains, VARY, Recall capture, Seq Record's new take, undo, slices to a pattern
+  Chains, VARY, Recall capture, Seq Record's new take, undo, slices to a clip
   and a clip opened on Song stay on the next bar. Other users of the core send 0,
   NextBar.
 - **Quantized mutes** (issue 40; Settings > SEQ > Mute quantize, On by
   first, `Settings::mute_quantize`): with it on and the transport
   running, a track's mute or solo and a kit pad's mute (mute mode, Shift +
   Mute's unmute all, the mixer) wait for the next step of the track's
-  pattern Q: `Context::mute_grid()` puts that step's ticks (as the track
+  clip Q: `Context::mute_grid()` puts that step's ticks (as the track
   plays them) in the command's position, and the engine sets it on that
   tick before its notes (`EngineHost::mutes_due`); pressed back first,
   nothing waits; Stop sets what waits; the model and the pads say the new
@@ -974,18 +974,18 @@ hold to steer, Shift + Seq to zoom in**.
   followed Rec quantize until then).
 - **Mute** (Settings > SEQ, issue 27; `Settings::note_mutes`, Command
   MuteMode): Audio (first) silences a muted track or kit pad at once;
-  Notes stops its new notes (pattern, pads, MIDI in, arp, Note Repeat, MIDI
+  Notes stops its new notes (clip, pads, MIDI in, arp, Note Repeat, MIDI
   out) and lets what it plays ring: the mix keeps it, a kit pad's voices
   play on, a MIDI track's Note Offs go when due (no All Notes Off). AUDIO
   tracks and frozen tracks play audio: muted, they are silent either way.
   Back to Audio, what muted tracks and pads still play goes.
 - **Seq + pad** (Settings > SEQ, issue 50; `Settings::seq_pads_sequences`,
-  shell/sequences.h `pad_launches_sequence`): Patterns (first), Seq held's
-  pads launch the selected track's patterns and Shift + pad a sequence;
-  Sequences turns the two round for live play: Seq + pad a sequence (a
-  chain of them in one hold), Seq + Shift + pad a pattern, and a pattern
+  shell/sequences.h `pad_launches_sequence`): Clips (first), Seq held's
+  pads launch the selected track's clips and Shift + pad a scene;
+  Scenes turns the two round for live play: Seq + pad a scene (a
+  chain of them in one hold), Seq + Shift + pad a clip, and a clip
   copy is Seq + Shift + held pad + pad. The pads, the sheet and the pads
-  chip follow. The Patterns page's pads without Seq are as they are.
+  chip follow. The Clips page's pads without Seq are as they are.
 - **Note preview** (Settings > SEQ, On by first; `Settings::note_preview`,
   shell/note_preview.h): a note written or moved on Step Edit or Roll
   without a pad or key playing it is heard once on the track, as long as the
@@ -1001,7 +1001,7 @@ hold to steer, Shift + Seq to zoom in**.
   writes at the playing tick; a kit pad's level, tune, pan, envelopes,
   filter and more are lanes of that pad, and so is its mute, issue 32:
   Seq Record + Mute + pad writes the pad's MUTE lane, 1 or 0 with no glide,
-  `motion_pad_mute`; the pattern's start and Stop put the pads' mutes back
+  `motion_pad_mute`; the clip's start and Stop put the pads' mutes back
   as set, and in mute mode the pads light the mute heard now). Layout B
   (picked 2026-11-29): every lane holding points is listed, nothing picked
   for the player (`motion_lane_list()`, shell/bindings.h), in one fixed
@@ -1009,7 +1009,7 @@ hold to steer, Shift + Seq to zoom in**.
   CC, bend, wheel), then the kit pads' lanes pad by pad; a lane whose
   parameter is gone (an emptied effect slot) is listed by its place,
   "FX 2 PARAM 1", over 0..127 from its first point. One row a lane: its
-  name on the left, its line across the pattern on the right, each lock a
+  name on the left, its line across the clip on the right, each lock a
   short raised bar at its value for as long as it holds. Seven rows show;
   more scroll with the lane in hand, "↓ n" under them counting the rest.
   The header holds the lane count (the point cursor's chip in its place).
@@ -1033,8 +1033,8 @@ hold to steer, Shift + Seq to zoom in**.
   as Erase + pad does notes; one undo when it is let go), the stretch drawn
   red; an Erase + pot meanwhile puts back what the pass took first. On a
   kit the pads holding motion are lit Full, the lane in hand's pad white.
-  An empty pattern shows "No motion" and no cards. Motion is each pattern's own
-  (up to 8192 points, at tick resolution): it goes with the pattern when it
+  An empty clip shows "No motion" and no cards. Motion is each clip's own
+  (up to 8192 points, at tick resolution): it goes with the clip when it
   is copied, doubled, halved or sped up, and a lock's lane goes back to what
   it holds as recorded (else the track's value) when the lock ends.
   **Points by hand** (shell/motion_points.h), in draw mode (Shift + B3,
@@ -1042,25 +1042,25 @@ hold to steer, Shift + Seq to zoom in**.
   cursor's place in the header; no Seq Record needed): points go on the
   lane in hand. The list then also holds the lane a first point begins on
   (`motion_draw_lane()`: the parameter turned last on the track, on any
-  page, MOD's learned lane; on a pattern without motion the first lock
+  page, MOD's learned lane; on a clip without motion the first lock
   lane), as an empty row in its place in the order, and Shift + B3 puts it
   in hand when it holds no points yet. The wheel moves the cursor
-  (`motion_tick`, a place on the pattern whatever the lane) a step of Q at
+  (`motion_tick`, a place on the clip whatever the lane) a step of Q at
   a time, stopping on each point of the lane in hand on the way, up to the
-  pattern's end itself (a point there, `tick` == length, is never played:
+  clip's end itself (a point there, `tick` == length, is never played:
   the line before it ends there; doubling keeps it at both ends, another
   speed keeps it the end). Push adds a point there, at the value the lane
   has there, that goes in a straight line to the lane's next point (a
   ramp, `MotionPoint::ramp`; the engine moves the lane a little each tick,
   locks aside; the last point holds to the end, and a lane whose first
-  point is one holds its value from the pattern's start; a pad's MUTE
+  point is one holds its value from the clip's start; a pad's MUTE
   lane holds). Push on a point makes it go in a line or hold (recorded
   points hold); on a lock's tick it leaves the lock. Erase tapped takes the
   point under the cursor out, as with draw mode off, the cursor staying
   where it is. Shift + wheel moves it a step of Q (past the lane's other
   points), and with Seq Record off a K card on its lane shows and sets the
   point's value (`motion_point_take()` in Context::apply), and so does the
-  fader driving that card. Up to 64 lanes of a pattern go in a line at once
+  fader driving that card. Up to 64 lanes of a clip go in a line at once
   (`motion_ramps_at_once`); an edit past that is taken back ("Too many
   lines at once"). The ramps are planned off the audio thread
   (`played_pattern()`, `RampPlan`). Each edit is one undo. The lane in
@@ -1092,42 +1092,42 @@ hold to steer, Shift + Seq to zoom in**.
   master's; files keep them in MODS and MACR.
 - **The mix in Motion** (roadmap P4): with Seq Record on, a track's LEVEL,
   PAN and SEND A–D turned on the mixer write lanes of the
-  selected track's pattern, and so do the master chain's parameters (FX
+  selected track's clip, and so do the master chain's parameters (FX
   Select's MASTER) and the buses' RETURNs: those land in the selected
-  track's pattern too, and while it plays they move the master's values
+  track's clip too, and while it plays they move the master's values
   for the whole mix. They play as other lanes (the strip eases there as a
   turned knob does), show on Motion's graph as LEVEL, SEND B, MASTER WIDTH,
-  RETURN A, and go back where they were set on Stop and at the pattern's
+  RETURN A, and go back where they were set on Stop and at the clip's
   start, as every lane does.
-- **A pattern's feel** (roadmap P1): how its notes play without rewriting
-  them, heard at once and saved with the pattern (FEEL): STRENGTH (0–100 %
+- **A clip's feel** (roadmap P1): how its notes play without rewriting
+  them, heard at once and saved with the clip (FEEL): STRENGTH (0–100 %
   toward the nearest step of its Q, its SWING 50–75 % on every second
   step of a straight Q), HUMANIZE (each note early or late by up to a
   quarter of a step) and HUMAN VEL (softer or harder by up to 20), each a
-  fixed offset a note so the pattern plays the same pass after pass, and a
-  GROOVE taken from another pattern (any track's: how far each of its
+  fixed offset a note so the clip plays the same pass after pass, and a
+  GROOVE taken from another clip (any track's: how far each of its
   sixteenths falls off the grid and how hard it plays against its mean,
   folded onto 64 steps at most) laid on its notes by AMOUNT. The audio
-  thread plays the pattern with its feel laid on (`feel_pattern`); Step Edit,
+  thread plays the clip with its feel laid on (`feel_pattern`); Step Edit,
   Roll and the file keep the notes as written. Time Correct's page holds
   the cards (`feel_cards`).
 - **Time Correct** (Shift + Pad 14): heard live, no commit until APPLY. The selected
-  pattern plays as close to its Q as K1 STRENGTH says, the second of each
+  clip plays as close to its Q as K1 STRENGTH says, the second of each
   pair late by K3 SWING (dim at STRENGTH 0, where it does nothing), as they
   turn; turning down takes it back (the notes stay as written: the
-  pattern's feel). K2 Q, on K2 as on Patterns ((b) step 7); Shift + K1 HUMANIZE, Shift + K2 its velocity,
+  clip's feel). K2 Q, on K2 as on Clips ((b) step 7); Shift + K1 HUMANIZE, Shift + K2 its velocity,
   Shift + K3 the groove's amount; Erase + pot a feel card back to plain
   (`feel_reset_value`). B2 GROOVE held (shell/time_correct.h): the pads
-  and the screen are one track's patterns, a bank at a time (the groove's
-  own, else the pattern in hand's; Pad Bank steps the bank, the bank
+  and the screen are one track's clips, a bank at a time (the groove's
+  own, else the clip in hand's; Pad Bank steps the bank, the bank
   lights show it; Minus / Plus the next track with notes); a pad takes the
-  groove from that pattern, the same pad again none; the pattern in hand
+  groove from that clip, the same pad again none; the clip in hand
   and an empty one only say so. Its release (shell/shell.cpp) gives the
   pads back. Otherwise the pads play the track's sounds, lit as anywhere,
-  and Minus / Plus step the pattern in hand as with Seq held
+  and Minus / Plus step the clip in hand as with Seq held
   (`seq_step_pattern`). B3 QUANTIZE, lit while the feel is heard, takes it
   off to compare by ear and puts it back; Shift + B2 ALL lays this feel on
-  the track's other patterns (each one undo); B1 APPLY (issue 55, shown
+  the track's other clips (each one undo); B1 APPLY (issue 55, shown
   while a feel is heard) writes the feel into the notes (model/pattern.h
   `apply_feel`: each note moved to where it plays and its velocity as
   heard, notes hidden past the end as written, the feel back to plain; one
@@ -1135,12 +1135,12 @@ hold to steer, Shift + Seq to zoom in**.
   again closes it. Two beats drawn over the grid of Q: each note where it
   is written (a ring) and where it plays (a dot: `FeltTicks`, each note
   through `feel_pattern`, so the groove and humanize move it too), the
-  swung steps where they land; under it GROOVE and the groove's pattern
+  swung steps where they land; under it GROOVE and the groove's clip
   (A3; T2 A3 from another track).
 - **Half Seq, Double Seq, Half / Double Speed** (Shift + Pad 2, 3, 6, 7):
   each one undo; the length stays for the speeds. Settings' Double Seq row
   picks what the new half holds: Copy notes (the MPC's way, motion too) or
-  Empty. What a shorter length hides past the pattern's end (notes,
+  Empty. What a shorter length hides past the clip's end (notes,
   motion, kept punches) is left out by Double Speed, and is not played by
   a track at another speed.
 - **Recall** (Shift + Seq Record): no page. Roadmap P5, always-on
@@ -1150,8 +1150,8 @@ hold to steer, Shift + Seq to zoom in**.
   while the transport runs a note keeps the tick it was heard on, as Seq
   Record places it; played stopped, its time. Recall lays the last phrase
   (back to where no track played for two bars, up to 64 bars) into
-  patterns: every track that played in it, each into the pattern it plays
-  when that is empty, else its next empty pattern (capture_into()), which
+  clips: every track that played in it, each into the clip it plays
+  when that is empty, else its next empty clip (capture_into()), which
   then plays, the same bars for all so they line up; one undo for all. Played while running, the bars are the transport's, from
   the bar the phrase began in to the bar after its last note; played
   stopped, its first note is the downbeat, at the tempo now. The page
@@ -1161,19 +1161,19 @@ hold to steer, Shift + Seq to zoom in**.
   after the last note) and how they go on the grid (as played, 1/16, 1/8)
   are Settings rows behind the PADS door, beside Double Seq; bars follow
   the time signature. With Note Repeat on, the presses are kept, not the
-  repeats. Nothing played, or no pattern empty: a notice, and nothing
+  repeats. Nothing played, or no clip empty: a notice, and nothing
   changes. `status`: `melodee_capture` (notes kept).
-- **Song** (Shift + Pad 12): a lane per track, clips of patterns, markers,
+- **Song** (Shift + Pad 12): a lane per track, clips placed from the track's clips, markers,
   a loop brace, the cursor. K1 zoom (4–64 bars), K2 / K3 the next clip's
-  pattern and length (or the clip's under the cursor); wheel by the bar,
+  source clip and length (or those of the clip under the cursor); wheel by the bar,
   pads pick the lane, −/+ jump markers. Clip jobs are on buttons, each lit
   only when it can act on what the cursor is on:
   **B3** Place (on a clip, Duplicate after it), **B2** Mute / Unmute,
-  **Shift + B2** its Motion, **Shift + B3** its Own Pattern, **Push** opens
+  **Shift + B2** its Motion, **Shift + B3** its Own Clip, **Push** opens
   its notes (Roll, or Step Edit on a kit; on empty time Places), **Chop**
   splits at the cursor, **Erase** deletes, **Note Repeat** repeats to the
   next marker, **Loop** sets the loop (below): when
-  the loop comes round, every track's clip plays its pattern from where
+  the loop comes round, every track's clip plays its source clip from where
   the song is, a longer clip on another track too. A clip changed while
   it plays is heard from the next bar. Each
   is one undo. Shift + Push adds a marker
@@ -1188,8 +1188,8 @@ hold to steer, Shift + Seq to zoom in**.
   **Push** pastes them at the cursor as an insert (what is there on moves
   on, a clip across the cursor cut there; again for the next copy), and
   **Erase** takes the range's bars out and closes the gap (with ALL the
-  markers and tempo points move too); each one undo. K2 PATTERN steps
-  through the track's patterns that hold notes and the next empty one,
+  markers and tempo points move too); each one undo. K2 CLIP steps
+  through the track's clips that hold notes and the next empty one,
   named A1-H16 as on the pads (clips too). A clip keeps a length past 128
   bars when the project is opened again.
   **Tempo lane** (roadmap P5): Shift + K1 BAR TEMPO sets the tempo from
@@ -1205,12 +1205,12 @@ hold to steer, Shift + Seq to zoom in**.
   the clock, the arps, the click and count-in, MIDI clock out, Seq
   Record's places, a mixdown and its stems; a MIDI file carries it as
   tempo changes (every sixteenth a ramp moves); MTC in places the song
-  through it. MIDI clock in still leads; BPM per pattern waits while the
+  through it. MIDI clock in still leads; BPM per clip waits while the
   song with a lane plays. **B1
   Export**: B2 audio mixdown (Name sheet; once through, tails up to 10 s,
   `Melodee/Mixdowns/<name>.wav`, 32-bit float at the device's rate so a mix
-  past full scale is kept, not clipped; Stop drops it), B3 New pattern
-  (the song laid end to end into the first free pattern number). Roadmap
+  past full scale is kept, not clipped; Stop drops it), B3 New clip
+  (the song laid end to end into the first free clip number). Roadmap
   P4: the wheel picks what B2 makes: the mixdown as 32-bit float, 24-bit
   or 16-bit (integer PCM, TPDF dithered, a step's worth: the only files
   Melodee dithers; float needs none), STEMS (`Melodee/Stems/<name>/`: the
@@ -1231,23 +1231,23 @@ hold to steer, Shift + Seq to zoom in**.
   time), a MIDI FILE
   (`Melodee/MIDI/<name>.mid`, format 1 at 960 ticks a quarter, the tempo
   and time signature first: the song's tracks as they play it, or with no
-  song each track's pattern once; a kit's pads as notes 36 on, on channel
+  song each track's clip once; a kit's pads as notes 36 on, on channel
   10, a MIDI track on its own), an MPC 3 project
   (`Melodee/MPC 3/<name>.xpj`, `shell/mpc3_export.h`) or an Ableton LIVE
   SET (`Melodee/Ableton/<name> Project/<name>.als` and its samples in
   `Samples/Imported/`, Live 12.1 or later, `shell/live_export.h` in the
-  core: each pattern a Session View clip in the scene of its number, the
+  core: each clip a Session View clip in the scene of its number, the
   song in Arrangement View, a kit a Drum Rack of Simplers, a plug-in track
   its notes and its prints, printed first as for MPC 3; no effects; track
   colours as Live's nearest, `ui/shades.h`). Both run on the project
   store's export thread, slice hits laid on free pads first. A `.mid` in the browser (a note glyph,
-  MIDI) loads with Push: every note onto the selected track's pattern
+  MIDI) loads with Push: every note onto the selected track's clip
   playing, as many bars as they take (128 at most), one undo; a kit takes
   notes 36 on as its pads.
 
 ### Print and freeze
 
-A track can be frozen: each of its patterns is printed to an audio file
+A track can be frozen: each of its clips is printed to an audio file
 and the track plays the prints instead of running its engine and its
 chain, which saves CPU. The pads still play the sound live (the engine
 wakes while notes sound and sleeps again a second after it falls quiet).
@@ -1259,20 +1259,20 @@ and mute, as its pads send live.
 
 **PRINT sheet.** Sample Record on a PLUGIN or MIDI track opens it. On a
 kit, Sample Record opens Record as before; B3 PRINT there opens the same
-sheet. The pads are the track's patterns of the bank in view
+sheet. The pads are the track's clips of the bank in view
 (Minus / Plus: the bank): lit ones are printed (a snowflake in the
 corner, the one playing ringed), a tap leaves one out or takes it back,
-B2 ALL lights every pattern with notes (again: none). K1 TAP: Post FX
+B2 ALL lights every clip with notes (again: none). K1 TAP: Post FX
 (engine and chain) or Pre FX (the engine alone; the chain runs live on
 the print). K2 TAIL: Loop (two passes printed, the second kept, so a tail
 wraps into the start), Ring (one pass, then its tail until it falls
 silent, 10 s at most) or Cut (one pass). K3 is empty. Beside the pads:
 CARD, a bar of the card's used space with the prints' share in ice and
 their size in MB, and CPU, a bar of the track's load with the part freezing
-saves in ice and how much (−22 %); the cells count the lit patterns. B1 CANCEL,
+saves in ice and how much (−22 %); the cells count the lit clips. B1 CANCEL,
 B3 FREEZE (Push too), Shift + B3 DEEP FREEZE (below). On a frozen track
 Shift + B1 UNFREEZE plays it live again at once (a deep-frozen one thaws)
-and closes the sheet; with no pattern lit B3 reads UNFREEZE and does the
+and closes the sheet; with no clip lit B3 reads UNFREEZE and does the
 same. Neither asks: the prints stay for the next freeze.
 
 While prints are made the header shows PRINTING n/m, each pad its print's
@@ -1283,31 +1283,31 @@ sheet closes ("Track N frozen"). B1 calls the prints off and nothing
 changes. A MIDI track's sheet says MIDI TRACKS: Later (its prints need
 its synth's audio back in real time) and B3 does nothing.
 
-**Seq held + Sample Record.** While Seq stays down, each pattern pad
-freezes or thaws its pattern of the selected track. The Sequence sheet
-shows PRINT, the frozen patterns ice white with a snowflake, FROZEN n of
+**Seq held + Sample Record.** While Seq stays down, each clip pad
+freezes or thaws its clip of the selected track. The Seq sheet
+shows PRINT, the frozen clips ice white with a snowflake, FROZEN n of
 m and CPU. On the release of Seq the prints are made and the track
-freezes with those patterns (none left: it plays live again). Patterns
+freezes with those clips (none left: it plays live again). Clips
 not frozen play live.
 
 **A frozen track.** The MENU's header shows a snowflake on its share of
 each block, beside the CPU chip (the share all tracks take). Stage (its
 sound pages; its mix and sends stay live) shows the print of
-the pattern playing with its playhead, FREEZE and PADS PLAY LIVE, and
+the clip playing with its playhead, FREEZE and PADS PLAY LIVE, and
 what the print holds (tap, tail, bars). Cards whose values a print holds
-are dim with a snowflake on every page. The Sequence sheet marks frozen
-patterns with a snowflake; with Seq held their pads light white.
+are dim with a snowflake on every page. The Seq sheet marks frozen
+clips with a snowflake; with Seq held their pads light white.
 
 **Deep freeze.** Shift + B3 DEEP FREEZE on the PRINT sheet, or on a
-frozen track's Stage, freezes the whole track (every pattern with notes,
+frozen track's Stage, freezes the whole track (every clip with notes,
 whatever is lit, at Post FX) and then unloads the track's plug-in and the
 plug-ins on its chain, which saves their RAM as well as the CPU. They are
 let go once the print plays and the engine has been quiet for a second
 (8 s at most). The pads play nothing and stay dark, MIDI keyboard notes
-and the arp too; a pattern without a print is silent. The glyph is the
-snowflake on a filled ice tile, on Stage, the MENU's header, the Sequence sheet and
+and the arp too; a clip without a print is silent. The glyph is the
+snowflake on a filled ice tile, on Stage, the MENU's header, the Seq sheet and
 the PRINT sheet; Stage shows DEEP FREEZE and PADS OFF. Seq held + Sample
-Record does not pick patterns on a deep-frozen track. A plug-in a bus or
+Record does not pick clips on a deep-frozen track. A plug-in a bus or
 the master also uses stays loaded. Built-in chain effects and a kit's
 samples stay in memory.
 
@@ -1326,30 +1326,30 @@ freeze open with a normal freeze.
 
 **Editing a frozen track.** Anything a print is made of (its sound and
 plug-in's values, arp and chords, a kit pad, its chain at Post FX, a
-frozen pattern's notes, motion, length, Q or swing, the track's speed)
+frozen clip's notes, motion, length, Q or swing, the track's speed)
 asks "Unfreeze track N?" first: B3 UNFREEZE, B1 CANCEL. A turned card
 asks before it changes; any other edit is put back as it was and asks.
 Seq Record and a Sample Record take on a frozen track ask the same.
-Unfrozen, edit, then freeze again: patterns whose notes, sound and chain
+Unfrozen, edit, then freeze again: clips whose notes, sound and chain
 did not change keep their prints, so only the edited ones are printed
 again.
 
 **How prints are made.** A print host runs beside the live one on a
 spare core at the lowest priority, with the threads its plug-ins start
-(`shell/print_engine.h`), one pattern
+(`shell/print_engine.h`), one clip
 at a time, faster than real time, into `<project> Prints/Track N A1.wav`
 (32-bit float at the device's rate). With effects on its chain a track
 is printed at its own level and pan, as the chain hears them live (a
 Compressor, Drive or Tape reacts to the level it is fed); playback then
 takes the level and pan relative to those. A track with an empty chain
 is printed at unity and centred. Each print has a record (PRNT) with a
-hash of what made it; a freeze (FRZN) keeps its tap, tail and patterns
+hash of what made it; a freeze (FRZN) keeps its tap, tail and clips
 with the project. Save As copies the Prints folder beside the new file.
 Not handled yet: Knob FX on kit pads, a Sidechain key pad on a frozen
 track; chance and random trig conditions print once.
 
 Remote: `melodee-print TRACK [patterns] [pre|post] [loop|ring|cut]`,
-`melodee-print status|cancel`, `melodee-freeze TRACK [patterns]
+`melodee-print status|cancel`, `melodee-freeze TRACK [clips]
 [pre|post] [loop|ring|cut] [deep]`, `melodee-freeze [status]` (frozen,
 deep and thawing tracks, the last thaw in ms, the plug-ins with `asleep`
 for unloaded ones), `melodee-unfreeze TRACK` (a deep-frozen track thaws
@@ -1417,7 +1417,7 @@ plug-in's own, measured. A key where the plug-in is silent is left out.
 It checks the card has room for every note at its longest first; a
 cancel or failure deletes the folder. The program then goes on the
 first empty track as a KEYGROUP track with the plug-in track's
-patterns, Song clips, mix, pitch bend and (Pre FX) its chain without
+clips, Song clips, mix, pitch bend and (Pre FX) its chain without
 plug-in effects; one undo. The AUTO SAMPLE sheet (Resample, Shift + Pad 11,
 on a plug-in or MIDI track, `pages/auto_sample_page.cpp`) has three
 rows of cards on B2: KEYS (LOW, HIGH, STEP), NOTE (LAYERS, HOLD, TAIL),
@@ -1809,7 +1809,7 @@ the file holds, to the bit.
   over the one above; root, note and velocity ranges, tuning (and the
   group's and global's), pitch keytrack, volume and pan (linear or dB, the
   three levels and tags added), start, end and loop, round robin and random
-  sequences, the amp envelope, tags as chokes (`silencedByTags`), and
+  scenes, the amp envelope, tags as chokes (`silencedByTags`), and
   `trigger=release` samples on the key let go. Left out and counted: groups
   or samples disabled, a tag turned off, a legato trigger, a controller
   where it does not start. Named, not played: effects, modulators. The
@@ -1867,7 +1867,7 @@ the file holds, to the bit.
   the browser tagged BANK; **Push** on a one-bank file
   loads it into the bank in view (Pad Bank picks it): its sixteen pads and
   their chains replace that bank's, their mutes cleared; the other banks,
-  the kit's own values and the patterns stay. Each file takes a sample slot
+  the kit's own values and the clips stay. Each file takes a sample slot
   once; a pad without a free slot stays empty and is counted. One undo.
   Push on a file of several banks opens the LOAD KIT sheet, each of its banks
   into the bank it was saved from; LOAD puts the banks picked in as Load Bank
@@ -2046,12 +2046,12 @@ the file holds, to the bit.
   meanwhile changed it; a chop made on entry goes into no file
   (`chop_dropped`; D14-A). B3 TO PADS tapped lays them with the last pick
   from the first empty pad, opens Stage and says `B01 · 12 POLY` (where,
-  how many, how they play) or `B01 · 12 → A2` (the pattern written; undo); held 0.4 s (`ToPadsHold`) it asks how they play, as Simpler's Playback
+  how many, how they play) or `B01 · 12 → A2` (the clip written; undo); held 0.4 s (`ToPadsHold`) it asks how they play, as Simpler's Playback
   (cards POLY, MONO: one mute group, THRU: that and each on to the region's
-  end; the last pick kept with the settings; PATTERN on, as Live's Slice to
+  end; the last pick kept with the settings; CLIP on, as Live's Slice to
   New MIDI Track, a note for each slice where it falls, at the pad's speed
   (Warp's Seq or Follow: the region's own tempo; 50-200 %; else as
-  recorded), KIT's on its sound's pad, into the track's pattern when empty,
+  recorded), KIT's on its sound's pad, into the track's clip when empty,
   else the first empty one, which then plays; one undo step with the pads,
   a Seq Record take ended first as Undo ends it)
   and lays the slices on pads (from the first empty pad of the bank the
@@ -2146,8 +2146,8 @@ the file holds, to the bit.
   the next loop, recording, saving) and the time so far; the cuts carry
   their pads as chips; the meter is stereo; what the pads do now is drawn
   as pairs under it (this pad ends, other pads cut). Tap a pad to
-  record onto it (from the threshold, or with Seq where the pattern comes
-  round: a track source's own pattern); other pads tapped during the take
+  record onto it (from the threshold, or with Seq where the clip comes
+  round: a track source's own clip); other pads tapped during the take
   cut it there. The pad again, Stop or Push ends it and Record stays;
   Sample Record ends it and opens Stage's TRIM.
   `Melodee/Samples/Recorded/TAKE n.wav`: with a card it is written there as it is
@@ -2158,7 +2158,7 @@ the file holds, to the bit.
   sound** (a Track source or Resample): the tap only picks the pad; from
   then until the take ends the 16 pads play the instrument (a track: as if
   it were selected, its layout, scale, chord, arp, Levels and octave, never
-  into its pattern, − / + its octave; Resample: the kit), lit white while
+  into its clip, − / + its octave; Resample: the kit), lit white while
   held. With a threshold, the first note starts the take. With rec length
   Free, the take ends on its own after a quiet stretch (Settings: Take auto
   end), cut 10 ms after the last sound; Push or Stop end it sooner.
@@ -2177,7 +2177,7 @@ the file holds, to the bit.
   through Monitor (USB-C in with Direct monitoring is heard at the jacks
   only, so not in it), and the ring is not started again. While the auto
   sampler has the source the ring holds that source and keeps its length.
-- **Resample** (Shift + Pad 11, then a pad): the selected track's pattern
+- **Resample** (Shift + Pad 11, then a pad): the selected track's clip
   with every track playing, rendered in real time onto that pad
   (`Melodee/Samples/Recorded/RESAMPLE n.wav`, written there as it plays, up to 6 hours,
   then loaded from it; without a card 60 s, in memory). One undo. On **Song**
@@ -2294,7 +2294,7 @@ loud in what is heard. At 44.1 kHz they play to the bit as before.
   (their K2 on the second row), Tape echo and Diff delay (K3 there) take a
   SYNC: Off (TIME in ms, as before) or a note value, 1/32 to 1/1 with
   triplets and dotted ones. On the clock the echo is that note at the
-  song's tempo, followed every block, so a tempo change (a pattern's own
+  song's tempo, followed every block, so a tempo change (a clip's own
   BPM, MIDI clock in) moves it, gliding over about 50 ms as a tape's speed
   would rather than clicking; TIME's card shows the note value. A Diff
   delay on the clock takes its diffusers' own delay off its line, so its
@@ -2322,18 +2322,18 @@ loud in what is heard. At 44.1 kHz they play to the bit as before.
   at once, the header's magnet saying OFF (on the right: two chips at most
   on the left). Letting go is at once either way, and the snap grid still sets
   a repeat's slice and a gate's steps. Over the pads, the
-  bar the selected track's pattern is in: a row per punch, drawn where it
+  bar the selected track's clip is in: a row per punch, drawn where it
   sounds in the pass you play it. The punches of one pass are a take; a
   punch in a later pass begins a new one. Until **B3 KEEP** only live
   punches sound (KEEP's LED lit while a take waits); KEEP lays the take in
-  that pattern, each punch where it fell (one undo), and they loop with it
+  that clip, each punch where it fell (one undo), and they loop with it
   like Motion, drawn quieter, four at once, on the grid and tail they were
-  played with (kept in `KEPT`). A kept punch ends with its pattern: one
+  played with (kept in `KEPT`). A kept punch ends with its clip: one
   held across the loop point is kept in two parts and sounds as one, and
   none sounds past the end of the loop playing. Half Seq keeps a punch
   that runs into the second half up to the first half's end; a shorter
   length, Half Speed and an editor's loop end it there too. When the
-  pattern is edited, changed for another or stops, a punch it no longer
+  clip is edited, changed for another or stops, a punch it no longer
   holds lets go at once; so it does when the wheel moves the playhead
   out of it, when its track is loaded whole (a track copy, an undo) and
   when the song comes to its end, where a punch written into the song
@@ -2375,7 +2375,7 @@ loud in what is heard. At 44.1 kHz they play to the bit as before.
 The fader follows the pot turned last on its track: any of the track's
 values (an engine parameter, an effect on its chain, a kit pad's own value
 on the last pad hit, its level, pan or a send); a pot on anything else (a
-tempo, a pattern's length, a bus's effect) leaves it where it is. **PIN**
+tempo, a clip's length, a bus's effect) leaves it where it is. **PIN**
 keeps what it has; a target the wheel picks pins (issue 57: a plug-in's
 FILTER / ECHO / SPACE took a picked target away), and K1–K3 on the Fader
 page still take it while pinned. The **Fader page** (Shift + Pad 9) shows what it
@@ -2416,7 +2416,7 @@ selected track), Out channel, Track Channel (a track's own: plays it
 whichever is selected, and its notes go out there), Pad MIDI In / Out
 (Never, Always, Empty), Scale on White Keys (on a Scale or Chords track the white keys play the project's
 scale from the root on C4, the black keys nothing; `shell/scale_keys.h`), Sync In / Out (Off, MIDI Clock, MTC), Thru, Program
-Change (launches that pattern), CV/Sync Out with Base 1–8 and Division 1–24
+Change (launches that clip), CV/Sync Out with Base 1–8 and Division 1–24
 (pulses a quarter), the three takeover rows, MIDI Panic (Push: every note
 here ends, and All Sound Off, All Notes Off and pitch bend centre go out on
 every channel of every port) and Reset Factory Settings (B3 YES, B1 NO). The header shows IN / OUT as MIDI passes, EXT CLOCK or EXT MTC
@@ -2430,12 +2430,12 @@ while following.
   0:00:00:00 (hours left out) through the tempo playing, kept on the
   master's time by a pace trim of up to 0.5 %.
 - **Out**: decided on the audio thread per frame and sent by the MIDI thread
-  when that frame is heard (`engine/midi_out.h`): pads, patterns, the arp,
+  when that frame is heard (`engine/midi_out.h`): pads, clips, the arp,
   MIDI clock, MTC (25 fps) and the CV clock, while playing.
 - **MIDI tracks** (`docs/MIDI_TRACKS.md`): a track with the MIDI engine
-  sends its pads, patterns and arp on its own port and channel (Edit's
+  sends its pads, clips and arp on its own port and channel (Edit's
   DEVICE page: External, USB-C, All USB; 1–16), whatever Pad MIDI Out
-  says. Muted or soloed out, a new port or channel, a pattern launched,
+  says. Muted or soloed out, a new port or channel, a clip launched,
   another engine or Stop: the notes it holds end.
 - **MIDI tracks, roadmap P4** (M2-M5): DEVICE's K1 also lists each USB
   device connected by name (its port's) and, gone, keeps it OFFLINE
@@ -2447,7 +2447,7 @@ while following.
   range; at most one message a slot every 2 ms (the latest goes);
   recorded and played as Motion. EXPRESS: BEND (a lane too) and how pad
   pressure goes out (Poly, Channel, Off); the fader's mod wheel is CC 1.
-  PROGRAM's second row: this pattern's own program, sent (with the
+  PROGRAM's second row: this clip's own program, sent (with the
   track's banks) as it launches, ahead of its notes. PADS: Keys or Drums,
   and on Drums the last pad's note (K2), the bank's map drawn with
   General MIDI names. MIDI in on a MIDI track goes out again on its port
@@ -2487,7 +2487,7 @@ while following.
   lit (SAVE on the open one, LOAD on another), the wheel moving, Push doing
   it, B1 back: on the open one Save, Save as new, Rename, Duplicate, Move to folder, New folder here,
   Open at start, Delete (asks again); on another Load and **Load kit (no
-  patterns)** (its first kit onto the selected track, one undo) first.
+  clips)** (its first kit onto the selected track, one undo) first.
   Settings and About are Shift + Pad 8's.
   **Autosave Off** (Settings > SEQ, issue 18; `Settings::autosave`, On by
   default, `autosave=` in the settings file): no background save. B1 reads
@@ -2527,12 +2527,12 @@ while following.
   only, and the `.xpj` and its `_[ProjectData]` folder are only read: Load
   opens a copy, unsaved, and Save makes a `.mldp` that plays the samples
   from where they are. Each Drum track becomes a kit track and each
-  sequence that numbered pattern, with its tempo. Carried over: pad regions,
+  scene that numbered clip, with its tempo. Carried over: pad regions,
   tune, volume, pan, play type, mono, mute group, envelope, loop, Warp, and
   the filter types stock's Sample Mode offers. A pad of more than one layer
   keeps them all, as a drum program's does (`<project>.xpj#<track>.<pad>`).
   Not carried over: Pad FX and inserts, sends, and Songs. A project past
-  16 tracks or 16 sequences loses the rest and says so.
+  16 tracks or 16 scenes loses the rest and says so.
 - **SD card access** (Project's list, at the top; as the MPC's): the card
   goes to a computer over USB-C as a drive. The page draws the MPC and the
   computer with the link between them, and the three steps on the link,
@@ -2651,7 +2651,7 @@ while following.
   effect while it holds the pots. The picture shows what the cards cannot:
   shapes, meters, routes, pads; never the three values again. Questions
   before an erase or a loss share one sheet, the one place with a line of
-  words: the question ("Clear pattern 2?"), one or two short lines saying
+  words: the question ("Clear clip 2?"), one or two short lines saying
   what goes and whether undo brings it back, what it is about as a chip,
   and the undo keys. Choices under the keys are plain tiles without
   outlines, the likely one a shade lighter; the wheel moves the highlight
@@ -2696,8 +2696,8 @@ while following.
 - **Place bar** (`shell/place_bar.h`, `pages/place_bar.cpp`): a 2 px strip
   with no text on every screen, over every sheet, between the soft keys and
   the header (rows 21-22) or, with Settings' Place bar on Bottom, under the
-  knob cards (rows 238-239). Its segments are the bars of the pattern
-  playing on the track in view (never more than 16: longer patterns group
+  knob cards (rows 238-239). Its segments are the bars of the clip
+  playing on the track in view (never more than 16: longer clips group
   their bars), the Song's sections between its markers while the Song plays
   (or stopped on Song), or on the Looper page the selected loop's bars. The
   fill is how far it has played; the segment it is in is a shade lighter,
@@ -2714,19 +2714,19 @@ while following.
   the gap: the pads after it move down one through its bank and the next
   (A's gap takes B01 onto A16 and B's pads down one, B16 left empty; C stays;
   H's gap stays in H), with their chains, mutes, trims, notes, motion and
-  lanes in every pattern, the modulators' and macros' pad lanes, Knob FX's
+  lanes in every clip, the modulators' and macros' pad lanes, Knob FX's
   pads and the compressor's key pad; notes left on the empty pad go
   (shell/pad_gap.h, one undo). Playing or recording,
   erases that pad's notes (one undo). + pad where the pads play a synth's,
   plug-in's or MIDI track's keys asks, then erases that key's notes. With
-  Seq held + pad asks, then clears that pattern; on Step Edit and Roll asks.
+  Seq held + pad asks, then clears that clip; on Step Edit and Roll asks.
   On Tracks + pad asks, then clears that track. + pot sets the initial
   value (on Motion: clears the lane at once; held alone while playing, the
   lane in hand's points go as the playhead passes). + fader asks to clear its lane.
   Tapped on its own (nothing else pressed or turned while it is down) it
   erases the page's selection (shell/erase_copy.h): Roll's note in focus,
   Step Edit's event (STEPS mode: the caret's step; a kit: the lane's
-  note), Patterns' pattern in hand (asks), Tracks' track (asks), the
+  note), Clips' clip in hand (asks), Tracks' track (asks), the
   Looper's loop (asks), a chain's effect in
   focus, Chop's slice in hand (it joins the one before), LAYERS' layer in
   hand, MOD's target in hand, Motion's point under the cursor, and on
@@ -2735,10 +2735,10 @@ while following.
   deletes the clip as it goes down. Each is one undo where its page keeps
   undo.
 - **Copy** (Shift + Erase) copies what the page holds. Pad Bank held, or
-  Tracks: whole tracks (sound, kit, its 128 patterns and their motion; the
-  target keeps its mix strip). Seq held, or Patterns: patterns. Step Edit in STEPS mode: a
+  Tracks: whole tracks (sound, kit, its 128 clips and their motion; the
+  target keeps its mix strip). Seq held, or Clips: clips. Step Edit in STEPS mode: a
   step onto another (a kit: the lane's notes). Roll, Step Edit in PLAY mode and a
-  synth's play pages: a key's notes onto another key in the pattern. A
+  synth's play pages: a key's notes onto another key in the clip. A
   kit's play pages: kit pads, onto another kit too (Pad Bank + its pad
   between the picks; the source keeps its track, issue 48). These pick: the first pad is the source, the
   next the target, whose own notes or sound go first (one undo). Again, or
@@ -2752,7 +2752,7 @@ while following.
   track already there trades places with it, so nothing is lost. The song's
   clips and punches, the Looper's sources, Knob FX's tracks and pads, the
   compressor's key, Input Config's track, the punches kept on it in any
-  pattern, and the modulators' and macros' lanes on it (a follower's
+  clip, and the modulators' and macros' lanes on it (a follower's
   source too) follow it. One undo. Not during
   Seq Record, nor while a loop or Sample Record takes from either track.
   While picking, B2 and B3 switch between moving and copying, B1 steps back.
@@ -2760,11 +2760,11 @@ while following.
   hold more than 64 MB, the oldest going first). A take is one; a
   pot's turns are one per control (closed by another control, a press or
   two seconds still); a press on a page is one step of what the page edits.
-  On Roll and Step Edit a pad is one step of the pattern from press
+  On Roll and Step Edit a pad is one step of the clip from press
   to release: the note it writes, toggles or picks and whatever the wheel,
   the pots or the fader do to it while it is held (undo while holding takes
   that step back). The note cards and Roll's NUDGE are steps like any
-  pot, and so are a pattern's length and Q and an audio track's CLIP, FADES
+  pot, and so are a clip's length and Q and an audio track's CLIP, FADES
   and WARP; on Step Edit each step typed in is one. Mute, solo, mode buttons and the transport are not steps,
   nor are the time signature, a track's speed and the project's swing.
   A load or a new project forgets them. Shift + − undoes as it is let go; held
@@ -2798,15 +2798,15 @@ while following.
   not drawn; a setting a card shows is not said again in the header or the
   picture. An on/off page setting is the LED on its page key (FOLLOW, CLOUD,
   ARP, CHORD); an on/off card on a card sheet has an LED after its word
-  (ACCENT, SLIDE, TIE, BYPASS, TRANSPORT, PATTERN, OPEN AT START). The stock
+  (ACCENT, SLIDE, TIE, BYPASS, TRANSPORT, CLIP, OPEN AT START). The stock
   app's looks (sample-purist) keep its words and pills.
 - **Colour roles**: amber is for waiting (a launch due, count-in, the
-  pattern edited while another plays, unsaved, a preset due); red is for
+  clip edited while another plays, unsaved, a preset due); red is for
   recording and for an ask that loses something (an ask that loses nothing,
   such as New project with the project saved first or an update, has a white
   ring); ice is a print or a freeze. Auto Sample and Stems, render jobs that
   freeze nothing, use the track's colour. A state told by colour also has a
-  shape, for the LCD palette's one ink: the edited pattern's chip with no ▶
+  shape, for the LCD palette's one ink: the edited clip's chip with no ▶
   part (its track off) is an outline while apart.
 
 ## Sound engines
@@ -2840,7 +2840,7 @@ opens a PROPHET, CZ or SID track as a PLUGIN track on Melodee Poly, PD or
 Chip, named from the card's top (`Melodee/Plugins/Ellic Studio - VST - …`, so it
 plays from whichever card holds it), with the track's values and routes as
 the plug-in's state: it sounds as it did. An FM6 or 909 track opens empty,
-its patterns kept (`model/project_file.cpp`, `legacy_engine` in
+its clips kept (`model/project_file.cpp`, `legacy_engine` in
 `model/project.h`).
 
 ## Plug-ins
@@ -3069,8 +3069,8 @@ it is moved, or from the old folder while it is still there (`card_plugin_path()
 
 - `Melodee/Projects/**.mldp`: tagged sections, so older files stay
   readable and only what differs from empty is written (`EVNT` events,
-  `MOTK` each pattern's motion, `MOTL` which of its points go in a line (older builds skip it: they hold) (older files' `MOT2` / `MOTP` / `MOTW` land in their patterns), `TIME`, `PAD4` / `KITX` / `PMUT` kits,
-  `KNFX`, `CMPR`, `PFXP`, `FADR`, `CHAN` (a track's pattern chain), `KEPT` (punches kept with a pattern), `MIDC`, `MIDT`, `PVER`, `PTCH` (notes' pitches on a kit pad), `SLCE` (slice notes recorded on Chop: each note's slice), `SNDS` (a track's
+  `MOTK` each clip's motion, `MOTL` which of its points go in a line (older builds skip it: they hold) (older files' `MOT2` / `MOTP` / `MOTW` land in their clips), `TIME`, `PAD4` / `KITX` / `PMUT` kits,
+  `KNFX`, `CMPR`, `PFXP`, `FADR`, `CHAN` (a track's clip chain), `KEPT` (punches kept with a clip), `MIDC`, `MIDT`, `PVER`, `PTCH` (notes' pitches on a kit pad), `SLCE` (slice notes recorded on Chop: each note's slice), `SNDS` (a track's
   four sends; TRAK keeps the largest for older builds), `LVLE` (16 Levels' ends) and the rest; a
   MIDI track is None in `TRAK` and MIDI in `MIDT`, a PLUGIN track None in
   `TRAK` and itself in `PLGT`, so older builds load them empty; `PLUG` holds
@@ -3201,7 +3201,7 @@ hand on their frame / after it / the latest by, frames), `melodee_pattern_ticks`
 `melodee_ticks`, `melodee_song_bar`, `melodee_song_clips`); Step Edit
 (`melodee_step`, `melodee_event`, `melodee_event_tick`); `melodee_ask` (0
 none, 1 erase a pad's events, 2 erase a lane, 3 reset settings, 4 new
-project, 5 take the card back); `melodee_motion` (the pattern's points); the last pad
+project, 5 take the card back); `melodee_motion` (the clip's points); the last pad
 (`melodee_last_pad`, `melodee_pad_loop` .. `melodee_pad_gain`,
 `melodee_pad_slots`, `melodee_pad_start`, `melodee_pad_end`,
 `melodee_pad_name`; roadmap P3's `melodee_pad_layers`, `melodee_layer_play`,
@@ -3264,8 +3264,8 @@ It checks the controls too (`shell/controls_rules.h`): the B1-B3 row and
 K1-K3 cards each preview drew go into `DIR/controls.tsv` (with all pages), and
 a break prints a `MELODEE_CONTROLS` line and fails the run: BACK (or the Back
 icon) anywhere but B1; send cards out of SEND, BUS, RETURN order (Motion's
-lanes aside); a SEQ hub page (Sequences, Patterns, Roll, Motion, Mod) without
-SEQUENCES or PATTERNS / ROLL / MOTION, MOD, MACRO or none; an effect chain page
+lanes aside); a SEQ hub page (Scenes, Clips, Roll, Motion, Mod) without
+SCENES or CLIPS / ROLL / MOTION, MOD, MACRO or none; an effect chain page
 without MIXER / none / FX. The hub
 rows count only with nothing over them: Shift, a held key, a sheet, a
 question, a picker, the MENU, Name, Exit, a lesson, or a Looper loop's chain.
@@ -3395,5 +3395,5 @@ lend the card. Firmware 1.3.0.12 only: on 1.4 the base's module does not
 load and `file_share=failed` in `status`.
 
 Limits that are single constants (`model/limits.h`): 16 tracks, 16
-patterns a track, 8 mod routes, 8192 motion points a pattern. Samples have
+clips a track, 8 mod routes, 8192 motion points a clip. Samples have
 no such limit (above, "Sampler").

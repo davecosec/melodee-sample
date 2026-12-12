@@ -68,7 +68,7 @@ has no **LAYERS** page (see [Sampled instruments](#sampled-instruments)).
   between the layers in order: with four, 0-31, 32-63, 64-95 and 96-127
   (closed, quarter, half and open hi-hat). Until the controller moves, the
   first layer plays. With **SEQ RECORD** on, the controller is recorded as a
-  **CC** lane on Motion and plays back with the pattern.
+  **CC** lane on Motion and plays back with the clip.
 - **SHIFT** + **K2** / **K3**: the layer's tune and level.
 - **SHIFT** + **B1** (**LOAD**): load a sample onto the layer. **SHIFT** +
   **B2** (**CLEAR**): remove the layer.
@@ -264,7 +264,7 @@ one like a folder; **B1** goes back.
 Each row shows the folder its file is in. A file deleted or moved on the
 card is left out. Melodee keeps the two lists in `Melodee/Starred.txt` and
 `Melodee/Recent.txt`. Push on a MIDI file (a note icon, **MIDI**) puts its notes on the
-track's pattern in place of the notes there.
+track's clip in place of the notes there.
 
 **ERASE** deletes for good; undo does not bring a file back.
 
@@ -491,7 +491,7 @@ to go back to **TRIM**. Chop does not work on a sampled instrument.
 | **PAD BANK** | The next 16 slices on the pads (A: 1–16, B: 17–32, up to H). **SHIFT** + **PAD BANK**: the 16 before. On the **TO PADS** sheet: the bank the slices start in. |
 | **B1** (**CANCEL**) | Leave Chop and put the slices back as they were when you opened it, in the sample's WAV file too. The pads are not changed. **UNDO** brings the cuts back. While **CLEAN** separates, **B1** calls it off. To keep the cuts, leave with **CHOP** or any other page. |
 | **B2** (**PREVIEW**) | Turn on or off hearing a cut after you move it. The LED shows on. Not on Auto, where **B2** is **CLEAN**. |
-| **B3** (**TO PADS**) | Press: put the slices on pads at once, with your last choice. Hold: open the **TO PADS** sheet to choose Poly, Mono, Thru or Kit, the bank and the pattern. |
+| **B3** (**TO PADS**) | Press: put the slices on pads at once, with your last choice. Hold: open the **TO PADS** sheet to choose Poly, Mono, Thru or Kit, the bank and the clip. |
 | **SHIFT** + **B1** (**EXTRACT**) | Save the slice as a new file in `Melodee/Samples/Edits` and put it on the next empty pad. **SHIFT** + **ERASE** does the same. |
 | **SHIFT** + **B2** (**SPLIT**) | Split the slice in two. |
 | **SHIFT** + **B3** (**MERGE**) | Join the slice to the one before. |
@@ -617,7 +617,7 @@ land just next to a hand cut, the hand cut wins and no sliver is left.
 Press **B3** (**TO PADS**) to put the slices on pads at once, with the
 choice you made last time, from the first empty pad. Stage opens and a
 message says where they went, how many and how they play, such as
-**B01 · 12 POLY**; with **PATTERN** on, the pattern written in place of how
+**B01 · 12 POLY**; with **CLIP** on, the clip written in place of how
 they play: **B01 · 12 → A2**. **UNDO** takes it back. To choose
 first, hold **B3**:
 
@@ -648,19 +648,19 @@ tune, Warp, mute group and other settings. With Warp on Seq and a number of
 beats set, each slice keeps the tempo those beats give the chopped pad, so it
 plays at the same speed.
 
-The **PATTERN** card turns the pattern on or off (push the encoder on it).
-When it is on, TO PADS also writes a pattern with a note for each slice where
+The **CLIP** card turns the clip on or off (push the encoder on it).
+When it is on, TO PADS also writes a clip with a note for each slice where
 it falls, so **PLAY** gives you the loop back, now on pads you can change.
-With KIT, each slice's note plays the pad of its sound. The pattern goes into
-the track's pattern if that is empty, else into the first empty one, which
+With KIT, each slice's note plays the pad of its sound. The clip goes into
+the track's clip if that is empty, else into the first empty one, which
 then plays. The notes follow how the pads play: with Warp or Follow at the
 loop's own tempo, else as it was recorded. Undo takes back the pads, the
-pattern and which pattern plays in one step. If Seq Record is on, TO PADS
+clip and which clip plays in one step. If Seq Record is on, TO PADS
 turns it off first, so the recording is a step of its own before it.
 
 ### Recording slices
 
-You can record slices into a pattern straight from Chop, as on the stock MPC
+You can record slices into a clip straight from Chop, as on the stock MPC
 Sample. The kit's pads stay as they are: no pad is taken for a slice.
 
 1. Select the pad and press **CHOP**.
@@ -714,7 +714,7 @@ Press **SAMPLE RECORD** on a kit to open **Record**.
 1. Use **K1** to choose the source, **K2** the length (Free, Seq, 1–16
    bars, or 24 to 128 bars) and **K3** the threshold.
 2. Tap a pad, or push the encoder to record onto the first empty pad.
-   Recording starts at the threshold, or when the pattern comes round if
+   Recording starts at the threshold, or when the clip comes round if
    the length is Seq. To start at once, push the encoder again.
 3. Tap other pads during the take to cut it there.
 4. To stop, tap the pad again, press **STOP** or push the encoder. To stop
@@ -774,13 +774,13 @@ the pads play that track.
   takes more memory (4 minutes at 48 kHz: about 92 MB), and a new length
   starts the buffer empty.
 - With **Resample** as the Input Config source, the buffer records the mix
-  before **MAIN VOLUME**: the patterns playing, effect and sample changes as
+  before **MAIN VOLUME**: the clips playing, effect and sample changes as
   you make them, and an input you monitor through an audio track, a loop or
   a MIDI track's **AUDIO** input. A computer's sound over USB-C is in it
   only with **USB-C in** set to **Tracks** (Settings, **AUDIO**): **Direct**
   plays it straight to the jacks.
 - **Resample** (**SHIFT** + **Pad 11**, then a pad): records the selected
-  pattern with every track playing onto the pad you press. A pad that had a
+  clip with every track playing onto the pad you press. A pad that had a
   sound gets the default settings (**pad reset**; **UNDO** brings them back).
   On the Song page,
   it records the song. On a plug-in or MIDI track, **SHIFT** + **Pad 11**

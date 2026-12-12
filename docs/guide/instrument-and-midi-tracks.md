@@ -167,7 +167,7 @@ When it is done, the program is in **Melodee/Samples/Keygroups/<name>/**:
   keygroup track in Melodee have all of them.
 
 The first empty track becomes a keygroup track with the plug-in track's
-patterns, Song clips, mix and pitch bend. With **TAP** at Pre FX it also
+clips, Song clips, mix and pitch bend. With **TAP** at Pre FX it also
 gets the plug-in track's effects (not plug-in effects); at Post FX the
 effects are in the samples. The plug-in track stays as it was. **SHIFT** + **−** undoes the new
 track; the files stay on the card.
@@ -268,7 +268,7 @@ listening to the input again. Each sample starts where its sound starts.
   with the key it stopped on in amber on the keys, until you press
   **SAMPLE** again.
 - The program goes on the first empty track as a keygroup track with the
-  MIDI track's patterns, Song clips and mix. The MIDI track stays as it was.
+  MIDI track's clips, Song clips and mix. The MIDI track stays as it was.
 
 ## Keys
 
@@ -351,7 +351,7 @@ The project keeps the progression of each track, its key and its voicing.
 
 ## MIDI tracks
 
-A MIDI track sends its pads, patterns and arpeggiator to an external
+A MIDI track sends its pads, clips and arpeggiator to an external
 instrument on its own port and channel.
 
 To make one: select an empty track, turn to **MIDI** and push the encoder.
@@ -398,8 +398,8 @@ change rows.
 
 | Page | K1 | K2 | K3 |
 | --- | --- | --- | --- |
-| **DEVICE** | **PORT** | **CHANNEL** | **DELAY**: −50 to +50 ms. − sends the pattern's notes that much early, for an instrument heard late (one on a computer: about −12 ms); + later. What you play goes out at once, later only by a + delay |
-| **PROGRAM** | **BANK MSB** | **BANK LSB** | **PROGRAM**. Second row: this pattern's own program, sent when the pattern starts |
+| **DEVICE** | **PORT** | **CHANNEL** | **DELAY**: −50 to +50 ms. − sends the clip's notes that much early, for an instrument heard late (one on a computer: about −12 ms); + later. What you play goes out at once, later only by a + delay |
+| **PROGRAM** | **BANK MSB** | **BANK LSB** | **PROGRAM**. Second row: this clip's own program, sent when the clip starts |
 | **SLOTS 1**–**8** | Three knobs a page, 24 in all. Second row: what each sends (CC, 14-bit CC, pitch bend, channel pressure or NRPN). | | |
 | **PADS** | **LAYOUT**, as on Keys | **NOTE**: on Drums, the note of the last pad played, with its General MIDI drum name | |
 | **EXPRESS** | **BEND** | **PRESSURE**: how pad pressure goes out (Poly, Channel or Off) | |

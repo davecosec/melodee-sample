@@ -200,7 +200,7 @@ pad solos a submix. A submix's solo solos the tracks that go to it.
 
 With **SEQ RECORD** on, the selected track's level, pan, sends and strip
 (trim, width, the nine bands and the compressor's values) are recorded as
-Motion lanes in the pattern. Edit or erase them on the Motion page. Submix,
+Motion lanes in the clip. Edit or erase them on the Motion page. Submix,
 bus, input and master moves are not recorded.
 
 ## Pad sends
@@ -247,7 +247,7 @@ the same bus and add up.
 ### Record send moves
 
 With **SEQ RECORD** on, turning a pad's send writes a lane of that pad in
-the pattern, as the pad's volume and pan do. Edit or erase it on the
+the clip, as the pad's volume and pan do. Edit or erase it on the
 Motion page.
 
 ### Freeze
@@ -387,7 +387,7 @@ performance effect on any page until you press **KNOB FX** again.
 
 Press **PAD FX**. Hold pads to play effect punches: up to four at once. Pad
 pressure sets the depth. Over the pads, the screen draws the bar the
-pattern is in: a row for each punch, where it sounds.
+clip is in: a row for each punch, where it sounds.
 
 ![Pad FX](../images/screens/punch.png)
 
@@ -399,14 +399,14 @@ pattern is in: a row for each punch, where it sounds.
   depth, snap and tail.
 - **B1** (**LATCH**) keeps the last punch on.
 - **B2** switches between the master and the selected track.
-- **B3** (**KEEP**) records the punches of the last pass into the pattern.
-  They play back with it and end where the pattern ends. **ERASE** + pad
+- **B3** (**KEEP**) records the punches of the last pass into the clip.
+  They play back with it and end where the clip ends. **ERASE** + pad
   removes a pad's kept punches.
   **ERASE** + **B3** removes them all (one undo). Punches kept on a track
   go with it when you move the track (see
   [Select a track](tracks.md#select-a-track)).
 - **SHIFT** + **B3** (**QUANTIZE**) turns quantize on or off. On (the
-  default), a punch pressed while the sequence plays starts on the next
+  default), a punch pressed while the scene plays starts on the next
   line of the **SNAP** grid. Off, it starts at once, and the header shows
   a magnet with **OFF**. Punches always stop at once.
 
@@ -416,8 +416,8 @@ pattern is in: a row for each punch, where it sounds.
 2–16 are 15 time effects on the master. **K1** One Shot or Loop, **K3** mix,
 **B3** quantize.
 
-With **SEQ RECORD** on and the sequence playing, the pads you press and the
-mix are recorded as Motion in the selected track's pattern, on the lanes
+With **SEQ RECORD** on and the scene playing, the pads you press and the
+mix are recorded as Motion in the selected track's clip, on the lanes
 **FLEX BEAT** and **FLEX MIX**. One Shot, Loop and quantize are not recorded.
 See [Motion](sequencing.md).
 

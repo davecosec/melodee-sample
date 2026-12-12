@@ -80,7 +80,7 @@ In the list:
   are cards. The open project has Save, Save as new, Rename, Duplicate,
   Move to folder, New folder here, Open at start (a light after the word
   is lit while it opens at start) and Delete. Another
-  project has Load and **Load kit** (no patterns) first, which loads its
+  project has Load and **Load kit** (no clips) first, which loads its
   first kit onto the selected track.
 - Save (or Load) is picked when the sheet opens. Turn the encoder to pick
   another card and push it. **B1** closes the sheet. Delete asks first:
@@ -99,7 +99,7 @@ out and back in.
 ## Naming
 
 The Name sheet opens when you save or rename a project, sample, sound, bank,
-marker, sequence or track.
+marker, scene or track.
 
 ![The Name sheet](../images/screens/nameproject.png)
 
@@ -125,14 +125,14 @@ not changed. **SAVE AS** on the Project page makes a Melodee project
 samples](#a-projects-samples)).
 
 - Each Drum track becomes a kit track. Each sequence becomes that numbered
-  pattern, with its tempo. A sequence's name becomes its name on
-  **Sequences** (a default name, such as *Sequence 01*, stays blank).
+  clip, with its tempo. A sequence's name becomes the scene's name on
+  **Scenes** (a default name, such as *Sequence 01*, stays blank).
 - The song becomes **Song** (see [Song](song.md)):
   - Each step becomes a clip on each track that has notes in its sequence.
     A track with no notes in that sequence gets no clip there.
   - A clip is as long as the sequence times its repeats. The steps follow
     one another from bar 1.
-  - Each step has a marker with its sequence's name, or **SEQ** and its
+  - Each step has a marker with its sequence's name, or **SCENE** and its
     number.
   - When the sequences have their own tempos, the tempo lane changes the
     tempo where a step's tempo differs from the step before. With one
