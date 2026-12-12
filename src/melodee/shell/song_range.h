@@ -31,9 +31,15 @@ struct SongSection {
     bool empty() const { return !bars; }
 };
 
-// The tempo (tenths of a BPM) the song plays at `bar`; `base_tempo` the project's.
-inline unsigned song_tempo_at(const Song& song, unsigned bar, unsigned base_tempo) {
-    return unsigned(std::lround(song.tempo.at(double(bar), base_tempo)));
+// The tempo (tenths of a BPM) the song's tempo lane plays at `bar`; `base_tempo` the project's.
+inline unsigned song_tempo_at(const TempoLane& lane, unsigned bar, unsigned base_tempo) {
+    return unsigned(std::lround(lane.at(double(bar), base_tempo)));
+}
+
+// Whether an edit at `bar` cuts a ramp: the first point at or after it is one.
+inline bool song_ramp_cut(const TempoLane& lane, unsigned bar) {
+    for (unsigned k = 0; k < lane.count; ++k) if (lane.points[k].bar >= bar) return lane.points[k].ramp;
+    return false;
 }
 
 // The last marker at or before `bar`; -1 none.
@@ -45,7 +51,7 @@ inline int song_marker_before(const Song& song, unsigned bar) {
 }
 
 // The clips of [from, to) on `lanes`, cut to it. In every lane its markers too and, when the song has tempo points, the
-// tempo in play at `from` and the points after it.
+// tempo in play at `from` and the points after it; a ramp cut at `to` ends on the last bar, at its tempo there.
 inline SongSection song_copy_range(const Song& song, unsigned from, unsigned to, uint16_t lanes, unsigned base_tempo) {
     SongSection out;
     if (to <= from) return out;
@@ -68,13 +74,15 @@ inline SongSection song_copy_range(const Song& song, unsigned from, unsigned to,
     }
     std::sort(out.markers.begin(), out.markers.end(), [](const Marker& a, const Marker& b) { return a.bar < b.bar; });
     if (song.tempo.empty()) return out;
-    out.tempo.push_back({0, uint16_t(song_tempo_at(song, from, base_tempo)), false});
+    out.tempo.push_back({0, uint16_t(song_tempo_at(song.tempo, from, base_tempo)), false});
     for (unsigned k = 0; k < song.tempo.count; ++k) {
         TempoPoint point = song.tempo.points[k];
         if (point.bar <= from || point.bar >= to) continue;
         point.bar = uint16_t(point.bar - from);
         out.tempo.push_back(point);
     }
+    if (song_ramp_cut(song.tempo, to) && out.bars - 1 > out.tempo.back().bar)
+        out.tempo.push_back({uint16_t(out.bars - 1), uint16_t(song_tempo_at(song.tempo, to - 1, base_tempo)), true});
     return out;
 }
 
@@ -221,19 +229,42 @@ inline void song_paste_markers(Song& song, const SongSection& section, unsigned 
     if (placed && last >= 0 && song.length() > end) put(before, end); // a marker that stood at `at` is there now: it stays
 }
 
-// The section's tempo points, the song's clips in place; `tempo` what the song played at `at` before. The one at its
-// start is left out where that is its tempo already. With clips after the section and no point there, `tempo` again at
-// its end, its place kept free first, so what comes after never takes the section's. Those with no room are left out.
-inline void song_paste_tempo(Song& song, const SongSection& section, unsigned at, unsigned tempo) {
-    const unsigned end = at + section.bars;
-    const bool back = song.length() > end && song.tempo.at_bar(end) < 0;
-    const size_t room = song.tempo.points.size() - (back ? 1 : 0);
-    bool placed = false;
-    for (const auto& point : section.tempo) {
-        if ((!point.bar && point.tempo == tempo) || song.tempo.count >= room) continue;
-        placed |= song.tempo.set(at + point.bar, point.tempo, point.ramp);
+// A section from `at` to `end` put down across a ramp: the bars before it ramp as they did in `was`, the lane before
+// room was made, and what comes after goes on from the tempo at the cut. `own` is the tempo the section starts with;
+// the one at the cut is held through it. False when the points do not fit.
+inline bool song_cut_ramp(TempoLane& lane, const TempoLane& was, unsigned at, unsigned end, unsigned own, unsigned base_tempo) {
+    const unsigned before = song_tempo_at(was, at, base_tempo);
+    if (end < song_bars && !lane.set(end, before, false)) return false;
+    if (own == before) return lane.set(at, before, at > 0);
+    unsigned start = 0; // the bar the ramp leaves from
+    for (unsigned k = 0; k < was.count && was.points[k].bar < at; ++k) start = was.points[k].bar;
+    if (at > start + 1 && !lane.set(at - 1, song_tempo_at(was, at - 1, base_tempo), true)) return false;
+    return lane.set(at, own, false);
+}
+
+// The section's tempo points, the song's clips in place and room made in its tempo lane; `was` is the lane before
+// that. What comes after the section keeps its tempo. Nothing is placed when the points at its start and its end do
+// not fit; its later ones with no room are left out.
+inline void song_paste_tempo(Song& song, const SongSection& section, unsigned at, const TempoLane& was, unsigned base_tempo) {
+    if (section.lanes != song_all_lanes) return;
+    const unsigned end = at + section.bars, before = song_tempo_at(was, at, base_tempo);
+    const auto& points = section.tempo;
+    const bool starts = !points.empty() && !points[0].bar; // it sets a tempo on its first bar
+    const unsigned own = starts ? points[0].tempo : before;
+    TempoLane lane = song.tempo;
+    if (end == song_bars) while (lane.count && lane.points[lane.count - 1].bar >= at) --lane.count; // moved past the last bar
+    if (song_ramp_cut(was, at)) {
+        if (!song_cut_ramp(lane, was, at, end, own, base_tempo)) return;
+    } else {
+        const bool ramps = points.size() > 1 && points[1].ramp; // from its first bar, so that needs its point
+        const bool placed = starts && (ramps || song_tempo_at(lane, at, base_tempo) != own);
+        if (!placed && points.size() <= (starts ? 1u : 0u)) return;
+        if (placed && !lane.set(at, own, false)) return;
+        if (song.length() > end && lane.at_bar(end) < 0 && !lane.set(end, before, false)) return;
     }
-    if (placed && back) song.tempo.set(end, tempo, false);
+    for (const auto& point : points)
+        if (point.bar) lane.set(at + point.bar, point.tempo, point.ramp);
+    song.tempo = lane;
 }
 
 // A section pasted at `at`, room made for it first (song_insert_bars on the section's lanes), with its markers and
@@ -249,7 +280,7 @@ inline bool song_paste(Song& song, const SongSection& section, unsigned at, unsi
         if (!out.place(c)) return false;
     }
     song_paste_markers(out, section, at);
-    song_paste_tempo(out, section, at, song_tempo_at(song, at, base_tempo));
+    song_paste_tempo(out, section, at, song.tempo, base_tempo);
     song = out;
     return true;
 }

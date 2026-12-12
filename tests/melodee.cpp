@@ -14975,15 +14975,98 @@ void song_parts() {
         CHECK(song_paste(song, verse, 4, 1200));
         CHECK(song.tempo.count == 2 && (song.tempo.points[0] == TempoPoint {4, 1400, false}) && (song.tempo.points[1] == TempoPoint {8, 1000, false}));
     }
-    {   // In a ramp from 120 to 160 BPM: after the section it goes on from where it was cut.
+    // Ramps: one the section cuts goes on after it, and the bars before it ramp as they did.
+    auto section_at = [](unsigned tempo) { // 4 bars on T1; 0: no tempo of its own
+        SongSection out;
+        out.bars = 4; out.lanes = song_all_lanes;
+        out.clips.push_back({0, 1, 0, 4, false});
+        if (tempo) out.tempo.push_back({0, uint16_t(tempo), false});
+        return out;
+    };
+    auto flat = [] { Song song; song.place({0, 0, 0, 16, false}); return song; };
+    auto ramped = [&] { Song song = flat(); song.tempo.set(0, 1200, false); song.tempo.set(8, 1600, true); return song; };
+    auto plays = [&](const Song& song, std::initializer_list<std::pair<double, int>> tempos) {
+        bool all = true;
+        for (const auto& [at, tempo] : tempos)
+            if (tempo_at(song, at) != tempo) { std::printf("bar %g plays %d, not %d\n", at, tempo_at(song, at), tempo); all = false; }
+        return all;
+    };
+    for (unsigned tempo : {0u, 1400u}) { // no tempo of its own, or the one at the cut: held through the section
+        Song song = ramped();
+        CHECK(song_paste(song, section_at(tempo), 4, 1200));
+        CHECK(plays(song, {{0, 1200}, {2, 1300}, {3, 1350}, {4, 1400}, {6, 1400}, {7.9, 1400}, {8, 1400}, {10, 1500}, {12, 1600}}));
+    }
+    {   // Another tempo: the ramp before it ends a bar early.
+        Song song = ramped();
+        CHECK(song_paste(song, section_at(900), 4, 1200));
+        CHECK(plays(song, {{2, 1300}, {3, 1350}, {4, 900}, {7.9, 900}, {8, 1400}, {10, 1500}, {12, 1600}}));
+        CHECK(song.tempo.count == 5);
+    }
+    {   // On the bar the ramp ends on.
+        Song song = ramped();
+        CHECK(song_paste(song, section_at(900), 8, 1200));
+        CHECK(plays(song, {{4, 1400}, {7, 1550}, {8, 900}, {10, 900}, {11.9, 900}, {12, 1600}}));
+        song = ramped();
+        CHECK(song_paste(song, section_at(0), 8, 1200));
+        CHECK(plays(song, {{4, 1400}, {8, 1600}, {10, 1600}, {12, 1600}}));
+    }
+    {   // A part that starts at the song's tempo and ramps from there: its ramp starts where it does.
+        Song song = flat();
+        auto part = section_at(1200);
+        part.tempo.push_back({2, 1600, true});
+        CHECK(song_paste(song, part, 8, 1200));
+        CHECK(plays(song, {{4, 1200}, {8, 1200}, {9, 1400}, {10, 1600}, {11.9, 1600}, {12, 1200}}));
+    }
+    {   // On a step to its own tempo, which moves on: the section sets it itself.
+        Song song = flat();
+        song.tempo.set(8, 1400, false);
+        CHECK(song_paste(song, section_at(1400), 8, 1200));
+        CHECK(plays(song, {{7, 1200}, {8, 1400}, {10, 1400}, {12, 1400}}));
+    }
+    {   // At bar 1 of a ramp from the project's tempo.
+        Song song = flat();
+        song.tempo.set(8, 1600, true);
+        CHECK(song_paste(song, section_at(0), 0, 1200));
+        CHECK(plays(song, {{0, 1200}, {2, 1200}, {4, 1200}, {8, 1400}, {12, 1600}}));
+    }
+    {   // One lane: the tempo lane stays, whatever the section holds.
+        Song song = ramped();
+        auto lane = section_at(900);
+        lane.lanes = song_lanes(false, 0);
+        CHECK(song_paste(song, lane, 4, 1200) && song.tempo == ramped().tempo);
+    }
+    {   // A range that ends inside a ramp keeps its piece of it.
+        const auto part = song_copy_range(ramped(), 0, 4, song_all_lanes, 1200);
+        CHECK(part.tempo.size() == 2 && (part.tempo[0] == TempoPoint {0, 1200, false}) && (part.tempo[1] == TempoPoint {3, 1350, true}));
+        Song song = flat();
+        CHECK(song_paste(song, part, 16, 1200));
+        CHECK(plays(song, {{15, 1200}, {16, 1200}, {17, 1250}, {18, 1300}, {19, 1350}}));
+        CHECK(song_copy_range(ramped(), 3, 4, song_all_lanes, 1200).tempo.size() == 1); // one bar: its tempo alone
+    }
+    {   // Points short at a cut: none placed, the lane as after making room. Just enough: the part's later ones left out.
+        auto crowded = [&](unsigned points) { // R, then a step a bar from bar 9
+            Song song = ramped();
+            for (unsigned k = 2; k < points; ++k) song.tempo.set(7 + k, 1600 + k, false);
+            return song;
+        };
+        auto part = section_at(900);
+        part.tempo.push_back({2, 1000, false});
+        for (unsigned points : {song_tempo_points, song_tempo_points - 2}) { // the cut needs three
+            Song song = crowded(points), room = crowded(points);
+            CHECK(song_insert_bars(room, 4, 4, song_all_lanes));
+            CHECK(song_paste(song, part, 4, 1200) && song.clip_at(0, 4) >= 0 && song.clips[size_t(song.clip_at(0, 4))].pattern == 1);
+            CHECK(song.tempo.count == points && song.tempo == room.tempo);
+        }
+        Song song = crowded(song_tempo_points - 3);
+        CHECK(song_paste(song, part, 4, 1200) && song.tempo.count == song_tempo_points);
+        CHECK(plays(song, {{3, 1350}, {4, 900}, {6, 900}, {8, 1400}, {10, 1500}, {12, 1600}}));
+    }
+    {   // A section up to the song's last bar: a point moved past it does not land inside.
         Song song;
-        song.place({0, 0, 0, 12, false});
-        song.tempo.set(0, 1200, false); song.tempo.set(8, 1600, true);
-        auto slow = verse;
-        slow.tempo[0].tempo = 900;
-        CHECK(song_paste(song, slow, 4, 1200));
-        CHECK(tempo_at(song, 4) == 900 && tempo_at(song, 7.9) == 900 && tempo_at(song, 8) == 1400 && tempo_at(song, 10) == 1500 && tempo_at(song, 12) == 1600);
-        CHECK(song.tempo.count == 4 && (song.tempo.points[2] == TempoPoint {8, 1400, false}) && (song.tempo.points[3] == TempoPoint {12, 1600, true}));
+        song.place({0, 0, 0, 995, false});
+        song.tempo.set(990, 1200, false); song.tempo.set(996, 1500, true);
+        CHECK(song_paste(song, section_at(900), 995, 1200));
+        CHECK(plays(song, {{994, 1400}, {995, 900}, {998, 900}, {998.9, 900}}));
     }
     {   // Every marker and tempo point used: the clips alone.
         Song song;
