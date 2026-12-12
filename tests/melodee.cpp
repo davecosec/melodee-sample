@@ -4790,6 +4790,19 @@ void fader_and_takeover() {
         CHECK(binding_lane(plug, b) == motion_lane(motion_bend) && lane_name(plug, motion_lane(motion_bend)) == "PITCH BEND"
               && lane_binding(plug, 0, motion_lane(motion_bend)).kind == Kind::PitchBend);
         CHECK(!motion_param(synth, motion_lane(motion_bend)).info && lane_name(synth, motion_lane(motion_bend)) == "PITCH BEND"); // a MIDI track bends by its BEND lane; this one is named by its place
+        { // Flex Beat's lanes, on any track: the pads by name with no card of their own, the mix by its card
+            auto flexed = std::make_unique<Project>();
+            flexed->flex.mix = 40;
+            for (const Track* t : {&kit, &plug, &synth}) {
+                auto m = motion_param(*t, motion_flex, flexed.get());
+                CHECK(m.info && m.value == 0 && m.info->max == 15 && std::string(m.info->choices[3]) == "Half Speed" && lane_name(*t, motion_flex) == "FLEX BEAT");
+                CHECK(!lane_binding(*t, 0, motion_flex, flexed.get()).bound());
+                auto card = motion_card(*t, 0, motion_flex, flexed.get());
+                CHECK(card.kind == Kind::MotionLane && card.min == 0 && card.max == 15);
+                auto mix = lane_binding(*t, 0, motion_flex_mix, flexed.get());
+                CHECK(mix.kind == Kind::FlexMix && mix.value == 40 && turned_lane(*flexed, 0, mix) == int(motion_flex_mix) && lane_name(*t, motion_flex_mix) == "FLEX MIX");
+            }
+        }
         // Seq Record's pressure lane: a PLUGIN and a MIDI track show it by its key; no card turns it; a kit takes none.
         const int pressed = motion_lane(motion_pressure, 60);
         CHECK(plug.engine == EngineKind::Plugin && motion_param(plug, pressed).info && motion_param(synth, pressed).info && !motion_param(kit, pressed).info);

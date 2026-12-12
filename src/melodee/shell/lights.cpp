@@ -329,6 +329,7 @@ void Shell::lights(SurfaceLights& lights, uint32_t now) {
     context_.stems_tick();      // a sample's stems written: onto their pads (shell/stems_jobs.cpp)
     context_.stage_tick(now); // Stage's PRESET: the sound turned to, once the turning stops
     context_.job_tick();        // N9-A: the header's job pill, from the state of the job that runs
+    context_.flex_take_tick(); // Flex Beat recorded across the loop point
     context_.live_erase_tick(); // Erase + pad while playing: the notes the playhead passed
     context_.chain_tick();    // pattern chains: the next queued in the last bar of the one playing (seq-sheet2 B)
     context_.follow_tick();   // roadmap P5: chains told to the audio thread, follow actions that came followed

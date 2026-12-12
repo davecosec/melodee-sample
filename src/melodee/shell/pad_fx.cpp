@@ -288,10 +288,40 @@ void Context::erase_punches() {
     notice(ui::Icon::Trash, "Punches erased");
 }
 
+// Seq Record: the pad on the selected track's FLEX BEAT lane, where it is heard (the next sixteenth while Quantize is on
+// and it starts one, in the pattern's own ticks). The lane starts each pass Empty: one still looping as the pattern
+// comes round gets a point on the start too (flex_take_tick()).
+void Context::record_flex(unsigned pad) {
+    ui.learn_lane = int16_t(motion_flex); ui.learn_track = uint8_t(ui.track % track_count); // a lane Motion's draw mode can begin
+    if (!ui.recording || !host.playing() || host.count_in() || frozen(ui.track)) return;
+    const Speed sp = speed_of(track().speed);
+    const uint32_t snap = pad && project.flex.quantize ? std::max<uint32_t>(uint32_t(uint64_t(sixteenth_ticks) * sp.num / sp.den), 1) : 0;
+    record_motion(int(motion_flex), int(pad), snap);
+    flex_take = {pad != 0, uint8_t(ui.track % track_count), uint8_t(track().pattern % pattern_count), std::max(host.position_of(ui.track), 0)};
+}
+
+void Context::flex_take_tick() {
+    auto& take = flex_take;
+    if (!take.on) return;
+    if (!ui.recording || !host.playing() || ui.track % track_count != take.track || track().pattern % pattern_count != take.pattern) { take.on = false; return; }
+    const int at = host.position_of(take.track), was = take.at;
+    if (at < 0) return;
+    take.at = at;
+    auto& p = patterns.at[take.track][take.pattern];
+    if (at >= was || uint32_t(was - at) < p.length / 2) return; // not round yet
+    take.on = false;
+    const unsigned playing = host.flex_playing();
+    if (!playing || !project.flex.mode || p.point_at(0, motion_flex, 0)) return; // ended, a One Shot playing its bar out, or there already
+    MotionPoint m;
+    m.param = uint8_t(motion_flex); m.value = int16_t(playing);
+    if (p.write_motion(m)) sync_motion(take.track, take.pattern);
+}
+
 // Flex Beat.
 void Context::flex_pad(unsigned pad) {
     send({Type::FlexBeat, 0, 0, 0, int16_t(pad % flex_pads)});
     ui.flex_chosen = uint8_t(pad % flex_pads);
+    if (!stock_flex_beat()) record_flex(pad % flex_pads);
     if (stock_flex_beat()) { project.flex.pad = uint8_t(pad % flex_pads + 1); return; } // as the stock app: no notice
     if (pad && !host.playing()) notice(ui::Icon::Play, "Play first"); // Flex Beat plays with the sequencer
 }
@@ -305,6 +335,7 @@ void Context::set_flex(unsigned what, int value) {
     default: return;
     }
     send({Type::FlexBeat, 0, 0, uint16_t(what), int16_t(value)});
+    if (what == 2 && !stock_flex_beat()) record_motion(int(motion_flex_mix), value);
     dirty = true;
 }
 

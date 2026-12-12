@@ -151,6 +151,7 @@ public:
     void erase_punches();
     void erase_kept_punch(unsigned pad); // Erase + pad: that pad's punch out of the pattern wherever it is kept (one undo)
     uint8_t punch_target_now() const;
+    void record_flex(unsigned pad);                         // Seq Record: Flex Beat's pad on Motion
     void flex_pad(unsigned pad);                            // Flex Beat: pad 1 Empty, 2-16 its effects
     void set_flex(unsigned what, int value);                // as Command::FlexBeat's index: 1 mode, 2 mix, 3 quantize
     void change_setting(unsigned row, int way);             // one step along a Settings row, kept on the card
@@ -363,6 +364,10 @@ public:
     void live_erase_release(unsigned pad);
     void live_erase_tick(); // each frame: the notes passed since the last one
     void live_erase_end();
+    // Flex Beat on Motion: a pad picked in Loop with Seq Record on, until the pattern comes round (flex_take_tick()).
+    struct FlexTake { bool on = false; uint8_t track = 0, pattern = 0; int at = 0; };
+    FlexTake flex_take;
+    void flex_take_tick(); // each frame: an effect still looping as the pattern comes round gets a point on its start
     void copy_pad(unsigned from_track, unsigned from, unsigned to); // Shift + Erase, pad, pad: sound and effects, onto the selected track
     void restore_pattern(unsigned track, unsigned pattern, const Pattern& value);
     void restore_pad(unsigned track, unsigned kit, const PadState& value);

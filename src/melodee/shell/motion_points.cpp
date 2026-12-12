@@ -15,6 +15,9 @@ namespace {
 constexpr uint32_t move_gesture = 0x40710000u;  // Shift + wheel's moves, one undo while they go on
 constexpr uint32_t value_gesture = 0x40720000u; // a control's turns of a point's value (^ its card's key)
 
+// A lane of picks, not of a value that moves: its points hold, no lines between.
+bool lane_holds(unsigned param) { return param == motion_pad_mute || param == motion_flex; }
+
 int hand_lane(Context& c) { return motion_hand_lane(c.project, c.ui, c.pattern()); }
 
 // The lane's own points (locks aside) strictly between `from` and `to`, the nearest to `from`; -1 for none.
@@ -127,8 +130,8 @@ void motion_point_push(Context& c) {
     unsigned lp = lane_param(lane), lk = lane_pad(lane) % sampler_pads;
     uint32_t at = motion_cursor(c.ui, c.pattern());
     if (const auto* here = motion_point_here(c)) { // Push on a point: a line to the next, or hold
-        bool ramp = !here->ramp && lp != motion_pad_mute;
-        if (ramp == here->ramp) { c.notice(ui::Icon::Ban, "MUTE points hold"); return; }
+        bool ramp = !here->ramp && !lane_holds(lp);
+        if (ramp == here->ramp) { c.notice(ui::Icon::Ban, lp == motion_flex ? "FLEX points hold" : "MUTE points hold"); return; }
         if (!ramp && here->tick >= c.pattern().length) { c.notice(ui::Icon::Ban, "End cannot hold"); return; } // the end's point is a line: held there, it would hide
         bool kept = false;
         c.edit_pattern(c.ui.track, c.track().pattern, ramp ? "Motion point: line" : "Motion point: hold", [&] {
@@ -146,8 +149,8 @@ void motion_point_push(Context& c) {
     MotionPoint m; // a new point at the value the lane has there
     m.tick = at; m.param = uint8_t(lp); m.pad = uint8_t(lk);
     m.value = int16_t(c.pattern().lane_value(at, lp, lk, motion_param(c.track(), lane, &c.project).value));
-    m.ramp = lp != motion_pad_mute; // a mute is on or off: it holds
-    if (!m.ramp && at >= c.pattern().length) { c.notice(ui::Icon::Ban, "End cannot hold"); return; } // only a line sits on the end, a MUTE point holds
+    m.ramp = !lane_holds(lp); // a mute is on or off, a Flex Beat pad picked: it holds
+    if (!m.ramp && at >= c.pattern().length) { c.notice(ui::Icon::Ban, "End cannot hold"); return; } // only a line sits on the end, a MUTE or FLEX BEAT point holds
     bool kept = false, full = false;
     c.edit_pattern(c.ui.track, c.track().pattern, "Add motion point", [&] {
         if (!c.pattern().write_motion(m)) { full = true; return; }

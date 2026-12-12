@@ -572,6 +572,16 @@ on or off, with no steps between. Each pass of the pattern starts with the
 mutes as you set them, and **STOP** puts them back. The lane shows on
 Motion as **A05 MUTE**; turn its knob to mute or unmute the pad there.
 
+Flex Beat is recorded too. With **SEQ RECORD** on, press a pad on Flex Beat
+(**SHIFT** + **PAD FX**): the effect goes on the selected track's **FLEX
+BEAT** lane, and **K3** on its **FLEX MIX** lane. Each pass of the pattern
+starts with Flex Beat on Empty and the mix as you set it, and **STOP** puts
+both back. With Loop on, an effect still playing as the pattern comes round
+gets a point at the start, so it plays on. A One Shot plays to the end of its
+bar. Both lanes change the master, so use them on one track at a time: when
+two tracks have them, the latest point counts. A pad you press by hand plays
+until the lane's next point.
+
 ![Motion](../images/screens/motion.png)
 
 You can also draw Motion by hand, as points joined by straight lines,
@@ -589,7 +599,7 @@ first favourite.
 |---|---|
 | Encoder | Moves the cursor one step of Q at a time. It stops on each point of the lane on the way, and goes as far as the end of the pattern: a point there is the value the lane reaches as the pattern comes round. |
 | **PUSH** | Adds a point at the cursor, at the value the lane has there. The lane goes in a straight line from it to the next point. Before the first point the lane holds the first point's value, after the last point the last one's. |
-| **PUSH** on a point | Switches it between a line to the next point and a step that holds (recorded points hold). Points on a **MUTE** lane always hold. |
+| **PUSH** on a point | Switches it between a line to the next point and a step that holds (recorded points hold). Points on a **MUTE** or **FLEX BEAT** lane always hold. |
 | **K1**–**K3** | With **SEQ RECORD** off: sets the value of the point under the cursor. The card shows the point's value. The fader does the same when it follows that knob. |
 | **SHIFT** + encoder | Moves the point under the cursor along the pattern. |
 | **ERASE** | Erases the point under the cursor. |

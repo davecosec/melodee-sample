@@ -182,6 +182,15 @@ const ParamInfo pad_mute_info {"MUTE", 0, 1, 0, Format::Switch}; // issue 32: a 
 const ParamInfo cc_info {"CC", 0, 127, 0, Format::Number};          // issue 66: a kit's controller lane
 const ParamInfo pressure_info {"PRESSURE", 0, 127, 0, Format::Number}; // a held key's pressure, as Seq Record took it
 
+// Flex Beat's lanes: the pad by its effect's name, and the mix.
+const std::array<const char*, flex_pads> flex_names = [] {
+    std::array<const char*, flex_pads> names {};
+    for (unsigned n = 0; n < flex_pads; ++n) names[n] = flex_beat(n).name;
+    return names;
+}();
+const ParamInfo flex_info {"FLEX BEAT", 0, int16_t(flex_pads - 1), 0, Format::Choice, flex_names.data()};
+const ParamInfo flex_mix_info {"FLEX MIX", 0, 100, 100, Format::Percent};
+
 // Roadmap P4: the mix's lanes as Motion shows them.
 const ParamInfo level_info {"LEVEL", 0, 127, 100, Format::Level};
 const ParamInfo pan_info {"PAN", -50, 50, 0, Format::Number};
@@ -208,6 +217,8 @@ MotionParam motion_param(const Track& track, int lane, const Project* project) {
     int param = int(lane_param(lane));
     if (is_strip_lane(unsigned(param))) // the mixer: the track's strip
         return {&strip_infos[unsigned(param) - motion_strip_base], strip_get(track.strip, strip_lane_part(unsigned(param)))};
+    if (unsigned(param) == motion_flex) return {&flex_info, 0}; // Empty until a point
+    if (unsigned(param) == motion_flex_mix) return {&flex_mix_info, project ? int(project->flex.mix) : 100};
     if (unsigned(param) == motion_wheel) return {&wheel_info, track.wheel};
     if (unsigned(param) == motion_bend) return track.engine == EngineKind::Plugin || track.sampled() ? MotionParam {&bend_info, track.bend} : MotionParam {};
     if (unsigned(param) == motion_cc) return track.sampled() ? MotionParam {&cc_info, 0} : MotionParam {}; // issue 66
@@ -282,6 +293,8 @@ std::string lane_name(const Track& track, int lane, const Project* project) {
 
 Binding lane_binding(const Track& track, unsigned t, int lane, const Project* project, bool any_pad) {
     int param = int(lane_param(lane));
+    if (unsigned(param) == motion_flex) return {}; // picked on Flex Beat's pads, no card of its own
+    if (unsigned(param) == motion_flex_mix) return {Kind::FlexMix, 0, 0, 100, project ? int(project->flex.mix) : 100};
     if (unsigned(param) == motion_wheel) return {Kind::ModWheel, 0, 0, 127, track.wheel};
     if (unsigned(param) == motion_bend) return track.engine == EngineKind::Plugin || track.sampled() ? Binding {Kind::PitchBend, 0, -64, 63, track.bend} : Binding {};
     if (unsigned(param) == motion_cc) return {}; // issue 66: recorded from MIDI in, no card of its own
@@ -402,6 +415,7 @@ int turned_lane(const Project& project, unsigned t, const Binding& b) {
     switch (b.kind) {
     case Kind::MotionLane: return int(b.id); // Motion's card: its lane
     case Kind::PadMute: return motion_lane(motion_pad_mute, unsigned(b.id) % sampler_pads); // a pad's MUTE card: its pad's lane
+    case Kind::FlexMix: return int(motion_flex_mix);
     case Kind::Level: return int(motion_level);
     case Kind::Pan: return int(motion_pan);
     case Kind::Send: return int(motion_send(unsigned(b.id)));

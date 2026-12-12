@@ -416,6 +416,11 @@ pattern is in: a row for each punch, where it sounds.
 2–16 are 15 time effects on the master. **K1** One Shot or Loop, **K3** mix,
 **B3** quantize.
 
+With **SEQ RECORD** on and the sequence playing, the pads you press and the
+mix are recorded as Motion in the selected track's pattern, on the lanes
+**FLEX BEAT** and **FLEX MIX**. One Shot, Loop and quantize are not recorded.
+See [Motion](sequencing.md).
+
 ![Flex Beat](../images/screens/flexbeat.png)
 
 ## Compressor
