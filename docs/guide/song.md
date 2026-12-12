@@ -47,14 +47,16 @@ it stops them.
 **Tempo lane**: **SHIFT** + **K1** (**BAR TEMPO**) sets the tempo from the
 cursor's bar. Turn it below 30 (**Off**) to remove that point. **SHIFT** +
 **K2** (**SHAPE**) makes the change a **Step** at its bar or a **Ramp**
-from the point before. Before the first point, the project's tempo plays.
+from the point before. Before the first point, the project's tempo plays:
+pressing a sequence that has its own tempo changes it.
 With points, the lane shows over the tracks with the tempo at the cursor.
 
 ![The tempo lane](../images/screens/songtempo.png)
 
 ## Insert a sequence
 
-Put a whole sequence into the song, on every track at once:
+Put a whole sequence into the song, on every track at once. This needs
+Settings > **SEQ** > **Sequences** on **On**.
 
 1. On [Sequences](sequencing.md#sequences-page), press the sequence's pad.
 2. Hold the encoder to open the Menu and push **INSERT INTO SONG**. Song
@@ -81,6 +83,10 @@ Put a whole sequence into the song, on every track at once:
   twice in a row, it gets one marker.
 - The sequence's own tempo goes into the tempo lane. What comes after keeps
   the tempo it had.
+- A sequence without a tempo plays on at the song's tempo. Placed where the
+  song has no tempo point yet, it keeps the tempo you hear when you press its
+  pad, if another sequence has a tempo of its own.
+- The loop range moves on with the bars it is on.
 - Each placing is one undo step. With no room left (256 clips or 999 bars)
   nothing changes and the screen says **Song full**.
 
