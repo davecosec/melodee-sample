@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 // MOD and MACRO (roadmap P4): the project's modulators and macros
 // (model/modulators.h), the second and third page of Seq's B3 after MOTION.
-// The SEQUENCE hub's row stays: B1 SEQUENCES, B2 ROLL, and B3, lit, steps on
+// The SEQ hub's row stays: B1 SCENES, B2 ROLL, and B3, lit, steps on
 // MOTION, MOD, MACRO and round again (its dots count them). Shift + B3 ADD
 // puts the lane last turned anywhere (a pot on Stage, Edit, a chain, Tracks'
 // strip) on the one in hand. Modulators: K1 which (1-8), K2 its rate (a follower's rise), K3
@@ -169,7 +169,7 @@ void soft(Context& c, int key) {
         c.open(PageId::Motion);
         return;
     }
-    seq_hub_soft(c, key); // SEQUENCES, ROLL
+    seq_hub_soft(c, key); // SCENES, ROLL
 }
 
 void nudge(Context& c, int way) { // the modulator or macro in hand

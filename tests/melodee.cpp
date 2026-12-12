@@ -1495,15 +1495,15 @@ void button_remap() {
         UiState j; j.track = 0;
         auto job = [&] { return std::string(pad_job(*project, j)); };
         j.page = PageId::Stage; CHECK(job().empty());
-        j.page = PageId::Scenes; CHECK(job() == "SEQUENCES");
+        j.page = PageId::Scenes; CHECK(job() == "SCENES");
         j.page = PageId::StepEdit; CHECK(job().empty()); j.set_step_pads(true); CHECK(job() == "STEPS"); j.set_step_pads(false);
-        j.page = PageId::Roll; j.seq_held = true; CHECK(job() == "PATTERNS"); // Seq held: the track's patterns
-        j.shift = true; CHECK(job() == "PATTERNS");                           // Sequences Off: Shift too
-        j.settings.sequences = true; CHECK(job() == "SEQUENCES");             // On, + Shift: the sequences, every track
-        j.erase = true; CHECK(job() == "PATTERNS"); j.erase = false;          // Erase + pad clears the track's pattern
-        j.seq_print = true; CHECK(job() == "PATTERNS"); j.seq_print = false;  // freezing: the track's patterns
-        j.page = PageId::Patterns; CHECK(job() == "SEQUENCES"); j.shift = false; // on Patterns too
-        CHECK(job() == "PATTERNS");
+        j.page = PageId::Roll; j.seq_held = true; CHECK(job() == "CLIPS"); // Seq held: the track's patterns
+        j.shift = true; CHECK(job() == "CLIPS");                           // Sequences Off: Shift too
+        j.settings.sequences = true; CHECK(job() == "SCENES");             // On, + Shift: the sequences, every track
+        j.erase = true; CHECK(job() == "CLIPS"); j.erase = false;          // Erase + pad clears the track's pattern
+        j.seq_print = true; CHECK(job() == "CLIPS"); j.seq_print = false;  // freezing: the track's patterns
+        j.page = PageId::Patterns; CHECK(job() == "SCENES"); j.shift = false; // on Patterns too
+        CHECK(job() == "CLIPS");
         j.page = PageId::Roll;
         j.pad_bank = true; CHECK(job() == "TRACKS"); // Pad Bank held wins
         j.menu = menu_go_view; CHECK(job().empty()); // a sheet draws its own pads
@@ -1534,11 +1534,11 @@ void button_remap() {
         q.seq_held = false; q.settings.seq_pads_sequences = false;
         {
             Settings fresh;
-            CHECK(!fresh.seq_pads_sequences && fresh.value_text(Settings::SeqPads) == "Patterns" &&
+            CHECK(!fresh.seq_pads_sequences && fresh.value_text(Settings::SeqPads) == "Clips" &&
                   std::string(Settings::row_name(Settings::SeqPads)) == "Seq + pad");
             Settings swapped = fresh;
             swapped.step(Settings::SeqPads, 1);
-            CHECK(swapped.seq_pads_sequences && swapped.value_text(Settings::SeqPads) == "Sequences");
+            CHECK(swapped.seq_pads_sequences && swapped.value_text(Settings::SeqPads) == "Scenes");
             Settings back; back.read(swapped.text());
             CHECK(back.seq_pads_sequences);
             Settings old; old.read("note_mutes=1\n"); // a file from before the row: Patterns
@@ -2101,7 +2101,7 @@ void button_remap() {
         CHECK(encoder_tick(e, 2000 + menu_hold_ms) && !encoder_tick(e, 9000)); // held: the MENU, once
         CHECK(!encoder_release(e) && !encoder_release(e)); // its release is no tap
         CHECK(menu_tile_of(PageId::Mixer) == 8 && menu_tile_of(PageId::Scenes) == 4 && menu_tile_of(PageId::Master) == 10 && menu_tile_of(PageId::Edit) == 0);
-        CHECK(menu_tile_of(PageId::Patterns) == 4 && menu_places()[4].page == PageId::Scenes && std::string(menu_places()[4].name) == "SEQUENCE"); // Seq's home
+        CHECK(menu_tile_of(PageId::Patterns) == 4 && menu_places()[4].page == PageId::Scenes && std::string(menu_places()[4].name) == "SCENES"); // Seq's home
         CHECK(menu_tile_turn(12, 1) == 13 && menu_tile_turn(15, 1) == 8 && menu_tile_turn(8, -1) == 15); // across a row, then the row below
         CHECK(menu_tile_turn(12, -1) == 12 && menu_tile_turn(3, 1) == 3 && menu_tile_turn(12, 15) == 3); // clamped at both ends
         std::array<MenuItem, menu_here_max> items {};
@@ -2431,7 +2431,7 @@ void button_remap() {
     // Settings > SEQ > Launch (shell/launch_at.cpp): Pattern end, the stock app's, unless the file says Next bar.
     {
         Settings fresh;
-        CHECK(fresh.launch_at_end && fresh.value_text(Settings::Launch) == "Pattern end" && fresh.choice(Settings::Launch) == 1 &&
+        CHECK(fresh.launch_at_end && fresh.value_text(Settings::Launch) == "Clip end" && fresh.choice(Settings::Launch) == 1 &&
               std::string(Settings::row_name(Settings::Launch)) == "Launch" && fresh.choices(Settings::Launch) == 2);
         Settings next = fresh;
         next.step(Settings::Launch, 1);
@@ -5277,7 +5277,7 @@ void midi_and_sync() {
         CHECK(midi_row_value(set, track, ProgramChangeRow) == "Off" && std::string(midi_row_name(ResetRow)) == "Reset factory settings");
         // Receive program change: Off, Sequence, Plug-in, round; K1's list the same three.
         CHECK(midi_row_choices(ProgramChangeRow) == 3);
-        midi_row_step(set, track, ProgramChangeRow, 1); CHECK(midi_row_value(set, track, ProgramChangeRow) == "Sequence");
+        midi_row_step(set, track, ProgramChangeRow, 1); CHECK(midi_row_value(set, track, ProgramChangeRow) == "Scene");
         midi_row_step(set, track, ProgramChangeRow, 1); CHECK(midi_row_value(set, track, ProgramChangeRow) == "Plug-in");
         CHECK(midi_row_choice(set, track, ProgramChangeRow) == 2);
         midi_row_step(set, track, ProgramChangeRow, 1); CHECK(set.midi.program_change == program_off);
@@ -13986,12 +13986,12 @@ void controls_audit() {
     CHECK(controls_breaks(row(PageId::Stage, {"TRIM", "TUNE", "SENDS"}, {"SEND A", "BUS", "RETURN"})).empty());
     auto sends = controls_breaks(row(PageId::Stage, {"", "", ""}, {"BUS", "SEND A", "RETURN"}));
     CHECK(sends.size() == 1 && sends[0] == "sends: BUS / SEND A / RETURN");
-    CHECK(controls_breaks(row(PageId::Motion, {"SEQUENCES", "ROLL", "MOTION"}, {"RETURN", "SEND A", ""})).empty()); // lanes
+    CHECK(controls_breaks(row(PageId::Motion, {"SCENES", "ROLL", "MOTION"}, {"RETURN", "SEND A", ""})).empty()); // lanes
     CHECK(controls_breaks(row(PageId::Stage, {"", "", ""}, {"SENDING", "BUS", ""})).empty()); // SysEx going out, not a send
 
-    CHECK(controls_breaks(row(PageId::Roll, {"SEQUENCES", "ROLL", ""})).empty()); // Basic: no MOTION
-    CHECK(controls_breaks(row(PageId::Patterns, {"PATTERNS", "ROLL", "MOTION"})).empty());
-    CHECK(controls_breaks(row(PageId::ModPage, {"SEQUENCES", "ROLL", "MACRO"})).empty());
+    CHECK(controls_breaks(row(PageId::Roll, {"SCENES", "ROLL", ""})).empty()); // Basic: no MOTION
+    CHECK(controls_breaks(row(PageId::Patterns, {"CLIPS", "ROLL", "MOTION"})).empty());
+    CHECK(controls_breaks(row(PageId::ModPage, {"SCENES", "ROLL", "MACRO"})).empty());
     auto mod = controls_breaks(row(PageId::ModPage, {"MOD", "MACRO", "ADD"}));
     CHECK(mod.size() == 1 && mod[0] == "seq: MOD / MACRO / ADD");
     CHECK(controls_breaks(row(PageId::Rack, {"MIXER", "", "FX"})).empty());
@@ -14057,7 +14057,7 @@ void controls_audit() {
     auto ratio = controls_breaks(row(PageId::Rack, {"MIXER", "", "FX"}, {"RATIO", "THRESH", "MAKEUP"}));
     CHECK(ratio.size() == 1 && ratio[0] == "knob: RATIO on K1");
     CHECK(controls_breaks(row(PageId::Stage, {"", "", ""}, {"CUTOFF", "RESO", "TYPE"})).empty());
-    CHECK(controls_breaks(row(PageId::Motion, {"SEQUENCES", "ROLL", "MOTION"}, {"RESO", "CUTOFF", ""})).empty()); // lanes
+    CHECK(controls_breaks(row(PageId::Motion, {"SCENES", "ROLL", "MOTION"}, {"RESO", "CUTOFF", ""})).empty()); // lanes
     CHECK(controls_breaks(row(PageId::Stage, {"", "", ""}, {"TYPE", "CUTOFF", "RESO"})).size() == 1);
     CHECK(controls_breaks(row(PageId::Stage, {"", "", ""}, {"TYPE", "VOICING", "INVERT"})).empty()); // a chord's TYPE
     auto preview = controls_breaks(row(PageId::Samples, {"BACK", "CARD", "PREVIEW"}));
@@ -14945,10 +14945,10 @@ void song_parts() {
     project->tracks[9].in_scene[2] = scene_value(0); // an unused track
     pattern(9, 0, 7 * bar);
     auto s = sequence_section(*project, *bank, 2);
-    CHECK(s.bars == 3 && s.lanes == song_all_lanes && s.name == "SEQ 3" && s.clips.size() == 2);
+    CHECK(s.bars == 3 && s.lanes == song_all_lanes && s.name == "SCENE 3" && s.clips.size() == 2);
     CHECK(s.clips[0].track == 0 && s.clips[0].pattern == 2 && s.clips[0].bar == 0 && s.clips[0].bars == 3 && !s.clips[0].muted);
     CHECK(s.clips[1].track == 1 && s.clips[1].pattern == 4 && s.clips[1].bar == 0 && s.clips[1].bars == 3 && s.clips[1].muted);
-    CHECK(s.markers.size() == 1 && s.markers[0].bar == 0 && std::string(s.markers[0].name) == "SEQ 3" && s.tempo.empty());
+    CHECK(s.markers.size() == 1 && s.markers[0].bar == 0 && std::string(s.markers[0].name) == "SCENE 3" && s.tempo.empty());
     CHECK(sequence_section(*project, *bank, 9).empty());
     project->tracks[3].in_scene[9] = scene_value(6); // an empty pattern alone: no notes
     CHECK(sequence_section(*project, *bank, 9).empty());
@@ -14968,7 +14968,7 @@ void song_parts() {
     project->scenes[3].set_name("VERSE");
     project->scenes[3].tempo = 1400;
     const auto verse = sequence_section(*project, *bank, 3);
-    CHECK(sequence_name(*project, 3) == "VERSE" && sequence_name(*project, 2) == "SEQ 3" && verse.name == "VERSE" && verse.bars == 4);
+    CHECK(sequence_name(*project, 3) == "VERSE" && sequence_name(*project, 2) == "SCENE 3" && verse.name == "VERSE" && verse.bars == 4);
     CHECK(verse.tempo.size() == 1 && (verse.tempo[0] == TempoPoint {0, 1400, false}));
     {   // In an empty song, then again at its end: one marker, one tempo point.
         Song song;
@@ -15294,8 +15294,8 @@ void song_steps_mpc() {
         const auto& twice = song.clips[size_t(song.clip_at(1, 12))]; // two repeats: one clip of 16 bars
         CHECK(twice.pattern == 2 && twice.bar == 12 && twice.bars == 16 && song.clip_at(0, 12) < 0 && song.clip_at(1, 27) >= 0);
         CHECK(song.clip_at(0, 28) >= 0 && song.clip_at(1, 35) >= 0 && song.clip_at(1, 36) < 0);
-        CHECK(song.marker_count == 4 && !std::strcmp(song.markers[0].name, "SEQ 1") && song.markers[1].bar == 4);
-        CHECK(!std::strcmp(song.markers[1].name, "Verse") && !std::strcmp(song.markers[2].name, "SEQ 3") && song.markers[3].bar == 28);
+        CHECK(song.marker_count == 4 && !std::strcmp(song.markers[0].name, "SCENE 1") && song.markers[1].bar == 4);
+        CHECK(!std::strcmp(song.markers[1].name, "Verse") && !std::strcmp(song.markers[2].name, "SCENE 3") && song.markers[3].bar == 28);
         CHECK(song.tempo.count == 3 && song.tempo.points[0].bar == 0 && song.tempo.points[0].tempo == 900);
         CHECK(song.tempo.points[1].bar == 12 && song.tempo.points[1].tempo == 960 && !song.tempo.points[1].ramp);
         CHECK(song.tempo.points[2].bar == 28 && song.tempo.points[2].tempo == 900);
@@ -15367,7 +15367,7 @@ void jam_capture() {
         CHECK(song.clips[size_t(song.clip_at(0, 8))].muted && song.clips[size_t(song.clip_at(0, 8))].bars == 1);
         CHECK(song.clip_at(1, 4) >= 0 && song.clip_at(1, 6) < 0 && song.clips[size_t(song.clip_at(1, 7))].bars == 2);
         CHECK(song.clip_at(2, 4) < 0 && song.clip_at(2, 8) < 0); // an empty pattern: no clip
-        CHECK(song.marker_count == 2 && song.markers[0].bar == 4 && !std::strcmp(song.markers[0].name, "SEQ 1"));
+        CHECK(song.marker_count == 2 && song.markers[0].bar == 4 && !std::strcmp(song.markers[0].name, "SCENE 1"));
         CHECK(song.markers[1].bar == 6 && !std::strcmp(song.markers[1].name, "Drop"));
         CHECK(song.tempo.count == 1 && song.tempo.points[0].bar == 6 && song.tempo.points[0].tempo == 1400);
         // Taken again: after it, the tempo stepping back first.
@@ -15820,7 +15820,7 @@ void stock_sequencer_cards() {
 // are gone from the text kept, so the stock profile and Purist read plain words.
 void notice_form() {
     CHECK(notice_words("B01 \xc2\xb7 3 cuts") == 3 && notice_words("A06-A16 down one") == 3);
-    CHECK(notice_words("Sequences off") == 2 && notice_words("128 max") == 2 && notice_words("") == 0);
+    CHECK(notice_words("Scenes off") == 2 && notice_words("128 max") == 2 && notice_words("") == 0);
     CHECK(notice_words("Octave +1") == 2 && notice_words("+ \xe2\x88\x92 / \xe2\x86\x92") == 0); // + minus / arrow
     CHECK(notice_words("T1 off in SEQ 2") == 5);
     CHECK(notice_words(notice_name("Break 5 long") + " deleted") == 2);

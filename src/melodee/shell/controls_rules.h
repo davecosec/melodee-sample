@@ -15,7 +15,7 @@
 //   back:  BACK (or a key drawn with the Back icon) is B1 only.
 //   sends: the cards go SEND, BUS, RETURN from K1 (a kit's KIT SEND counts as SEND); not on Motion, whose cards
 //          are the lanes it holds, in lane order.
-//   seq:   a page of the SEQ hub keeps its row: B1 SEQUENCES or PATTERNS, B2 ROLL, B3 MOTION, MOD, MACRO or none.
+//   seq:   a page of the SEQ hub keeps its row: B1 SCENES or CLIPS, B2 ROLL, B3 MOTION, MOD, MACRO or none.
 //   mix:   a page of the MIX hub keeps its row: B1 MIXER, B2 empty, B3 FX. Loop and submix chains have their own row.
 //   repeat: Note Repeat latched (on, NOTE REPEAT not held) draws its rates (1/8, 1/16 ...) on B1-B3 only where the
 //          pads write notes (shell/note_repeat.h repeat_latched_page); elsewhere B1 keeps BACK or the hub's key.
@@ -105,7 +105,7 @@ inline std::vector<std::string> controls_breaks(const ControlsRow& row) {
         for (unsigned k = 0; k < 3; ++k)
             if (row.keys[k].rfind("1/", 0) == 0) { out.push_back("repeat: " + row.keys[k] + " on B" + std::to_string(k + 1)); break; }
     if (!row.overlay && !rates && row.keys_drawn && controls_seq_hub(row.page)
-        && !(is(row.keys[0], {"SEQUENCES", "PATTERNS"}) && row.keys[1] == "ROLL" && is(row.keys[2], {"MOTION", "MOD", "MACRO", ""})))
+        && !(is(row.keys[0], {"SCENES", "CLIPS"}) && row.keys[1] == "ROLL" && is(row.keys[2], {"MOTION", "MOD", "MACRO", ""})))
         out.push_back("seq: " + row.keys[0] + " / " + row.keys[1] + " / " + row.keys[2]);
     if (!row.overlay && !rates && row.keys_drawn && !row.loop_chain && controls_mix_hub(row.page)
         && !(row.keys[0] == "MIXER" && row.keys[1].empty() && row.keys[2] == "FX"))

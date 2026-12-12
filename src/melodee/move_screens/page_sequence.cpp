@@ -8,6 +8,7 @@
 #include "melodee/shell/session_grid.h"
 #include "melodee/shell/spare_bar.h"
 #include "melodee/shell/step_edit.h"
+#include "melodee/shell/pattern_name.h"
 #include <algorithm>
 
 namespace melodee::move_screens {
@@ -64,8 +65,8 @@ void step_row(Screen& s, const Snapshot& snap, int x, int y, int w, int h, unsig
 // picked (queued while another plays) framed; the selected track's row marked on the left.
 void draw_session(Screen& s, const Snapshot& snap) {
     const unsigned first = snap.ui.session_page * session_columns;
-    rail(s, "PATT", number(snap.ui.track % track_count + 1), number(int(first) + 1) + "-" + number(int(first + session_columns)));
-    if (knob_view(s, snap, "PATT")) return;
+    rail(s, "CLIP", number(snap.ui.track % track_count + 1), number(int(first) + 1) + "-" + number(int(first + session_columns)));
+    if (knob_view(s, snap, "CLIP")) return;
     constexpr int row_h = 13, cell = 11, label_w = 12;
     for (unsigned row = 0; row < session_rows; ++row) {
         const unsigned t = session_track(snap.ui, row);
@@ -91,8 +92,8 @@ void draw_session(Screen& s, const Snapshot& snap) {
         }
     }
     const auto& t = snap.track();
-    const std::string state = t.off ? "OFF" : snap.playing ? "P" + number(snap.playing_patterns[snap.ui.track % track_count] % pattern_count + 1) : "";
-    detail(s, number(snap.ui.track % track_count + 1) + " " + track_name(snap, snap.ui.track), state.empty() ? "P" + number(t.pattern % pattern_count + 1) : state);
+    const std::string state = t.off ? "OFF" : snap.playing ? pattern_name(unsigned(snap.playing_patterns[snap.ui.track % track_count])) : "";
+    detail(s, number(snap.ui.track % track_count + 1) + " " + track_name(snap, snap.ui.track), state.empty() ? pattern_name(unsigned(t.pattern)) : state);
 }
 
 // Loop Mode: the pattern's bars of sixteen steps, the one on the step buttons framed, each a strip of its notes.
@@ -101,7 +102,7 @@ void draw_loop(Screen& s, const Snapshot& snap) {
     const unsigned span = bar_ticks16(p), bars = bars_of(p.length, span), shown = snap.ui.loop_bar % std::max(1u, bars);
     rail(s, "LOOP", number(int(bars)), "BARS");
     if (knob_view(s, snap, "LOOP")) return;
-    title(s, "Pattern " + number(snap.track().pattern % pattern_count + 1), "BAR " + number(int(shown) + 1));
+    title(s, "Clip " + pattern_name(snap.track().pattern), "BAR " + number(int(shown) + 1));
     // Up to sixteen bars, as the steps hold them: two rows of eight.
     const int bw = 12, bh = 10;
     for (unsigned b = 0; b < std::min(bars, 16u); ++b) {
@@ -130,7 +131,7 @@ void draw_held_step(Screen& s, const Snapshot& snap) {
     title(s, notes.empty() ? "Empty step" : notes, count > 1 ? number(int(count)) + " NOTES" : "");
     step_row(s, snap, body_x + 2, 11, 96, 7, step / 16, int(step % 16));
     cells(s, body_x, 20, body_w, 34, knob_cells(snap));
-    detail(s, track_name(snap, snap.ui.track), "P" + number(snap.track().pattern % pattern_count + 1));
+    detail(s, track_name(snap, snap.ui.track), pattern_name(unsigned(snap.track().pattern)));
 }
 
 // Step Edit: the caret's bar as its steps, the caret framed, and the cards (what a pad writes, or the step's).
@@ -144,7 +145,7 @@ void draw_step_edit(Screen& s, const Snapshot& snap) {
     title(s, notes.empty() ? "Rest" : notes, snap.ui.step_pads() ? "STEPS" : "PLAY");
     step_row(s, snap, body_x + 2, 11, 96, 7, caret / 16, int(caret % 16));
     cells(s, body_x, 20, body_w, 34, knob_cells(snap));
-    detail(s, track_name(snap, snap.ui.track), "P" + number(snap.track().pattern % pattern_count + 1));
+    detail(s, track_name(snap, snap.ui.track), pattern_name(unsigned(snap.track().pattern)));
 }
 
 } // namespace melodee::move_screens

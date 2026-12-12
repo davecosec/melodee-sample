@@ -82,7 +82,7 @@ unsigned hints(const Snapshot& s, const View& v, const SoftRow& row, const std::
                                                       : juce::String::fromUTF8("+ \xe2\x88\x92"));
         add(out, n, "A", 0, steps_page ? "Copy step" : "Copy");
         add(out, n, "B", 0, steps_page ? "Clear step" : "Erase");
-        add(out, n, "L2 R2", 0, "Pattern");
+        add(out, n, "L2 R2", 0, "Clip");
         add(out, n, "F1", 0, "Continue");
         add(out, n, "F2", 0, "Sample rec");
         add(out, n, "MENU", 0, "Tempo");

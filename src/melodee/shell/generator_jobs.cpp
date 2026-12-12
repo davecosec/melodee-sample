@@ -28,7 +28,7 @@ void Context::set_euclid(Binding::Kind kind, int value) {
     else return;
     hits = std::min(hits, steps); rotate %= steps;
     if (now && now->hits == hits && now->steps == steps && now->rotate == rotate) return;
-    if (!lay_euclid(p, uint8_t(lane), hits, steps, rotate)) notice(ui::Icon::Pattern, "Pattern full");
+    if (!lay_euclid(p, uint8_t(lane), hits, steps, rotate)) notice(ui::Icon::Pattern, "Clip full");
     sync_pattern(ui.track, t.pattern);
     ui.held_edited = true;
 }
@@ -41,7 +41,7 @@ void Context::vary(Variation v) {
     if (pattern().empty()) { notice(ui::Icon::Ban, "Nothing to vary"); return; }
     // The next empty pattern after the one playing, round to the first (as Capture).
     const int into = next_empty_pattern(t.pattern, [&](unsigned n) { return patterns.at[ui.track][n].empty(); });
-    if (into < 0) { notice(ui::Icon::Ban, "No empty pattern"); return; }
+    if (into < 0) { notice(ui::Icon::Ban, "No empty clip"); return; }
     VaryPlace place;
     place.kit = kit; place.bar = project.bar_ticks(unsigned(into)); place.beat = project.beat_ticks(unsigned(into)); place.root = project.root;
     place.degree_count = scale_degrees(project.scale, place.degrees);

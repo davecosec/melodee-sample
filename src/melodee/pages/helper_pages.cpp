@@ -72,8 +72,8 @@ void tempo_wheel(Context& c, int delta) { c.set_tempo(int(c.tempo_now()) + delta
 
 const PageSpec tempo_page {tempo_draw, play_pad, tempo_wheel, [](Context& c) {
                                c.set_seq_tempo(!c.project.seq_tempo); // Push: per pattern or global
-                               c.notice(ui::Icon::Metro, c.project.seq_tempo ? "BPM per pattern" : "BPM global",
-                                        c.project.seq_tempo ? "BPM per pattern" : "One BPM for the project"); // the stock profile's words
+                               c.notice(ui::Icon::Metro, c.project.seq_tempo ? "BPM per clip" : "BPM global",
+                                        c.project.seq_tempo ? "BPM per clip" : "One BPM for the project"); // the stock profile's words
                            }, tempo_soft,
                            [](Context& c, int way) { c.set_tempo(int(c.tempo_now()) + way * 10); }}; // Minus / Plus: a whole BPM
 

@@ -126,7 +126,7 @@ void pad(Context& c, unsigned pad, uint8_t velocity, bool down) {
     switch (groove_pick(from, t, here, view, n, !c.patterns.at[view][n].empty())) {
     case GroovePick::Take: c.apply(b, to); c.notice(ui::Icon::Time, "Groove " + name); return; // "Groove B5", "Groove T3 B5"
     case GroovePick::Clear: c.apply(b, 0); c.notice(ui::Icon::Time, "Groove off"); return;
-    case GroovePick::Here: c.notice(ui::Icon::Ban, "Same pattern"); return; // the pattern corrected
+    case GroovePick::Here: c.notice(ui::Icon::Ban, "Same clip"); return; // the pattern corrected
     case GroovePick::Empty: c.notice(ui::Icon::Ban, name + " empty"); return;
     }
 }
@@ -154,7 +154,7 @@ void feel_on_all(Context& c) {
         c.edit_pattern(t, n, "Feel", [&] { c.patterns.at[t][n].feel = feel; c.sync_pattern(t, n); });
         ++laid;
     }
-    if (laid) c.notice(ui::Icon::Time, "Feel \xc2\xb7 " + std::to_string(laid) + (laid == 1 ? " pattern" : " patterns"));
+    if (laid) c.notice(ui::Icon::Time, "Feel \xc2\xb7 " + std::to_string(laid) + (laid == 1 ? " clip" : " clips"));
     else c.notice(ui::Icon::Ban, "Already on all"); // every pattern has this feel
 }
 

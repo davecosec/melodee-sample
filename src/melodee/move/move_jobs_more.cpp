@@ -22,6 +22,7 @@
 #include "melodee/model/scales.h"
 #include "melodee/model/scene_links.h"
 #include "runtime/app.h"
+#include "melodee/shell/pattern_name.h"
 #include <algorithm>
 #include <cstdio>
 #include <iterator>
@@ -120,7 +121,7 @@ bool MoveLayer::more_job(Job job, const Use& u, const Where& w, uint32_t now) {
             auto& p = c.pattern();
             const unsigned st = unsigned(c.ui.held_step);
             if (step_velocity(p, st, key)) clear_lane(p, st, key);
-            else if (!add_lane_note(p, st, uint8_t(key), 100)) { c.notice(ui::Icon::Pattern, "Pattern full"); return; }
+            else if (!add_lane_note(p, st, uint8_t(key), 100)) { c.notice(ui::Icon::Pattern, "Clip full"); return; }
             c.sync_pattern(c.ui.track, t.pattern);
             c.ui.held_edited = true;
         });
@@ -188,14 +189,14 @@ bool MoveLayer::more_job(Job job, const Use& u, const Where& w, uint32_t now) {
         edit(now, [&](Context& c) { // Session's cells: another track's pattern too
             const unsigned ft = session_track(c.ui, row_from_top(copy_from)), fp = session_pattern(c.ui, column_of(copy_from));
             const unsigned tt = session_track(c.ui, row_from_top(u.index)), tp = session_pattern(c.ui, column_of(u.index));
-            c.edit_pattern(tt, tp, "Copy pattern", [&] { c.copy_pattern(tt, fp, tp, int(ft)); });
+            c.edit_pattern(tt, tp, "Copy clip", [&] { c.copy_pattern(tt, fp, tp, int(ft)); });
         });
         copy_from = -1;
         return true;
     case J::DeletePattern:
         edit(now, [&](Context& c) {
             const unsigned t = session_track(c.ui, row_from_top(u.index)), p = session_pattern(c.ui, column_of(u.index));
-            c.edit_pattern(t, p, "Clear pattern", [&] { c.clear_pattern(t, p); });
+            c.edit_pattern(t, p, "Clear clip", [&] { c.clear_pattern(t, p); });
         });
         return true;
     case J::ChainPattern: // a pad held + another: the held one's pattern, then the next ones, in turn
@@ -346,7 +347,7 @@ bool MoveLayer::more_job(Job job, const Use& u, const Where& w, uint32_t now) {
             auto& sheet = c.ui.print_sheet;
             const unsigned p = (c.ui.pattern_bank / 2u * 2u * pattern_pads + logical_pad(uint8_t(u.index), pad_layout())) % pattern_count; // the bank of 32 in view
             if (sheet.printing) return;
-            if (c.patterns.at[sheet.track % track_count][p].empty()) { c.notice(ui::Icon::Ban, "Pattern " + std::to_string(p + 1) + " empty"); return; }
+            if (c.patterns.at[sheet.track % track_count][p].empty()) { c.notice(ui::Icon::Ban, "Clip " + pattern_name(p) + " empty"); return; }
             sheet.pick(p, !sheet.picked(p));
         });
         return true;

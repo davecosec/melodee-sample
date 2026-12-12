@@ -51,7 +51,7 @@ bool ask_words(const Snapshot& s, AskWords& words) {
             sheet.lines = {"Erase all events for Pad " + pad + "?", count_of(count, "note", "notes") + ". " + (count == 1 ? "Undo brings it back." : undo_line)};
         } else {
             sheet.title = key_is_pad(t, int(s.ui.ask_target)) ? "Erase pad " + pad + "?" : "Erase " + pad + " here?";
-            sheet.lines = {(count == 1 ? juce::String("Its note") : "Its " + count_of(count, "note", "notes")) + " in this pattern go" + (count == 1 ? "es." : "."),
+            sheet.lines = {(count == 1 ? juce::String("Its note") : "Its " + count_of(count, "note", "notes")) + " in this clip go" + (count == 1 ? "es." : "."),
                            count == 1 ? juce::String("Undo brings it back.") : undo_line};
         }
         sheet.chip = juce::String(pattern_name(playing));
@@ -80,7 +80,7 @@ bool ask_words(const Snapshot& s, AskWords& words) {
         if (take && notes) what += " and its audio";
         if (moves) what += " and " + count_of(moves, "motion move", "motion moves");
         const bool one = take ? !notes && !moves : notes + moves == 1;
-        sheet.title = "Clear pattern " + juce::String(pattern_cell_name(pattern)) + "?";
+        sheet.title = "Clear clip " + juce::String(pattern_cell_name(pattern)) + "?";
         sheet.lines = {what + " of track " + juce::String(track + 1) + (one ? " goes." : " go."),
                        one ? juce::String("Undo brings it back.") : undo_line};
         sheet.chip = juce::String(pattern_name(pattern));
@@ -94,8 +94,8 @@ bool ask_words(const Snapshot& s, AskWords& words) {
         unsigned which = unsigned(s.ui.ask_target) % track_count, filled = 0;
         const auto& target = s.project.tracks[which];
         for (const auto& sketch : s.sketches[which]) filled += sketch.count + sketch.moves > 0;
-        juce::String what = !target.used() ? juce::String("Its ") + count_of(filled, "pattern", "patterns")
-                          : juce::String(target.engine == EngineKind::Sampler ? "Its kit" : "Its sound") + (filled ? " and " + count_of(filled, "pattern", "patterns") : "");
+        juce::String what = !target.used() ? juce::String("Its ") + count_of(filled, "clip", "clips")
+                          : juce::String(target.engine == EngineKind::Sampler ? "Its kit" : "Its sound") + (filled ? " and " + count_of(filled, "clip", "clips") : "");
         bool one = target.used() ? !filled : filled == 1;
         sheet.title = "Clear track " + juce::String(which + 1) + "?";
         sheet.lines = {what + (one ? " goes." : " go."), one ? juce::String("Undo brings it back.") : undo_line};

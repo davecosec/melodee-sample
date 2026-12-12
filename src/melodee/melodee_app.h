@@ -145,7 +145,7 @@ private:
     struct RemoteMidi { bool usb = false; MidiPacket packet; };
     MidiQueue<16, RemoteMidi> remote_midi;
     MidiQueue<16, melodee::LooperAsk> remote_looper; // `melodee-looper`, parsed on arrival, done on the MIDI thread
-    // `melodee-print TRACK [PATTERNS|all] [pre|post] [loop|ring|cut]`, `status`, `cancel`; `melodee-freeze` with the
+    // `melodee-print TRACK [CLIPS|all] [pre|post] [loop|ring|cut]`, `status`, `cancel`; `melodee-freeze` with the
     // same words (freeze plan F2b; alone or `status`: what is frozen now) and `melodee-unfreeze TRACK`: parsed on
     // arrival, asked on the MIDI thread.
     MidiQueue<4, melodee::Context::PrintAsk> remote_print;

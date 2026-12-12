@@ -33,7 +33,7 @@ void draw_seq_sheet(Paint& p, const Snapshot& s) {
     soft_keys(p, {{seq_b1_key(s), "ROLL", motion_key(s)}, -1, c});
     const bool every = sequences_lit(s.ui); // the pads are sequences: every track
     Header h = header_of(s);
-    // the pads chip names it: PATTERNS, the selected track's (shell/pad_job.h)
+    // the pads chip names it: CLIPS, the selected track's (shell/pad_job.h)
     const bool printing = s.ui.seq_print; // freeze plan F2c: Seq held + Sample Record, the pads freeze or thaw
     const auto& frozen = s.freeze[t];
     h.left.push_back(printing ? chip(Icon::Snow, "PRINT", colour::ice) : bank_pill(s));
@@ -119,7 +119,7 @@ void draw_seq_sheet(Paint& p, const Snapshot& s) {
     fact(p, x, y, w, s.project.seq_tempo ? juce::String(pattern_name(s.ui.lead_pattern)) + " TEMPO" : juce::String("TEMPO"),
          tempo, s.ui.bpm_tenths ? "BPM, by 0.1" : "BPM", colour::text); // amber is for waiting
     if (!every && track.off) // off in the sequence in hand (Sequences Off: none to name)
-        fact(p, x, y + 44, w, "NOW", "OFF", sequences_on(s.ui) ? "SEQ " + juce::String(hand + 1) : juce::String(), c);
+        fact(p, x, y + 44, w, "NOW", "OFF", sequences_on(s.ui) ? "SCENE " + juce::String(hand + 1) : juce::String(), c);
     int own = -1;
     unsigned owns = every && !track.chained() ? own_patterns(s.project, s.ui, own) : 0;
     if (owns) { // a track off the sequence, on a pattern of its own (made on the Patterns page): its number and its pattern

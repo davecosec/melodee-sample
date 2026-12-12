@@ -388,7 +388,7 @@ void describe_card(const Snapshot& s, const Binding& b, ui::KnobCard& c) {
     case Kind::FollowAfter: c.label = "AFTER"; c.value = juce::String(b.value % 64 + 1); c.unit = b.value >= 64 ? (b.value == 64 ? "play" : "plays") : (b.value == 0 ? "bar" : "bars"); break;
     case Kind::FollowChance: c.label = "CHANCE"; c.value = juce::String(b.value); c.unit = "%"; break;
     case Kind::SceneColour: c.label = "COLOUR"; c.value = b.value ? juce::String(ui::track_colour_names[size_t(b.value - 1) % 16]) : juce::String("None"); break;
-    case Kind::SceneTempo: c.label = "SEQ " + juce::String(b.id + 1) + " TEMPO"; c.label_mixed = "Seq " + juce::String(b.id + 1) + " tempo"; c.value = b.value < 30 ? juce::String("None") : juce::String(b.value); c.unit = b.value < 30 ? "" : "BPM"; break;
+    case Kind::SceneTempo: c.label = "SCENE " + juce::String(b.id + 1) + " TEMPO"; c.label_mixed = "Scene " + juce::String(b.id + 1) + " tempo"; c.value = b.value < 30 ? juce::String("None") : juce::String(b.value); c.unit = b.value < 30 ? "" : "BPM"; break;
     case Kind::PatternProgram: { // the pattern in hand's own program, as PROGRAM shows one
         const auto& p = engine_info(EngineKind::Midi).params[midi_track::PatternProgram0];
         auto shown = show(p, b.value);
@@ -594,7 +594,7 @@ void describe_card(const Snapshot& s, const Binding& b, ui::KnobCard& c) {
         const int clip = s.project.song.clip_at(s.ui.track, s.ui.song_cursor);
         const unsigned now = clip >= 0 ? s.project.song.clips[size_t(clip)].pattern : s.ui.song_pattern;
         const auto list = song_pattern_list(s.ui.song_used, now);
-        c.label = "PATTERN";
+        c.label = "CLIP";
         c.value = juce::String(print_pattern_name(list[size_t(std::clamp(b.value, 0, int(list.size()) - 1))]));
         break;
     }
@@ -1032,7 +1032,7 @@ void describe_card(const Snapshot& s, const Binding& b, ui::KnobCard& c) {
         std::snprintf(text, sizeof(text), "%02d", b.value + 1);
         c.label = "TRACK"; c.value = text;
         break;
-    case Kind::TrackPattern: c.label = "PATTERN"; c.value = juce::String(pattern_name(unsigned(b.value))); break;
+    case Kind::TrackPattern: c.label = "CLIP"; c.value = juce::String(pattern_name(unsigned(b.value))); break;
     case Kind::None: break;
     }
 }
@@ -1188,7 +1188,7 @@ unsigned key_pages(const Snapshot& s, unsigned key, std::array<juce::String, 6>&
         names[0] = "MOTION"; names[1] = "MOD"; names[2] = "MACRO"; n = 3;
         at = s.ui.page == PageId::Motion ? 0 : s.ui.mod_view == 1 ? 2 : 1;
     } else if ((s.ui.page == PageId::Patterns || s.ui.page == PageId::Scenes) && key == 0 && sequences_on(s.ui)) { // Seq's B1: its two pages
-        names[0] = "SEQUENCES"; names[1] = "PATTERNS"; n = 2; at = s.ui.page == PageId::Patterns ? 1 : 0;
+        names[0] = "SCENES"; names[1] = "CLIPS"; n = 2; at = s.ui.page == PageId::Patterns ? 1 : 0;
     }
     return n > 1 ? n : 0;
 }
@@ -1216,7 +1216,7 @@ void mix_soft(Context& c, int key) {
     if (next != c.ui.page) c.open(next);
 }
 
-const char* seq_b1_key(const Snapshot& s) { return sequences_on(s.ui) ? "SEQUENCES" : "PATTERNS"; }
+const char* seq_b1_key(const Snapshot& s) { return sequences_on(s.ui) ? "SCENES" : "CLIPS"; }
 const char* motion_key(const Snapshot& s) { return motion_shown(s.ui, s.pattern) ? "MOTION" : ""; }
 
 void seq_hub_soft(Context& c, int key) {

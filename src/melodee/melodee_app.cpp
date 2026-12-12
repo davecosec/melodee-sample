@@ -461,7 +461,7 @@ std::string MelodeeApp::command(const std::string& action, const std::string& ar
                         int n = std::atoi(one.c_str());
                         if (n >= 1 && n <= int(melodee::pattern_count)) p = n - 1;
                     }
-                    if (p < 0) return "ERR " + action + ": no pattern " + one;
+                    if (p < 0) return "ERR " + action + ": no clip " + one;
                     ask.patterns[unsigned(p) / 64] |= uint64_t(1) << (unsigned(p) % 64);
                 }
             }

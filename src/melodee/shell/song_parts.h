@@ -18,7 +18,7 @@ namespace melodee {
 inline std::string sequence_name(const Project& project, unsigned n) {
     n %= pattern_count;
     const auto& scene = project.scenes[n];
-    return scene.name[0] ? std::string(scene.name) : "SEQ " + std::to_string(n + 1);
+    return scene.name[0] ? std::string(scene.name) : "SCENE " + std::to_string(n + 1);
 }
 
 // Sequence n as a section: a clip on each used track it keeps a pattern with notes for, muted where the sequence mutes

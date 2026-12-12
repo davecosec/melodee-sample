@@ -64,7 +64,7 @@ ActionList actions_for(const Project& project, const UiState& ui, const std::arr
             add(Kind::Chord, unsigned(press), name, key, danger, false, unsigned(with));
         };
         if (t.used()) {
-            chord(B::Seq, B::Stop, t.off ? "TRACK ON IN SEQ" : "TRACK OFF IN SEQ");
+            chord(B::Seq, B::Stop, t.off ? "TRACK ON IN SCENE" : "TRACK OFF IN SCENE");
             chord(B::Seq, B::SeqRecord, "NEW TAKE");
         }
         if (kit_pads) chord(B::Erase, B::SeqRecord, "ERASE THE PAD'S NOTES", "", true);
@@ -92,7 +92,7 @@ ActionList actions_for(const Project& project, const UiState& ui, const std::arr
     // The printed buttons, in the MPC's own order, left to right, then the transport and Push.
     struct Printed { B button; const char* name; const char* key; };
     static constexpr Printed printed[] {
-        {B::Sample, "SAMPLE", "MENU, STAGE"}, {B::Seq, "SEQ", "MENU, SEQUENCE"}, {B::PadFx, "PAD FX", ""},
+        {B::Sample, "SAMPLE", "MENU, STAGE"}, {B::Seq, "SEQ", "MENU, SCENES"}, {B::PadFx, "PAD FX", ""},
         {B::KnobFx, "KNOB FX", ""}, {B::NoteRepeat, "NOTE REPEAT", "LIVE, R1"}, {B::SixteenLevels, "16 LEVELS", ""},
         {B::Mute, "MUTE", "LIVE, R2"}, {B::Loop, "LOOP", ""}, {B::Chop, "CHOP", "MENU, CHOP"},
         {B::SampleSelect, "SAMPLE SELECT", "MENU, BROWSER"}, {B::TapTempo, "TAP TEMPO", ""},

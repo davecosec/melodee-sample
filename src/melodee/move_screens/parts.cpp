@@ -237,7 +237,7 @@ std::string shorten(std::string_view label, size_t most) {
     static const std::pair<const char*, const char*> usual[] {
         {"VOLUME", "VOL"}, {"LEVEL", "LVL"}, {"RESONANCE", "RES"}, {"CUTOFF", "CUT"}, {"ATTACK", "ATK"}, {"DECAY", "DEC"},
         {"SUSTAIN", "SUS"}, {"RELEASE", "REL"}, {"FILTER", "FLT"}, {"ENVELOPE", "ENV"}, {"AMOUNT", "AMT"}, {"VELOCITY", "VEL"},
-        {"LENGTH", "LEN"}, {"PATTERN", "PAT"}, {"SWING", "SWG"}, {"TEMPO", "TMP"}, {"OCTAVE", "OCT"}, {"OCTAVES", "OCT"},
+        {"LENGTH", "LEN"}, {"SWING", "SWG"}, {"TEMPO", "TMP"}, {"OCTAVE", "OCT"}, {"OCTAVES", "OCT"},
         {"SEMITONES", "SEMI"}, {"FREQUENCY", "FREQ"}, {"FEEDBACK", "FDBK"}, {"DRY/WET", "MIX"}, {"THRESHOLD", "THR"},
         {"QUANTIZE", "QNT"}, {"POSITION", "POS"}, {"DENSITY", "DENS"}, {"SPREAD", "SPRD"}, {"CHANCE", "CHNC"},
         {"STRENGTH", "STR"}, {"HUMANIZE", "HUM"}, {"DIVISION", "DIV"}, {"VOICING", "VOIC"}, {"INVERSION", "INV"},

@@ -44,7 +44,7 @@ void do_asked(Context& c, UiState::Ask kind) {
     else if (kind == UiState::Ask::LooperOff) set_looper(c, false);
     else if (kind == UiState::Ask::ClearPattern) { // Seq held + Erase + pad: that pattern of the selected track
         unsigned n = unsigned(ui.ask_target) % pattern_count;
-        c.edit_pattern(ui.track, n, "Clear pattern", [&] { c.clear_pattern(ui.track, n); });
+        c.edit_pattern(ui.track, n, "Clear clip", [&] { c.clear_pattern(ui.track, n); });
         c.notice(ui::Icon::Trash, pattern_name(n) + " cleared");
     } else if (kind == UiState::Ask::ErasePunches) c.erase_punches(); // Erase + KEEP on Pad FX (pad-fx C)
     else if (kind == UiState::Ask::ClearTrack) clear_track(c, unsigned(ui.ask_target)); // Pad Bank held + Erase + pad
@@ -203,7 +203,7 @@ std::string ask_detail(const Project& project, const UiState& ui, const Pattern&
     if (ui.ask == UiState::Ask::ClearLoop) return "Its audio and its undo go.";
     if (ui.ask == UiState::Ask::LooperOff) return "Every loop goes, and L1-L4 with them.";
     if (ui.ask == UiState::Ask::ClearPattern) return "Its notes, audio and motion go; Shift + Minus brings them back.";
-    if (ui.ask == UiState::Ask::ClearTrack) return "Its sound and patterns go; Shift + Minus brings them back.";
+    if (ui.ask == UiState::Ask::ClearTrack) return "Its sound and clips go; Shift + Minus brings them back.";
     if (ui.ask == UiState::Ask::InstallUpdate) return "The project is saved first, then Melodee restarts.";
     if (ui.ask == UiState::Ask::Unfreeze) return "Its sound plays live again; prints stay until what made them changes.";
     if (ui.ask == UiState::Ask::DeleteFile) return "It goes from the card. Undo can't bring it back.";

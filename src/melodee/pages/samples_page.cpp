@@ -562,7 +562,7 @@ bool samples_shift_pad(Context& c) {
     if (file.bank) { c.notice(ui::Icon::Push, "Loads bank"); return true; }
     if (file.kit) { c.notice(ui::Icon::Push, "Loads kit"); return true; }
     if (file.expansion) { c.notice(ui::Icon::Push, "Installs it"); return true; }
-    if (file.midi) { c.notice(ui::Icon::Push, "Lays on pattern"); return true; }
+    if (file.midi) { c.notice(ui::Icon::Push, "Lays on clip"); return true; }
     if (c.ui.browse.up() && c.browse_path == file.path) { // the trim sheet's START and END onto the next empty pad
         const auto h = browse_handles(c.project, c.ui.browse);
         c.load_file(file.path, file.name, true, h.start, h.end < h.frames ? h.end : 0);

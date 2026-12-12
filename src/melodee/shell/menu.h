@@ -51,7 +51,7 @@ inline const std::array<MenuPlace, 16>& menu_places() {
     static const std::array<MenuPlace, 16> places {{
         {"STAGE", "SAMPLE", 0, PageId::Stage}, {"BROWSER", "SAMPLE SELECT", 0, PageId::Samples},
         {"RECORD", "SAMPLE RECORD", 0, PageId::Record}, {"CHOP", "CHOP", 0, PageId::Chop},
-        {"SEQUENCE", "SEQ", 1, PageId::Scenes}, {"ROLL", "SEQ, B2", 1, PageId::Roll}, // SEQUENCES is wider than a tile's label at the text floor
+        {"SCENES", "SEQ", 1, PageId::Scenes}, {"ROLL", "SEQ, B2", 1, PageId::Roll},
         {"STEP EDIT", "SHIFT + SEQ", 1, PageId::StepEdit}, {"MOTION", "SEQ, B3", 1, PageId::Motion},
         {"MIXER", "PAD FX + KNOB FX", 2, PageId::Mixer}, {"", "", 2, PageId::Sends}, // pad 10: free since the mixer (step 6), never shown
         {"EFFECTS", "SHIFT + KNOB FX", 2, PageId::Rack}, {"LOOPER", "LOOP + 16 LEVELS", 2, PageId::Looper},
@@ -108,8 +108,8 @@ constexpr unsigned menu_here_max = 10;
 // The page's name on the MENU's header, "" for a page with nothing to list.
 inline const char* menu_page_name(PageId page) {
     switch (page) {
-    case PageId::Scenes: return "SEQUENCES";
-    case PageId::Patterns: return "PATTERNS";
+    case PageId::Scenes: return "SCENES";
+    case PageId::Patterns: return "CLIPS";
     case PageId::Roll: return "ROLL";
     case PageId::Motion: return "MOTION";
     case PageId::ModPage: return "MOD";
@@ -140,18 +140,18 @@ inline unsigned menu_here(const Project& project, const UiState& ui, std::array<
         add(J::SequenceClear, "CLEAR", "ERASE", true);
         break;
     case PageId::Patterns:
-        if (sequences_on(ui)) add(J::SequenceLaunch, "LAUNCH SEQUENCE", "PUSH"); // Sequences Off: none to launch
-        add(J::SequenceColour, "SEQUENCE COLOUR", "SHIFT + B1, K2");
+        if (sequences_on(ui)) add(J::SequenceLaunch, "LAUNCH SCENE", "PUSH"); // Sequences Off: none to launch
+        add(J::SequenceColour, "SCENE COLOUR", "SHIFT + B1, K2");
         add(J::PatternDouble, "DOUBLE", "SHIFT + PAD 3");
         add(J::PatternHalf, "HALF", "SHIFT + PAD 2");
         freeze();
-        add(J::PatternClear, "CLEAR PATTERN", "SEQ + ERASE + PAD", true);
+        add(J::PatternClear, "CLEAR CLIP", "SEQ + ERASE + PAD", true);
         break;
     case PageId::Roll: case PageId::Motion: case PageId::StepEdit:
         add(J::PatternDouble, "DOUBLE", "SHIFT + PAD 3");
         add(J::PatternHalf, "HALF", "SHIFT + PAD 2");
         freeze();
-        add(J::PatternClear, "CLEAR PATTERN", "SEQ + ERASE + PAD", true);
+        add(J::PatternClear, "CLEAR CLIP", "SEQ + ERASE + PAD", true);
         break;
     case PageId::ModPage: // MOD and MACRO: the lane last turned onto the modulator or macro in hand
         add(J::ModAdd, "ADD TARGET", "SHIFT + B3");

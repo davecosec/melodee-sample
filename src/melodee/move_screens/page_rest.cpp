@@ -18,6 +18,7 @@
 #include "melodee/shell/step_edit.h"
 #include "melodee/shell/stems.h"
 #include "melodee/shell/update.h"
+#include "melodee/shell/pattern_name.h"
 #include <algorithm>
 #include <cmath>
 
@@ -198,7 +199,7 @@ void draw_roll(Screen& s, const Snapshot& snap) {
         const int col = int(unsigned(snap.position) / q) - first;
         if (col >= 0 && col < steps) s.vline(lx + col * sw, y0, rows * rh);
     }
-    detail(s, kit ? row_name(key, true) : note_name(key) + " step " + number(cursor + 1), "P" + number(t.pattern % pattern_count + 1));
+    detail(s, kit ? row_name(key, true) : note_name(key) + " step " + number(cursor + 1), pattern_name(unsigned(t.pattern)));
 }
 
 // Motion: the pattern across, each of K1-K3's lanes as its line (the one turned last solid, the others dotted), its
@@ -243,7 +244,7 @@ void draw_motion(Screen& s, const Snapshot& snap) {
     }
     if (snap.playing) s.vline(x + int(uint64_t(snap.position % length) * uint64_t(w) / length), y, h);
     cells(s, body_x, 20, body_w, 34, knob_cells(snap));
-    detail(s, track_name(snap, snap.ui.track), "P" + number(t.pattern % pattern_count + 1));
+    detail(s, track_name(snap, snap.ui.track), pattern_name(unsigned(t.pattern)));
 }
 
 // Input Config: the input's two sides, its threshold across them; the cells (source, gain, threshold) under them.

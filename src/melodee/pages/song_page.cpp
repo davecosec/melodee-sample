@@ -134,7 +134,7 @@ void draw_clip(Paint& p, const Snapshot& s, const Clip& clip, float y, unsigned 
 
 // B1-B3 follow what is under the cursor, or place what is in hand; with Shift, the clip's second jobs.
 SoftKeys keys_of(const Snapshot& s, const Clip* clip, juce::Colour c) {
-    if (s.ui.shift) return {{"JAMS", clip ? "MOTION" : "", clip ? "OWN PATTERN" : ""}, -1, c};
+    if (s.ui.shift) return {{"JAMS", clip ? "MOTION" : "", clip ? "OWN CLIP" : ""}, -1, c};
     if (in_hand(s.ui)) return {{"CANCEL", "", "PLACE"}, -1, c, {KeyIcon::Back, KeyIcon::None, KeyIcon::None}};
     if (clip) return {{"EXPORT", clip->muted ? "UNMUTE" : "MUTE", "DUPLICATE"}, -1, c};
     return {{"EXPORT", "", s.project.tracks[s.ui.track].used() ? "PLACE" : ""}, -1, c};
@@ -204,7 +204,7 @@ void draw_jams(Paint& p, const Snapshot& s) {
         const int n = jam.bars[b].scene;
         if (n < 0) continue;
         const auto& scene = s.project.scenes[unsigned(n) % pattern_count];
-        marks.emplace_back(b, scene.name[0] ? juce::String(scene.name) : "SEQ " + juce::String(n % int(pattern_count) + 1));
+        marks.emplace_back(b, scene.name[0] ? juce::String(scene.name) : "SCENE " + juce::String(n % int(pattern_count) + 1));
     }
     for (size_t m = 0; m < marks.size(); ++m) {
         const float mx = x + float(marks[m].first) * bw;
@@ -279,7 +279,7 @@ void draw(Paint& p, const Snapshot& s) {
         static_assert(std::size(b2) == export_kinds::count);
         unsigned kind = s.ui.export_kind % export_kinds::count;
         const bool project_file = kind == export_kinds::mpc3 || kind == export_kinds::live; // a project of files: its tracks
-        SoftKeys keys {{"CANCEL", b2[kind], "PATTERN"}, -1, colour::text, {KeyIcon::Back, KeyIcon::None, KeyIcon::None}};
+        SoftKeys keys {{"CANCEL", b2[kind], "CLIP"}, -1, colour::text, {KeyIcon::Back, KeyIcon::None, KeyIcon::None}};
         const Icon made = kind == export_kinds::live ? Icon::Laptop : kind == export_kinds::mpc3 ? Icon::Mpc
                           : kind == export_kinds::midi ? Icon::Note : kind == export_kinds::stems ? Icon::Layers : Icon::Wav;
         keys.glyphs = {Icon::None, made, Icon::Pattern};
@@ -497,7 +497,7 @@ void own_pattern(Context& c, int index) {
         c.sync_song();
         return;
     }
-    c.notice(ui::Icon::Ban, "No free pattern");
+    c.notice(ui::Icon::Ban, "No free clip");
 }
 
 // Into the clip's pattern: its notes, or with `motion` its motion lanes.
@@ -649,9 +649,9 @@ bool song_copy_clip(Context& c, unsigned from_track, unsigned from_bar, unsigned
         if (!c.project.tracks[copy.track].used()) { c.notice(ui::Icon::Ban, "Track " + std::to_string(copy.track + 1) + " empty"); return false; }
         int into = -1;
         for (unsigned n = 0; n < pattern_count && into < 0; ++n) if (c.patterns.at[copy.track][n].empty()) into = int(n);
-        if (into < 0) { c.notice(ui::Icon::Ban, "No empty pattern"); return false; }
+        if (into < 0) { c.notice(ui::Icon::Ban, "No empty clip"); return false; }
         const unsigned tt = copy.track, fp = copy.pattern, tp = unsigned(into);
-        c.edit_pattern(tt, tp, "Copy pattern", [&] { c.copy_pattern(tt, fp, tp, int(from)); });
+        c.edit_pattern(tt, tp, "Copy clip", [&] { c.copy_pattern(tt, fp, tp, int(from)); });
         copy.pattern = uint8_t(into);
     }
     if (!song.place(copy)) { c.notice(ui::Icon::Ban, "Song full"); return false; }
@@ -724,7 +724,7 @@ void song_copy_bars(Context& c) {
 // INSERT INTO SONG (issue 129): sequence n in hand on Song, the cursor at the song's end.
 void song_insert_sequence(Context& c, unsigned n) {
     auto section = sequence_section(c.project, c.patterns, n);
-    if (section.empty()) { c.notice(ui::Icon::Ban, "SEQ " + std::to_string(n % pattern_count + 1) + " empty"); return; }
+    if (section.empty()) { c.notice(ui::Icon::Ban, "Scene " + std::to_string(n % pattern_count + 1) + " empty"); return; }
     c.open(PageId::Song); // closes EXPORT and JAMS
     c.ui.song_cursor = uint16_t(std::min<unsigned>(c.project.song.length(), song_bars - 1));
     c.ui.song_view = uint16_t(view_of(c.ui));

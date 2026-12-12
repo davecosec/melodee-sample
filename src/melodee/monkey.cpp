@@ -661,7 +661,7 @@ unsigned song_script() {
     c.project.scene = 9;
     c.open(PageId::Scenes);
     open_menu(); tap(B::WheelPush);
-    expect(ui.page == PageId::Scenes && !hand() && said("SEQ 10 empty"), "an empty sequence stays on Sequences");
+    expect(ui.page == PageId::Scenes && !hand() && said("Scene 10 empty"), "an empty sequence stays on Sequences");
     std::printf("MELODEE_MONKEY song script: %u checks, %u failed\n", checked, failed);
     return failed;
 }

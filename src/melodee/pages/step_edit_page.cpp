@@ -463,7 +463,7 @@ void steps_pad(Context& c, unsigned pad, uint8_t velocity, bool down) {
             uint8_t v = uint8_t(std::max<int>(velocity, 64));
             if (lane >= 0) {
                 if (add_lane_note(pattern, st, uint8_t(lane), v)) c.sync_pattern(ui.track, c.track().pattern);
-                else c.notice(ui::Icon::Pattern, "Pattern full");
+                else c.notice(ui::Icon::Pattern, "Clip full");
             } else {
                 Step step;
                 step.notes[0] = {c.track().step_note(), v};
@@ -538,7 +538,7 @@ void tie(Context& c) {
 void insert(Context& c) {
     auto& ui = c.ui;
     unsigned q = c.pattern().q(), caret = edit_caret(ui, c.pattern());
-    if (in_spare(ui, c.pattern())) { c.notice(ui::Icon::Ban, "Past pattern end"); return; }
+    if (in_spare(ui, c.pattern())) { c.notice(ui::Icon::Ban, "Past clip end"); return; }
     uint32_t at = caret * q;
     c.edit_pattern(ui.track, c.track().pattern, "Insert step", [&] {
         auto& p = c.pattern();

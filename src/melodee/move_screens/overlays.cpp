@@ -19,6 +19,7 @@
 #include "melodee/shell/track_colours.h"
 #include "melodee/shell/update.h"
 #include "melodee/ui/shades.h"
+#include "melodee/shell/pattern_name.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -121,9 +122,9 @@ void ask_sheet(Screen& s, const Snapshot& snap) {
 void colour_sheet(Screen& s, const Snapshot& snap) {
     const bool seq = snap.ui.colour_seq;
     const int slot = colour_sheet_slot(snap.project, snap.ui);
-    rail(s, "CLR", seq ? "S" + number(snap.ui.colour_scene % pattern_count + 1) : number(snap.ui.colour_track % track_count + 1), seq ? "SEQ" : "TRK");
+    rail(s, "CLR", seq ? "S" + number(snap.ui.colour_scene % pattern_count + 1) : number(snap.ui.colour_track % track_count + 1), seq ? "SCN" : "TRK");
     s.fill(rail_w, 0, width - rail_w, height, false);
-    title(s, seq ? "Sequence colour" : "Track colour");
+    title(s, seq ? "Scene colour" : "Track colour");
     // The sixteen as the pads sit, the one picked inverted with a frame round it; the name beside them.
     constexpr int cell = 9;
     for (unsigned k = 0; k < 16; ++k) {
@@ -175,15 +176,15 @@ void notice_line(Screen& s, const Snapshot& snap) {
     std::string text;
     const auto& ui = snap.ui;
     if (ui.copying == UiState::Copying::Off && ui.captured_at && snap.now - ui.captured_at < 3000) {
-        text = "Captured P" + number(ui.captured_pattern + 1) + (ui.captured_tracks > 1 ? " +" + number(ui.captured_tracks - 1) : "");
+        text = "Captured " + pattern_name(unsigned(ui.captured_pattern)) + (ui.captured_tracks > 1 ? " +" + number(ui.captured_tracks - 1) : "");
     } else if (ui.scene_capture && ui.page == PageId::Scenes) {
-        text = "Capture: pick a sequence";
+        text = "Capture: pick a scene";
     } else if (ui.copying == UiState::Copying::Pads) {
         text = ui.copy_from < 0 ? "Copy: pick a pad" : "Copy " + pad_label(unsigned(ui.copy_from)) + ": pick where";
     } else if (ui.copying == UiState::Copying::Patterns) {
-        text = ui.copy_from < 0 ? "Copy: pick a pattern" : "Copy P" + number(ui.copy_from + 1) + ": pick where";
+        text = ui.copy_from < 0 ? "Copy: pick a clip" : "Copy " + pattern_name(unsigned(ui.copy_from)) + ": pick where";
     } else if (ui.copying == UiState::Copying::Scenes) {
-        text = ui.copy_from < 0 ? "Copy: pick a sequence" : "Copy SEQ " + number(ui.copy_from + 1) + ": pick where";
+        text = ui.copy_from < 0 ? "Copy: pick a scene" : "Copy scene " + number(ui.copy_from + 1) + ": pick where";
     } else if (ui.copying == UiState::Copying::Tracks) {
         return; // the tracks' own sheet says it
     } else if (ui.copying == UiState::Copying::Keys) {
@@ -322,7 +323,7 @@ void name_sheet(Screen& s, const Snapshot& snap) {
     case NameTarget::Sample: what = "Save sample"; break;
     case NameTarget::Bank: what = std::string("Save bank ") + char('A' + snap.track().bank % sampler_banks); break;
     case NameTarget::Mixdown: what = "Export as"; break;
-    case NameTarget::Scene: what = "Sequence " + number(int(snap.project.scene % pattern_count) + 1); break;
+    case NameTarget::Scene: what = "Scene " + number(int(snap.project.scene % pattern_count) + 1); break;
     case NameTarget::Track: what = "Track " + number(snap.ui.track % track_count + 1); break;
     case NameTarget::Kit: what = "Save kit"; break;
     case NameTarget::None: break;

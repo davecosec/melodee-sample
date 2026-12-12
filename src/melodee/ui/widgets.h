@@ -123,13 +123,13 @@ inline KeyTile word_sub_tile(Icon i, juce::String word, juce::String sub, bool p
     KeyTile t; t.icon = i; t.word = std::move(word); t.sub = std::move(sub); t.primary = primary; return t;
 }
 // The question before an erase or a loss, asked in words as a person would:
-// a glyph and the question ("Clear pattern 2?"), one or two short plain lines
+// a glyph and the question ("Clear clip 2?"), one or two short plain lines
 // saying what goes and whether undo brings it back, and at the foot what it
 // is about as a chip and a name, with the undo keys (Shift + Minus) when it
 // can be undone. Over a dimmed picture, outlined in REC.
 struct ConfirmSheet {
     Icon icon = Icon::Trash;
-    juce::String title;                  // "Clear pattern 2?"
+    juce::String title;                  // "Clear clip 2?"
     std::array<juce::String, 2> lines;   // "24 notes of track 3 go.", "Undo brings them back."
     juce::String chip, name;             // "P2" in `chip_colour`; "TRACK 3"
     juce::Colour chip_colour = colour::text;

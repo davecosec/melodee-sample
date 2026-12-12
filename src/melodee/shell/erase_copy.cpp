@@ -76,7 +76,7 @@ bool erase_tap(Context& c) {
         erase_event(c);
         return true;
     case PageId::Patterns: {
-        if (ui.patterns_cards == 1) { // SEQUENCE: the sequence in hand (one undo)
+        if (ui.patterns_cards == 1) { // SCENE: the sequence in hand (one undo)
             c.clear_scene(c.project.scene % pattern_count);
             return true;
         }
@@ -158,7 +158,7 @@ void key_copy_pad(Context& c, unsigned pad) {
         c.sync_pattern(ui.track, c.track().pattern);
     });
     if (all) c.notice(ui::Icon::Copy, what);
-    else c.notice(ui::Icon::Pattern, "Pattern full");
+    else c.notice(ui::Icon::Pattern, "Clip full");
     ui.stop_copying();
 }
 
@@ -184,7 +184,7 @@ void step_copy_pad(Context& c, unsigned pad) {
     });
     ui.step_cursor = int16_t(st);
     if (all) c.notice(ui::Icon::Copy, "To step " + std::to_string(st + 1)); // the step copied was picked first
-    else c.notice(ui::Icon::Pattern, "Pattern full");
+    else c.notice(ui::Icon::Pattern, "Clip full");
     ui.stop_copying();
 }
 
@@ -192,7 +192,7 @@ void scene_copy_pad(Context& c, unsigned pad) {
     auto& ui = c.ui;
     const unsigned n = ui.pad_pattern(pad); // in the bank in view: Pad Bank between the two takes it to another
     if (ui.copy_from < 0) { // first the sequence to copy
-        if (c.project.scenes[n].plain() && !scene_kept(c.project, n)) { c.notice(ui::Icon::Ban, "SEQ " + std::to_string(n + 1) + " empty"); return; }
+        if (c.project.scenes[n].plain() && !scene_kept(c.project, n)) { c.notice(ui::Icon::Ban, "Scene " + std::to_string(n + 1) + " empty"); return; }
         ui.copy_from = int16_t(n);
         return;
     }

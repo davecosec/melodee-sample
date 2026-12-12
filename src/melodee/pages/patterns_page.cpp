@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
-// PATTERNS (the SEQ hub's B1; with Sequences on, B1 pressed again after Sequences): the selected track's sixteen patterns of the bank in view, drawn
+// CLIPS (the SEQ hub's B1; with Sequences on, B1 pressed again after Sequences): the selected track's sixteen patterns of the bank in view, drawn
 // as the pads sit (pad 1 bottom left, 13 top left), so a cell is the pad that launches it. The pads launch them
 // as Seq held does (shell/seq_layer.h): at the next bar (stopped, at once), hold one and tap another to copy,
 // Erase + pad clears (asked first); they light as the cells. Pad Bank steps the bank (A-H), as Seq held + Pad Bank.
@@ -10,8 +10,8 @@
 // its sequence; a track off what the sequence in hand keeps for it carries a not-equal mark (shell/sequences.h).
 // The wheel selects the track (the list on the right follows it, eight at a time). The header shows the sequence in
 // hand, and Push launches it again (every track back on what it keeps); Shift + wheel moves the playhead by Q (stopped: where Shift + Play carries on from). Minus / Plus move the track. K1-K3: the pattern's length, Q and swing (Shift: the length in
-// sixteenths, time signature, the track's speed). B1-B3 PATTERNS / ROLL / MOTION (B1 again: Sequences, with Sequences
-// on); Shift + B1 SEQUENCE, with Sequences on (K1 the sequence's tempo, K2 its colour, Push names it), Shift + B2
+// sixteenths, time signature, the track's speed). B1-B3 CLIPS / ROLL / MOTION (B1 again: Sequences, with Sequences
+// on); Shift + B1 SCENE, with Sequences on (K1 the sequence's tempo, K2 its colour, Push names it), Shift + B2
 // FOLLOW (the pattern's follow action, Shift + K1 OR, Push puts it on its column), Shift + B3
 // VARY (a variation of the pattern into the next empty one; the wheel picks, Push or B3 makes it).
 #include "melodee/pages/common.h"
@@ -139,13 +139,13 @@ void draw(Paint& p, const Snapshot& s) {
     unsigned first = s.ui.track / 8 * 8, column = scene_of(s.project, s.ui);
     auto c = colour_of(s);
     Header h = header_of(s);
-    // After the pads chip (PATTERNS) the header has room for one more: the sequence in view (FOLLOW: the pattern in
+    // After the pads chip (CLIPS) the header has room for one more: the sequence in view (FOLLOW: the pattern in
     // hand). The bank follows and shows only where there is room; the cells' numbers say it too (1-16 is bank A).
     const auto& scene = s.project.scenes[column];
     if (s.ui.patterns_cards == 2) // FOLLOW: the pattern in hand's
         h.left.push_back(chip("T" + juce::String(s.ui.track + 1) + " " + juce::String(pattern_name(s.track().pattern)), c));
     else if (sequences_on(s.ui)) { // Sequences Off: no sequence in hand, none named
-        juce::String id = "SEQ " + juce::String(column + 1), name(scene.name);
+        juce::String id = "SCENE " + juce::String(column + 1), name(scene.name);
         h.left.push_back(chip(name.isEmpty() || name == id ? id : id + " " + name, colour::text)); // a name of its own beside its number
     }
     h.left.push_back(bank_pill(s));
@@ -157,11 +157,11 @@ void draw(Paint& p, const Snapshot& s) {
         h.right.push_back(direction == PlayDirection::Forward ? pill(speed, c) : pill(direction_icon(s.track()), speed, c));
     }
     h.right.push_back(tag_of(s, s.ui.track));
-    SoftKeys keys {{"PATTERNS", "ROLL", motion_key(s)}, 0, c};
+    SoftKeys keys {{"CLIPS", "ROLL", motion_key(s)}, 0, c};
     if (sequences_on(s.ui)) { keys.dots[0] = 2; keys.dot_at[0] = 1; } // B1's two pages: Sequences, Patterns
     if (s.ui.sheet_open) keys = SoftKeys {{"BACK", "", "DO IT"}, 2, c, {KeyIcon::Back, KeyIcon::None, KeyIcon::Check}};
     else if (s.ui.shift) {
-        keys = SoftKeys {{sequences_on(s.ui) ? "SEQUENCE" : "", follow_shown(s.ui) ? "FOLLOW" : "", vary_shown(s.ui) ? "VARY" : ""}, -1, c}; // FOLLOW and VARY are Full's
+        keys = SoftKeys {{sequences_on(s.ui) ? "SCENE" : "", follow_shown(s.ui) ? "FOLLOW" : "", vary_shown(s.ui) ? "VARY" : ""}, -1, c}; // FOLLOW and VARY are Full's
         if (s.ui.patterns_cards == 1 || s.ui.patterns_cards == 2) keys.active = int(s.ui.patterns_cards) - 1; // whose cards K1-K3 hold: its bar
     }
     frame(p, s, keys, h);
@@ -177,7 +177,7 @@ void draw(Paint& p, const Snapshot& s) {
         m.knobs = true; // K1 the amount stays in view, its one place
         const unsigned t = s.ui.track % track_count;
         const int into = next_empty_pattern(s.track().pattern, [&](unsigned n) { return !s.sketches[t][n].notes; });
-        m.title = into >= 0 ? "Into " + juce::String(pattern_name(unsigned(into))) : juce::String("No empty pattern");
+        m.title = into >= 0 ? "Into " + juce::String(pattern_name(unsigned(into))) : juce::String("No empty clip");
         bool kit = s.track().engine == EngineKind::Sampler || drum_pads(s.track());
         for (unsigned v = 0; v < unsigned(Variation::Count); ++v) {
             bool here = variation_on_kit(Variation(v)) || !kit;
@@ -193,7 +193,7 @@ void do_vary(Context& c) {
     c.vary(Variation(c.ui.sheet_row % unsigned(Variation::Count)));
 }
 
-// Push: the sequence in hand again (every track back on what it keeps); on SEQUENCE its name, on FOLLOW the follow
+// Push: the sequence in hand again (every track back on what it keeps); on SCENE its name, on FOLLOW the follow
 // action onto the patterns the other tracks are on; on VARY the variation.
 void push(Context& c) {
     auto& ui = c.ui;
@@ -224,7 +224,7 @@ void soft(Context& c, int key) {
         if (key == 2) do_vary(c);
         return;
     }
-    if (ui.shift) { // SEQUENCE, FOLLOW: their cards (again: the pattern's); VARY: its sheet
+    if (ui.shift) { // SCENE, FOLLOW: their cards (again: the pattern's); VARY: its sheet
         ui.shift_used = true;
         if (key == 0 && sequences_on(ui)) ui.patterns_cards = ui.patterns_cards == 1 ? 0 : 1;
         if (key == 1 && follow_shown(ui)) ui.patterns_cards = ui.patterns_cards == 2 ? 0 : 2;

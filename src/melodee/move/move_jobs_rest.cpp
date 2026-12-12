@@ -109,7 +109,7 @@ bool MoveLayer::rest_job(Job job, const Use& u, const Where& w, uint32_t now) {
         look(now, [&](Context& c) {
             const int banks = int(pattern_banks / 2), bank = std::clamp(int(c.ui.pattern_bank / 2) + way, 0, banks - 1);
             c.ui.pattern_bank = uint8_t(bank * 2);
-            c.notice(ui::Icon::Pattern, "Patterns " + std::to_string(bank * 32 + 1) + "-" + std::to_string(bank * 32 + 32));
+            c.notice(ui::Icon::Pattern, "Clips " + std::to_string(bank * 32 + 1) + "-" + std::to_string(bank * 32 + 32));
         });
         return true;
 

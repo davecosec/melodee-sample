@@ -50,7 +50,7 @@ std::string ScreenReader::page_name(PageId page) {
     case PageId::Edit: return "Edit";
     case PageId::Roll: return "Piano roll";
     case PageId::Motion: return "Motion";
-    case PageId::Patterns: return "Patterns";
+    case PageId::Patterns: return "Clips";
     case PageId::Song: return "Song";
     case PageId::InputConfig: return "Audio input";
     case PageId::Rack: return "Effect chain";

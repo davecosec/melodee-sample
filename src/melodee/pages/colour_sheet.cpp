@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 // TRACK COLOUR (issue 69, shell/track_colours.h), over the soft keys, the header and the picture: the sixteen colours
 // as the pads sit (pads 13-16 along the top), the track's ringed, and its name; B1 BACK, B2 DEFAULT, B3 DONE.
-// SEQUENCE COLOUR the same for the sequence in hand, B2 NONE.
+// SCENE COLOUR the same for the sequence in hand, B2 NONE.
 #include "melodee/pages/common.h"
 #include "melodee/pages/pages.h"
 #include "melodee/shell/track_colours.h"
@@ -19,10 +19,10 @@ void draw_colour_sheet(ui::Paint& p, const Snapshot& s) {
     p.fill(0, zone::soft_y, zone::width, zone::knobs_y - zone::soft_y, colour::bg);
     soft_keys(p, SoftKeys {{"BACK", seq ? "NONE" : "DEFAULT", "DONE"}, 2, c, {KeyIcon::Back, KeyIcon::None, KeyIcon::Check}});
     Header h = header_of(s);
-    h.left.push_back(pill(seq ? "SEQUENCE COLOUR" : "TRACK COLOUR", colour::text));
+    h.left.push_back(pill(seq ? "SCENE COLOUR" : "TRACK COLOUR", colour::text));
     if (seq) {
         const auto& sc = s.project.scenes[scene];
-        juce::String id = "SEQ " + juce::String(scene + 1);
+        juce::String id = "SCENE " + juce::String(scene + 1);
         h.right.push_back(chip(sc.name[0] ? id + " " + juce::String(sc.name) : id, colour::amber));
     } else {
         h.right.push_back(tag_of(s, t));

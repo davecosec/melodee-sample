@@ -662,7 +662,7 @@ void Context::record(int key, int velocity, int cutoff, uint8_t flags) {
     if (cutoff >= 0 && track().engine == EngineKind::Sampler) e.cutoff = uint8_t(std::min(cutoff, stock_level_cutoff_base + 15) + 1); // roadmap P3 (the stock app's levels past 100)
     e.flags = flags; // the stock app's 16 Levels Tune (step_tuned)
     if (note_slice(key) >= 0 && track().engine == EngineKind::Sampler) e.slice = uint8_t(note_slice(key) + 1); // issue 24: a slice hit
-    if (!p.add(e)) { notice(ui::Icon::Pattern, "Pattern full"); return; }
+    if (!p.add(e)) { notice(ui::Icon::Pattern, "Clip full"); return; }
     sync_pattern(ui.track, track().pattern);
     if (ahead) { Command c {Type::Recorded, ui.track, track().pattern, uint16_t(key)}; c.position = at; send(c); }
     for (auto& h : held_notes)
@@ -1905,7 +1905,7 @@ void Context::take_arp_notes() {
         e.tick = w.tick % std::max<uint32_t>(p.length, 1); e.length = note_ticks(w.length);
         e.key = uint8_t(w.key & 0xff); e.pitch = int8_t(w.key >> 8); e.velocity = uint8_t(std::clamp<int>(w.velocity, 1, 127));
         e.cutoff = w.cutoff; // a 16 Levels Filter repeat's cutoff + 1 (roadmap P3)
-        if (!p.add(e)) { notice(ui::Icon::Pattern, "Pattern full"); continue; }
+        if (!p.add(e)) { notice(ui::Icon::Pattern, "Clip full"); continue; }
         int which = int(w.track % track_count) << 8 | int(w.pattern % pattern_count);
         if (synced >= 0 && synced != which) sync_pattern(unsigned(synced) >> 8, unsigned(synced) & 0xff);
         synced = which;
@@ -2484,7 +2484,7 @@ void Context::set_seq_tempo(bool on) {
     touch_tempo(*this);
     project.seq_tempo = on;
     send({Type::SeqTempo, 0, 0, ui.lead_pattern, int16_t(on)});
-    notice(ui::Icon::Metro, on ? "BPM per pattern" : "BPM global", on ? "BPM per pattern" : "BPM global");
+    notice(ui::Icon::Metro, on ? "BPM per clip" : "BPM global", on ? "BPM per clip" : "BPM global");
 }
 
 // The wheel on Patterns: the playhead by a beat, or with Shift by Q. Stopped,
@@ -2698,7 +2698,7 @@ unsigned Context::chop_to_pads(SlicePlay play, bool with_pattern, unsigned bank,
             if (target != t.pattern % pattern_count) { edit.pattern_was = int16_t(t.pattern % pattern_count); pick(ui.track, target, LaunchAt::NextBar); }
             glyph = ui::Icon::Pattern;
             said = pattern_name(target) + " \xc2\xb7 " + std::to_string(made.events.size()) + (made.events.size() == 1 ? " note" : " notes");
-        } else { glyph = ui::Icon::Ban; said = "No empty pattern"; }
+        } else { glyph = ui::Icon::Ban; said = "No empty clip"; }
     }
     if (laid) edits.push(std::move(edit));
     if (tapped && laid) { // where it was laid, how many, and the way picked last, "B01 · 12 POLY", or the pattern written, "B01 · 12 · A2" (N9-A)
@@ -3060,7 +3060,7 @@ void Context::seq_record() {
     if (track().used() && track().off && !host.song_playing() && !song_audio) { // off in its sequence: a new take in its first empty pattern, kept
         int empty = -1;
         for (unsigned n = 0; n < pattern_count && empty < 0; ++n) if (patterns.at[ui.track % track_count][n].empty()) empty = int(n);
-        if (empty < 0) { notice(ui::Icon::Ban, "No empty pattern"); return; }
+        if (empty < 0) { notice(ui::Icon::Ban, "No empty clip"); return; }
         pick(ui.track, unsigned(empty), LaunchAt::NextBar);
         notice(ui::Icon::Rec, "New take " + pattern_name(unsigned(empty))); // as SEQ + SEQ RECORD says it (shell/seq_layer.cpp)
     }

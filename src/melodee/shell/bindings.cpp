@@ -1305,7 +1305,7 @@ std::array<Binding, 3> base_bindings(const Project& project, const UiState& ui, 
                 out[k].value = std::clamp<int>(m->value, out[k].min, out[k].max);
         return out;
     }
-    case PageId::Patterns: { // the pattern's cards; SEQUENCE: the sequence in hand's tempo and colour; FOLLOW: the pattern's follow action
+    case PageId::Patterns: { // the pattern's cards; SCENE: the sequence in hand's tempo and colour; FOLLOW: the pattern's follow action
         if (ui.sheet_open) return {Binding {Kind::VaryAmount, 0, 0, 100, ui.vary_amount}, Binding {}, Binding {}}; // the VARY sheet
         if (ui.patterns_cards == 1) {
             unsigned scene = project.scene % pattern_count; // the sequence in hand

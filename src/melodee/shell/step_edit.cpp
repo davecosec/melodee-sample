@@ -280,7 +280,7 @@ void held_step_key(Context& c, int key, uint8_t velocity) {
         if (key < 0 || key > 255) return;
         if (!step_velocity(pattern, st, key)) {
             if (add_lane_note(pattern, st, uint8_t(key), v)) c.sync_pattern(ui.track, t.pattern);
-            else c.notice(ui::Icon::Pattern, "Pattern full");
+            else c.notice(ui::Icon::Pattern, "Clip full");
         }
     } else {
         Step step = pattern.step(st);

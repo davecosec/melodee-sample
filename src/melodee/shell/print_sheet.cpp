@@ -137,7 +137,7 @@ void Context::print_sheet_go(bool deep_freeze) {
     // Nothing lit on a frozen track: it plays live again, as Seq held + Sample Record does with no pattern left.
     if (!deep_freeze && frozen(t) && none_of(sheet.picks)) { print_sheet_unfreeze(); return; }
     // Freeze plan F2d: a deep freeze takes every pattern with notes, lit or not, at Post FX.
-    if (none_of(deep_freeze ? with_notes(patterns, t) : sheet.picks)) { notice(ui::Icon::Ban, deep_freeze ? "No notes" : "No pattern lit"); return; }
+    if (none_of(deep_freeze ? with_notes(patterns, t) : sheet.picks)) { notice(ui::Icon::Ban, deep_freeze ? "No notes" : "No clip lit"); return; }
     print_was = prints.freeze[t];
     PrintAsk ask;
     ask.track = uint8_t(t);

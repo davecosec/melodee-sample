@@ -267,7 +267,7 @@ void MidiIo::receive(Context& c, const MidiPortInfo& port, const MidiPacket& pac
         int pattern = m.getProgramChangeNumber();
         if (pattern >= int(pattern_count)) return;
         c.launch_scene(unsigned(pattern), true); // sequence n, as a pad on Sequences
-        c.notice(ui::Icon::Din, "SEQ " + std::to_string(pattern + 1)); // by program change
+        c.notice(ui::Icon::Din, "Scene " + std::to_string(pattern + 1)); // by program change
         return;
     }
     uint16_t tracks = note_tracks(config, own, heard, c.ui.track, unsigned(channel), config_port);
@@ -382,11 +382,11 @@ void MidiIo::do_remote(Context& c, const RemoteJob& job) {
         break;
     case K::Pattern:
         c.pick(c.ui.track % track_count, job.index);
-        c.notice(ui::Icon::Din, "Pattern " + print_pattern_name(job.index));
+        c.notice(ui::Icon::Din, "Clip " + print_pattern_name(job.index));
         break;
     case K::Scene:
         c.launch_scene(job.index);
-        c.notice(ui::Icon::Din, "Sequence " + print_pattern_name(job.index));
+        c.notice(ui::Icon::Din, "Scene " + print_pattern_name(job.index));
         break;
     case K::Play:
         if (c.host.playing()) c.stop();

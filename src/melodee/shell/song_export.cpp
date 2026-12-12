@@ -131,7 +131,7 @@ void Context::song_to_pattern() {
         for (unsigned n = 0; n < song.count && free; ++n) free = song.clips[n].pattern != p;
         if (free) column = int(p);
     }
-    if (column < 0) { notice(ui::Icon::Ban, "No empty pattern"); return; }
+    if (column < 0) { notice(ui::Icon::Ban, "No empty clip"); return; }
     Edit edit;
     edit.what = "Song to " + pattern_name(unsigned(column));
     edit.track = ui.track;

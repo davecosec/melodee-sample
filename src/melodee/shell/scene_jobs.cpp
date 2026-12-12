@@ -70,7 +70,7 @@ bool Context::pick_off(unsigned t) {
 
 void Context::launch_scene(unsigned scene, bool quiet) {
     if (!sequences_on(ui)) { // Settings > SEQ > Sequences Off: patterns only (a pad, Program Change, a menu or Remote job)
-        if (!quiet) notice(ui::Icon::Ban, "Sequences off");
+        if (!quiet) notice(ui::Icon::Ban, "Scenes off");
         return;
     }
     scene %= pattern_count;
@@ -112,10 +112,10 @@ void Context::launch_scene(unsigned scene, bool quiet) {
     }
     project.scene = uint8_t(scene);
     if (quiet) return;
-    // "SEQ 3", "SEQ 3 · VERSE" (its name), "SEQ 3 new" (it kept nothing: the tracks play on); the clock while it waits
+    // "Scene 3", "Scene 3 · VERSE" (its name), "Scene 3 new" (it kept nothing: the tracks play on); the clock while it waits
     // for its bar (N9-A). Its tracks and its tempo show on Sequences and in the header.
     const ui::Icon glyph = host.playing() ? ui::Icon::Clock : ui::Icon::Pattern;
-    const std::string text = "SEQ " + std::to_string(scene + 1);
+    const std::string text = "Scene " + std::to_string(scene + 1);
     notice(glyph, s.name[0] ? text + " \xc2\xb7 " + notice_name(s.name) : kept ? text : text + " new");
 }
 
@@ -138,7 +138,7 @@ void Context::set_scene_colour(unsigned scene, int colour) {
 void Context::name_scene(unsigned scene) {
     name_scene_at = uint8_t(scene % pattern_count);
     const auto& s = project.scenes[name_scene_at];
-    open_name(NameTarget::Scene, s.name[0] ? std::string(s.name) : "SEQ " + std::to_string(name_scene_at + 1), sizeof(Scene::name) - 1, true);
+    open_name(NameTarget::Scene, s.name[0] ? std::string(s.name) : "SCENE " + std::to_string(name_scene_at + 1), sizeof(Scene::name) - 1, true);
 }
 
 void Context::name_track(unsigned t) {
@@ -166,7 +166,7 @@ void Context::scene_colour_kept(unsigned scene, uint8_t before) {
     const uint8_t now = project.scenes[scene].colour;
     if (now == before) return;
     Edit edit;
-    edit.what = "Colour SEQ " + std::to_string(scene + 1);
+    edit.what = "Colour scene " + std::to_string(scene + 1);
     edit.track = ui.track;
     project.scenes[scene].colour = before; // the edit takes it as it was, then as it is
     edit.scene_before = std::make_unique<SceneState>(scene_state(project, scene));
@@ -179,7 +179,7 @@ void Context::scene_colour_kept(unsigned scene, uint8_t before) {
 // ERASE + pad on Sequences: the sequence keeps nothing, and loses its name, tempo and colour; one undo.
 void Context::clear_scene(unsigned scene) {
     scene %= pattern_count;
-    const std::string name = "SEQ " + std::to_string(scene + 1);
+    const std::string name = "Scene " + std::to_string(scene + 1);
     if (project.scenes[scene].plain() && !scene_kept(project, scene)) { notice(ui::Icon::Ban, name + " empty"); return; }
     Edit edit;
     edit.what = "Clear " + name;
@@ -199,7 +199,7 @@ void Context::clear_scene(unsigned scene) {
 void Context::copy_scene(unsigned from, unsigned to) {
     from %= pattern_count; to %= pattern_count;
     if (from == to) return;
-    const std::string a = "SEQ " + std::to_string(from + 1), b = "SEQ " + std::to_string(to + 1);
+    const std::string a = "Scene " + std::to_string(from + 1), b = "Scene " + std::to_string(to + 1);
     if (ui.recording) { notice(ui::Icon::Ban, "Not in take"); return; }
     Edit edit;
     edit.what = "To " + b; // the History's row and Undo's notice: three words at most
@@ -217,7 +217,7 @@ void Context::copy_scene(unsigned from, unsigned to) {
     edits.push(std::move(edit));
     dirty = true;
     // "To SEQ 3"; tracks with no free pattern share theirs between the two: "2 patterns shared" (N9-A).
-    if (shared) notice(ui::Icon::Warn, std::to_string(shared) + (shared == 1 ? " pattern shared" : " patterns shared"));
+    if (shared) notice(ui::Icon::Warn, std::to_string(shared) + (shared == 1 ? " clip shared" : " clips shared"));
     else notice(ui::Icon::Copy, "To " + b);
 }
 
@@ -236,12 +236,12 @@ void Context::set_follow(Binding::Kind kind, int value) {
     if (f != was) sync_pattern(ui.track, track().pattern);
 }
 
-// B3 ALL on SEQUENCES: the pattern in hand's follow action onto the pattern every other used track is on (with
+// B3 ALL on SCENES: the pattern in hand's follow action onto the pattern every other used track is on (with
 // notes, not off); one undo.
 void Context::follow_to_column() {
     PatternFollow f = pattern().follow;
     Edit edit;
-    edit.what = "Follow SEQ " + std::to_string(project.scene % pattern_count + 1);
+    edit.what = "Follow scene " + std::to_string(project.scene % pattern_count + 1);
     edit.track = ui.track;
     for (unsigned t = 0; t < track_count; ++t) {
         const auto& tr = project.tracks[t];
@@ -268,7 +268,7 @@ void Context::capture_scene(unsigned scene) {
     ui.scene_capture = false;
     if (host.song_playing()) { notice(ui::Icon::Ban, "Song playing"); return; }
     Edit edit;
-    edit.what = "Capture SEQ " + std::to_string(scene + 1);
+    edit.what = "Capture scene " + std::to_string(scene + 1);
     edit.track = ui.track;
     edit.scene_before = std::make_unique<SceneState>(scene_state(project, scene));
     unsigned count = keep_all(project, scene, stopped_now());
@@ -277,7 +277,7 @@ void Context::capture_scene(unsigned scene) {
     edits.push(std::move(edit));
     project.scene = uint8_t(scene);
     dirty = true;
-    notice(ui::Icon::Check, "SEQ " + std::to_string(scene + 1) + " captured");
+    notice(ui::Icon::Check, "Scene " + std::to_string(scene + 1) + " captured");
 }
 
 unsigned Context::tempo_now() const {

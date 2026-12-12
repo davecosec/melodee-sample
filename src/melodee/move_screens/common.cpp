@@ -15,7 +15,7 @@ struct Named { const char* tag; const char* name; };
 // Each page by PageId's order (ui_state.h).
 const Named names[] {
     {"PLAY", "Stage"}, {"KEYS", "Keys"}, {"SND", "Sounds"}, {"EDIT", "Edit"}, {"ROLL", "Roll"}, {"MOTN", "Motion"},
-    {"PATT", "Patterns"}, {"SONG", "Song"}, {"IN", "Input"}, {"FX", "Effects"}, {"SEND", "Sends"}, {"BUS", "Bus"},
+    {"CLIP", "Clips"}, {"SONG", "Song"}, {"IN", "Input"}, {"FX", "Effects"}, {"SEND", "Sends"}, {"BUS", "Bus"},
     {"MSTR", "Master"}, {"PADS", "Pads"}, {"SMP", "Samples"}, {"TRIM", "Trim"}, {"CHOP", "Chop"}, {"REC", "Record"},
     {"PROJ", "Projects"}, {"TMPO", "Tempo"}, {"PAD", "Pad"}, {"PLAY", "Play"}, {"AMP", "Amp Env"}, {"FILT", "Filter"},
     {"FLLW", "Follow"}, {"CLD", "Cloud"}, {"PNCH", "Punch"}, {"SETP", "Settings"}, {"SYS", "System"}, {"PFX", "Pad FX"},

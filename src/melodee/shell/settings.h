@@ -262,7 +262,7 @@ struct Settings {
                                     "Fader takeover", "Double Seq", "Capture bars", "Capture quantize", "Brightness", "Place bar", "Sample rate", "Audio buffer", "Recall grab", "Recall gap",
                                     "Recall trim end", "Take auto end", "Auto end after", "Silence below", "Screen mirror", "Resolution", "Frame rate",
                                     "Pad fade", "Tap Tempo light", "Repeat velocity", "Follow", "Font", "Rec quantize", "USB volume",
-                                    "USB-C in", "Direct level", "Autosave", "Note preview", "Mute", "Plug-in screens", "USB out", "File sharing", "Screensaver", "Seq + pad", "Mute quantize", "Fader lock", "Recall length", "Screensaver art", "Launch", "Sequences", "Expansions", "USB host", "Out to", "Out level", "In gain", "Slice fade",
+                                    "USB-C in", "Direct level", "Autosave", "Note preview", "Mute", "Plug-in screens", "USB out", "File sharing", "Screensaver", "Seq + pad", "Mute quantize", "Fader lock", "Recall length", "Screensaver art", "Launch", "Scenes", "Expansions", "USB host", "Out to", "Out level", "In gain", "Slice fade",
                                     "Right stick", "Key repeat", "Hint bar", "Metronome"};
         return names[row % Rows];
     }
@@ -309,7 +309,7 @@ struct Settings {
         case NotePreview: return note_preview ? "On" : "Off";
         case MuteKind: return note_mutes ? "Notes" : "Audio";
         case MuteQuantize: return mute_quantize ? "On" : "Off";
-        case Launch: return launch_at_end ? "Pattern end" : "Next bar";
+        case Launch: return launch_at_end ? "Clip end" : "Next bar";
         case Sequences: return sequences ? "On" : "Off";
         case ShelfOrder: { static const char* orders[] {"Track type", "Name", "Maker"}; return orders[shelf_order % 3]; }
         case FaderLock: return fader_lock ? "On" : "Off";
@@ -317,7 +317,7 @@ struct Settings {
         case KeyRepeat: return key_repeat == 0 ? "Slow" : key_repeat == 2 ? "Fast" : "Normal";
         case HintBar: return hint_bar ? "On" : "Off";
         case MetronomeSound: return click_sound_name(click_sound);
-        case SeqPads: return seq_pads_sequences ? "Sequences" : "Patterns";
+        case SeqPads: return seq_pads_sequences ? "Scenes" : "Clips";
         case PluginSkins: return plugin_skins ? "On" : "Off";
         case RepeatVelocity: return repeat_pressure ? "Pressure" : "Strike";
         case SeqFollow: return seq_follow == 1 ? "Page" : seq_follow == 2 ? "Step" : "Off";

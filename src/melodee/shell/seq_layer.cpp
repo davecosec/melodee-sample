@@ -38,10 +38,10 @@ void launch_one(Context& c, unsigned pattern, LaunchAt at) {
     }
     const bool first = c.pick(t, pattern, at); // kept in the sequence in hand (model/scene_links.h)
     c.ui.pattern_bank = uint8_t(pattern / pattern_pads); // its bank in view (−/+ cross from one to the next)
-    // "B5", "B5 new", or "SEQ 3 kept" when the sequence in hand kept nothing before; the clock while it waits for its
+    // "B5", "B5 new", or "Scene 3 kept" when the sequence in hand kept nothing before; the clock while it waits for its
     // bar (N9-A).
     const ui::Icon glyph = c.host.playing() && pattern != now ? ui::Icon::Clock : ui::Icon::Pattern;
-    c.notice(glyph, first ? "SEQ " + std::to_string(c.project.scene % pattern_count + 1) + " kept"
+    c.notice(glyph, first ? "Scene " + std::to_string(c.project.scene % pattern_count + 1) + " kept"
                           : pattern_name(pattern) + (target.empty() ? " new" : ""));
 }
 void launch_one(Context& c, unsigned pattern) { launch_one(c, pattern, c.hand_launch(false)); }
@@ -57,7 +57,7 @@ void new_take(Context& c) {
     int empty = -1;
     for (unsigned n = 0; n < pattern_count && empty < 0; ++n)
         if (c.patterns.at[t][n].empty()) empty = int(n);
-    if (empty < 0) { c.notice(ui::Icon::Ban, "No empty pattern"); return; }
+    if (empty < 0) { c.notice(ui::Icon::Ban, "No empty clip"); return; }
     launch_one(c, unsigned(empty), LaunchAt::NextBar);
     if (c.ui.recording) return;
     if (c.host.playing()) c.seq_record();
@@ -164,7 +164,7 @@ bool seq_pad(Context& c, unsigned pad, bool down) {
     }
     if (ui.pattern_held >= 0 && ui.pattern_held != int(pad)) { // Patterns without Seq: hold one, tap another: copy
         unsigned from = unsigned(ui.pattern_held);
-        c.edit_pattern(t, pad, "Copy pattern", [&] { c.copy_pattern(t, from, pad); });
+        c.edit_pattern(t, pad, "Copy clip", [&] { c.copy_pattern(t, from, pad); });
         c.notice(ui::Icon::Copy, pattern_name(from) + " to " + pattern_name(pad));
         ui.pattern_copied = true;
         return true;

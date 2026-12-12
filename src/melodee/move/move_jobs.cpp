@@ -311,7 +311,7 @@ bool MoveLayer::door_job(Job job, const Use& u, const Where& w, uint32_t now) {
         edit(now, [](Context& c) {
             const int p = empty_pattern(c, c.ui.track);
             if (p >= 0) c.pick(c.ui.track, unsigned(p));
-            else c.notice(ui::Icon::Ban, "No empty pattern");
+            else c.notice(ui::Icon::Ban, "No empty clip");
         });
         return true;
     default: return false; // Workflow, 16 Pitches: shell pages of their own (the plan's phase 2)
@@ -545,15 +545,15 @@ bool MoveLayer::key_job(Job job, const Use& u, const Where& w, uint32_t now) {
     case J::DeleteCurrentPattern:
         edit(now, [](Context& c) {
             const unsigned t = c.ui.track, p = c.track().pattern;
-            c.edit_pattern(t, p, "Clear pattern", [&] { c.clear_pattern(t, p); });
+            c.edit_pattern(t, p, "Clear clip", [&] { c.clear_pattern(t, p); });
         });
         return true;
     case J::DuplicatePattern:
         edit(now, [](Context& c) {
             const unsigned t = c.ui.track, from = c.track().pattern;
             const int to = empty_pattern(c, t);
-            if (to < 0) { c.notice(ui::Icon::Ban, "No empty pattern"); return; }
-            c.edit_pattern(t, unsigned(to), "Copy pattern", [&] { c.copy_pattern(t, from, unsigned(to)); });
+            if (to < 0) { c.notice(ui::Icon::Ban, "No empty clip"); return; }
+            c.edit_pattern(t, unsigned(to), "Copy clip", [&] { c.copy_pattern(t, from, unsigned(to)); });
             c.pick(t, unsigned(to));
         });
         return true;

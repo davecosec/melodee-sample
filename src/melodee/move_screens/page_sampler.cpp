@@ -46,7 +46,7 @@ void draw_chop(Screen& s, const Snapshot& snap) {
         unsigned first = 0;
         while (first < sampler_pads && snap.track().pads[first].used()) ++first;
         std::vector<Row> rows {{"Poly", "OVERLAP"}, {"Mono", "ONE AT A TIME"}, {"Thru", "TO THE END"}, {"Kit", ""},
-                               {"Pattern", snap.ui.settings.slice_pattern ? "ON" : "OFF"}};
+                               {"Clip", snap.ui.settings.slice_pattern ? "ON" : "OFF"}};
         list(s, body_x, 10, body_w, 45, rows, int(snap.ui.sheet_row % rows.size()));
         if (first < sampler_pads) detail(s, "From " + pad_label(first));
         return;
@@ -201,7 +201,7 @@ void draw_print(Screen& s, const Snapshot& snap) {
     }
     unsigned count = 0;
     for (unsigned p = 0; p < pattern_count; ++p) count += sheet.picked(p);
-    detail(s, number(int(count)) + (count == 1 ? " pattern" : " patterns"), "PUSH");
+    detail(s, number(int(count)) + (count == 1 ? " clip" : " clips"), "PUSH");
 }
 
 } // namespace melodee::move_screens
@@ -232,7 +232,7 @@ void draw_pads(Screen& s, const Snapshot& snap) {
 // Sequences (Scenes): the sequences of the bank, each its name and tempo, the one playing marked, the one in hand lit.
 void draw_scenes(Screen& s, const Snapshot& snap) {
     const unsigned in_hand = snap.project.scene % pattern_count;
-    rail(s, "SCNE", number(int(in_hand) + 1), "SEQ");
+    rail(s, "SCNE", number(int(in_hand) + 1), "SCN");
     if (knob_view(s, snap, "SCNE")) return;
     std::vector<Row> rows;
     const unsigned first = in_hand / 16 * 16;

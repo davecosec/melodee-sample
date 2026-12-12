@@ -40,8 +40,8 @@ inline unsigned midi_shown_index(unsigned row) {
 inline const char* midi_row_name(unsigned row) {
     static const char* const names[] {"MIDI port", "MIDI in channel", "MIDI out channel", "Track channel", "Track MIDI in",
                                       "Pad MIDI in", "Scale on white keys", "Pad MIDI out", "MIDI sync in", "MIDI sync out", "MIDI thru",
-                                      "Receive program change", "Send program change", "Remote channel", "Remote track CC", "Remote pattern CC",
-                                      "Remote sequence CC", "Remote play CC", "Remote record CC", "Remote preset CC", "Remote preset knob", "CV/sync out", "CV/sync base", "CV/sync division", "Parameter takeover",
+                                      "Receive program change", "Send program change", "Remote channel", "Remote track CC", "Remote clip CC",
+                                      "Remote scene CC", "Remote play CC", "Remote record CC", "Remote preset CC", "Remote preset knob", "CV/sync out", "CV/sync base", "CV/sync division", "Parameter takeover",
                                       "Knob FX takeover", "Fader takeover", "MIDI panic", "Reset factory settings"};
     return names[row % MidiRows];
 }

@@ -214,7 +214,7 @@ bool Context::record_song_audio(unsigned track, unsigned bar) {
     if (song_take.track >= 0) { notice(ui::Icon::Ban, "Still writing"); return false; }
     if (bar + 1 >= song_bars) { notice(ui::Icon::Ban, "Past song end"); return false; }
     const int found = song_take_pattern(project.song, patterns, t);
-    if (found < 0) { notice(ui::Icon::Ban, "No empty pattern"); return false; }
+    if (found < 0) { notice(ui::Icon::Ban, "No empty clip"); return false; }
     const unsigned p = unsigned(found);
     auto edit = std::make_unique<Edit>(begin_edit("Record audio", t, int(p), true));
     auto back = [&] { // the song and the pattern as they were

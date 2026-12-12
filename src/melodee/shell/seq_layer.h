@@ -5,7 +5,7 @@
 #include "surface/controls.h"
 #include <string>
 
-// Seq (docs/MELODEE.md, Sequencing): tap to open the SEQUENCE hub (Sequences, Patterns, Roll, Motion: the one last
+// Seq (docs/MELODEE.md, Sequencing): tap to open the SEQ hub (Sequences, Patterns, Roll, Motion: the one last
 // open; inside it home, Sequences; on Step Edit back to the page under it, shell/page_stack.h), hold to steer,
 // Shift + Seq for Step Edit. Held, on any page, the pads are the selected track's patterns, as on the Patterns page:
 //   pad              launches that pattern on the selected track only (next bar; stopped, at once); an empty one

@@ -217,15 +217,15 @@ void draw_notice(Paint& p, const Snapshot& s) {
     };
     const unsigned from = unsigned(std::max<int>(s.ui.copy_from, 0));
     if (s.ui.scene_capture && s.ui.page == PageId::Scenes) {
-        glyph = Icon::Pads; text = "Capture to SEQ"; // Scenes' Shift + B2: a pad takes what plays
+        glyph = Icon::Pads; text = "Capture to scene"; // Scenes' Shift + B2: a pad takes what plays
         mode = true;
     } else if (s.ui.copying == UiState::Copying::Pads) {
         char label[4]; pad_label(from, label);
         picking(Icon::Copy, "pad", label);
     } else if (s.ui.copying == UiState::Copying::Patterns) {
-        picking(Icon::Copy, "pattern", pattern_name(from));
+        picking(Icon::Copy, "clip", pattern_name(from));
     } else if (s.ui.copying == UiState::Copying::Scenes) {
-        picking(Icon::Copy, "SEQ", "SEQ " + juce::String(from + 1));
+        picking(Icon::Copy, "scene", "Scene " + juce::String(from + 1));
     } else if (s.ui.copying == UiState::Copying::Tracks) {
         picking(s.ui.moving ? Icon::Swap : Icon::Copy, "track", "T" + juce::String(from + 1));
     } else if (s.ui.copying == UiState::Copying::Keys) {

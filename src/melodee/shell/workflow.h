@@ -27,7 +27,7 @@ inline Binding workflow_card(const Project& project, const UiState&, const Patte
     case workflow_quantize: return {K::FeelStrength, 0, 0, 100, pattern.feel.strength};
     case workflow_grid: return {K::Division, 0, 0, int(Division::Count) - 1, int(pattern.division)};
     case workflow_signature: return {K::TimeSignature, 0, 0, int(time_signature_count) - 1, project.signature};
-    case workflow_tempo: { // the sequence in hand's own tempo; below 30, none (as Patterns' SEQUENCE card)
+    case workflow_tempo: { // the sequence in hand's own tempo; below 30, none (as Patterns' SCENE card)
         const unsigned scene = project.scene % pattern_count, tempo = project.scenes[scene].tempo;
         return {K::SceneTempo, int32_t(scene), 29, 300, tempo ? int((tempo + 5) / 10) : 29};
     }

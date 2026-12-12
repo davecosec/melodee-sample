@@ -506,7 +506,7 @@ bool project_sheet(const Snapshot& s, ui::CardSheet& m) {
                                    : saves_before_leaving(s.ui.settings.autosave, s.dirty, s.project_path) ? "SAVES FIRST" : "");
             break;
         case Revert: m.items[k] = card_item(Icon::Undo, "REVERT", "TO SAVED"); break;
-        case LoadKit: m.items[k] = card_item(Icon::Pads, "LOAD KIT", "NO PATTERNS"); break;
+        case LoadKit: m.items[k] = card_item(Icon::Pads, "LOAD KIT", "NO CLIPS"); break;
         case Save: m.items[k] = card_item(Icon::Save, "SAVE"); break;
         case SaveAsNew: m.items[k] = card_item(Icon::File, "SAVE AS NEW"); break;
         case Rename: m.items[k] = card_item(Icon::Keyboard, "RENAME"); break;

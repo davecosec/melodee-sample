@@ -36,11 +36,11 @@ void Context::chain_add(unsigned pattern) {
     if (tr.chain_count >= max_chain) { notice(ui::Icon::Pattern, "Chain full"); return; }
     if (!tr.chain_count) { chain_start(pattern); return; }
     tr.chain[tr.chain_count++] = uint8_t(pattern % pattern_count);
-    // The chain in three words at most, as far as they go, then how many more: "A1 > A2 > A3", "A1 > A2 +3", "SEQ 1 > 2",
-    // "SEQ 1 +4".
+    // The chain in three words at most, as far as they go, then how many more: "A1 > A2 > A3", "A1 > A2 +3", "Scene 1 > 2",
+    // "Scene 1 +4".
     const bool sequences = chain_lead == int(ui.track % track_count);
     const unsigned count = tr.chain_count, room = sequences ? 2 : 3, named = count <= room ? count : room - 1;
-    std::string shown = sequences ? "SEQ " : "";
+    std::string shown = sequences ? "Scene " : "";
     for (unsigned n = 0; n < named; ++n) shown += (n ? " > " : "") + (sequences ? std::to_string(tr.chain[n] + 1) : pattern_name(tr.chain[n]));
     if (count > named) shown += " +" + std::to_string(count - named);
     notice(ui::Icon::Pattern, shown);

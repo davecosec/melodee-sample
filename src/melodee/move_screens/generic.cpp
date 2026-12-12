@@ -6,6 +6,7 @@
 #include "melodee/move_screens/common.h"
 #include "melodee/move_screens/move_screens.h"
 #include "melodee/move_screens/pages.h"
+#include "melodee/shell/pattern_name.h"
 #include <algorithm>
 
 namespace melodee::move_screens {
@@ -16,7 +17,7 @@ void draw_generic(Screen& s, const Snapshot& snap) {
     if (knob_view(s, snap, look.tag)) return;
     title(s, look.name);
     cells(s, body_x, 11, body_w, 44, knob_cells(snap));
-    detail(s, track_name(snap, snap.ui.track), "P" + number(snap.track().pattern % pattern_count + 1));
+    detail(s, track_name(snap, snap.ui.track), pattern_name(unsigned(snap.track().pattern)));
 }
 
 void draw(Screen& s, const Snapshot& snap) {

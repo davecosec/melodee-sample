@@ -6,6 +6,7 @@
 #include "melodee/pages/common.h"
 #include "melodee/shell/mixer_channels.h"
 #include "melodee/shell/set_overview.h"
+#include "melodee/shell/pattern_name.h"
 #include <algorithm>
 #include <cmath>
 
@@ -110,7 +111,7 @@ void draw_song(Screen& s, const Snapshot& snap) {
     for (unsigned n = 0; n < song.marker_count; ++n) if (song.markers[n].bar <= cursor) marker = song.markers[n].name;
     if (at >= 0) {
         const auto& clip = song.clips[unsigned(at)];
-        detail(s, track_name(snap, snap.ui.track), "P" + number(clip.pattern % pattern_count + 1) + " " + number(clip.bars) + "B");
+        detail(s, track_name(snap, snap.ui.track), pattern_name(unsigned(clip.pattern)) + " " + number(clip.bars) + "B");
     } else {
         detail(s, marker.empty() ? track_name(snap, snap.ui.track) : marker, "EMPTY");
     }

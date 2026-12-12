@@ -2092,7 +2092,7 @@ const Preview previews[] {
     // (a print, on another page): its pill stays in the header until it ends.
     {"noticeban", [](Shell&, Snapshot& s) { // Seq held + Pad 13 with Sequences Off
          s.ui.page = PageId::Patterns; s.ui.track = 0;
-         said(s, ui::Icon::Ban, "Sequences off");
+         said(s, ui::Icon::Ban, "Scenes off");
      }},
     {"noticelimit", [](Shell&, Snapshot& s) { // a 129th cut on Chop
          on_stage(s, 3, 0, 0); s.sample = break_sample();

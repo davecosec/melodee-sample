@@ -60,7 +60,7 @@ void roll_write(Context& c, int key, uint8_t velocity, int pitch, int cutoff) {
         e.length = note_ticks(std::min(length, pattern.length - e.tick));
         e.velocity = uint8_t(std::clamp<int>(velocity, 1, 127));
         if (cutoff >= 0 && c.track().engine == EngineKind::Sampler) e.cutoff = uint8_t(std::min(cutoff, 100) + 1); // as Seq Record keeps it
-        if (!pattern.add(e)) { c.notice(ui::Icon::Pattern, "Pattern full"); return; }
+        if (!pattern.add(e)) { c.notice(ui::Icon::Pattern, "Clip full"); return; }
         c.sync_pattern(ui.track, c.track().pattern);
     }
     roll_follow(pattern, ui, lane);
@@ -111,7 +111,7 @@ bool roll_selection_wheel(Context& c, int way) {
         c.touch_scope(pattern_scope(c.project, ui), marks_gesture | (ui.shift ? 1u : 0u));
         const int max_key = c.track().engine == EngineKind::Sampler ? int(sampler_last_key) : 127;
         bool moved = ui.shift ? roll_marks_pitch(c.pattern(), ui, way, lane, max_key) : roll_marks_move(c.pattern(), ui, way);
-        if (!moved) { c.notice(ui::Icon::Ban, ui.shift ? "Out of range" : "At pattern edge"); return true; } // no room to move them
+        if (!moved) { c.notice(ui::Icon::Ban, ui.shift ? "Out of range" : "At clip edge"); return true; } // no room to move them
         c.sync_pattern(ui.track, c.track().pattern);
         roll_select(c.pattern(), ui, lane);
         if (ui.shift) roll_hear_marks(c, true); // at their new pitch, once the wheel rests
