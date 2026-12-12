@@ -87,6 +87,10 @@ float item(Paint& p, const HeaderItem& it, float x, bool measure_only) {
     }
     return 0;
 }
+
+Paint::Text bpm_text() { return plain(colour::text, type::bpm, Weight::Medium); }
+// Where the chips start: after the transport sign and the tempo.
+float chips_x(Paint& p, const Header& h) { return zone::pad + 13 + p.width(h.bpm, bpm_text()) + 5; }
 } // namespace
 
 void soft_keys(Paint& p, const SoftKeys& keys) {
@@ -140,10 +144,10 @@ void soft_keys(Paint& p, const SoftKeys& keys) {
 
 void header(Paint& p, const Header& h) {
     if (const auto own = app_look().header) { own(p, h); return; } // an app's own row (ui/app_look.h)
-    auto tempo = plain(colour::text, type::bpm, Weight::Medium);
+    auto tempo = bpm_text();
     // Two chips at most: the state chips come first (header_of), a page's own after them.
     std::vector<HeaderItem> left(h.left.begin(), h.left.begin() + std::min<size_t>(h.left.size(), 2));
-    float start = zone::pad + 13 + p.width(h.bpm, tempo) + 5; // the chips start after the transport sign and the tempo
+    float start = chips_x(p, h);
     auto left_width = [&] {
         float total = 0;
         for (const auto& it : left) total += item(p, it, 0, true) + 4;
@@ -195,6 +199,17 @@ void header(Paint& p, const Header& h) {
     for (const auto& it : left) x += item(p, it, x, false) + 4;
     float at = right - total;
     for (const auto& it : right_items) at += item(p, it, at, false) + 4;
+}
+
+float header_room(Paint& p, const Header& h) {
+    float room = zone::width - zone::pad - chips_x(p, h) - 2 - (8 + 4); // a pill's own edges and the gap after it
+    for (const auto& it : h.left) room -= item(p, it, 0, true) + 4;
+    float right = 0;
+    for (auto it : h.right) {
+        if (it.kind == HeaderItem::Kind::Tag) { it.engine = {}; it.text = {}; }
+        right += item(p, it, 0, true) + 4;
+    }
+    return room - (right > 0 ? right - 4 : 0);
 }
 
 } // namespace melodee::ui

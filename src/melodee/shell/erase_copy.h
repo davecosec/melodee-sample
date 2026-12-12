@@ -92,6 +92,8 @@ bool erase_tap(Context& c);
 void ask_clear_track(Context& c);
 // Shift + Erase with no copy under way: a copy armed, or done at once (copy_here()).
 void copy_press(Context& c, bool kit_pads, bool key_pads);
+// The notice as a copy or a track move under way is put down: "Copy off", "Move off".
+void copy_off_notice(Context& c);
 // A pad while a key copy waits (Copying::Keys): the key to copy, then where.
 void key_copy_pad(Context& c, unsigned pad);
 // A pad on Steps while a step copy waits (Copying::Steps): the step to copy, then where.

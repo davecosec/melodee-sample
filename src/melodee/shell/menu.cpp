@@ -3,6 +3,7 @@
 // The MENU's jobs on the MIDI thread (shell/menu.h has its rules): opening it, its keys, the wheel and the pads,
 // the sixteen places of GO and the cards of HERE. Every job calls what its printed key or shortcut calls.
 #include "melodee/shell/menu.h"
+#include "melodee/pages/pages.h"
 #include "melodee/shell/ask.h"
 #include "melodee/shell/card_access.h"
 #include "melodee/shell/context.h"
@@ -108,6 +109,8 @@ void run(Context& c, MenuJob job) {
     case J::Freeze: c.open_print_sheet(); break;
     case J::Stems: c.open_stems_sheet(); break;
     case J::Flatten: c.flatten_pad(); break;
+    case J::SequenceToSong: song_insert_sequence(c, scene); break; // the sequence in hand, to place on Song (issue 129)
+    case J::SongCopyPart: song_copy_part(c); break;
     case J::ModAdd: mod_add(c); break;
     case J::Chords: levels_chords_on_now(c); break; // as 16 Levels held + B2
     case J::ChordFile: // as 16 Levels held + B2 FILE, with Chords on

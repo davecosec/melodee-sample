@@ -14,7 +14,10 @@ void song_marker(Context& c);
 void song_chop(Context& c);
 void song_erase(Context& c);
 void song_copy(Context& c); // Shift + Erase: the clip after itself, as DUPLICATE
-bool song_copy_bars(Context& c); // Shift + Erase with a loop range: its bars copied (issue 60); Push then pastes them
+// In hand on Song, for Push or B3 PLACE to place at the cursor, again and again, until B1 CANCEL, Erase or another page:
+void song_copy_bars(Context& c);                   // Shift + Erase with a loop range: its bars (issue 60)
+void song_insert_sequence(Context& c, unsigned n); // the Menu on Sequences: sequence n, Song opened at its end (issue 129)
+void song_copy_part(Context& c);                   // the Menu on Song: the part at the cursor, on every track (issue 129)
 // The clip on lane `from_track` at bar `from_bar` copied onto lane `to_track` at `to_bar` (a device's Copy held + two
 // pads); onto another track's lane its pattern goes too, into that track's first empty one. False when none moved.
 bool song_copy_clip(Context& c, unsigned from_track, unsigned from_bar, unsigned to_track, unsigned to_bar);

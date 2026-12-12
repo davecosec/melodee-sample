@@ -96,7 +96,7 @@ inline unsigned menu_tile_turn(const UiState& ui, unsigned tile, int delta) {
 enum class MenuJob : uint8_t {
     None, SequenceCapture, SequenceName, SequenceFollowAll, SequenceLaunch, SequenceClear,
     PatternDouble, PatternHalf, PatternClear, TrackMove, TrackCopy, TrackClear, Looper, Freeze, ModAdd, Chords, ChordFile, Stems,
-    TrackName, TrackColour, SequenceColour, Flatten,
+    TrackName, TrackColour, SequenceColour, Flatten, SequenceToSong, SongCopyPart,
 };
 struct MenuItem {
     MenuJob job = MenuJob::None;
@@ -117,6 +117,7 @@ inline const char* menu_page_name(PageId page) {
     case PageId::Mixer: return "MIXER";
     case PageId::Rack: case PageId::Bus: case PageId::Master: case PageId::PadFx: return "EFFECTS";
     case PageId::Stage: return "STAGE";
+    case PageId::Song: return "SONG";
     default: return "";
     }
 }
@@ -130,6 +131,7 @@ inline unsigned menu_here(const Project& project, const UiState& ui, std::array<
     };
     switch (ui.page) {
     case PageId::Scenes:
+        if (!stock_song()) add(J::SequenceToSong, "INSERT INTO SONG", ""); // issue 129: in hand on Song, to place
         add(J::SequenceCapture, "CAPTURE", "SHIFT + B2");
         add(J::SequenceName, "NAME", "PUSH");
         add(J::SequenceColour, "COLOUR", "SHIFT + ENCODER"); // the colour sheet (shell/track_colours.h)
@@ -153,6 +155,9 @@ inline unsigned menu_here(const Project& project, const UiState& ui, std::array<
         break;
     case PageId::ModPage: // MOD and MACRO: the lane last turned onto the modulator or macro in hand
         add(J::ModAdd, "ADD TARGET", "SHIFT + B3");
+        break;
+    case PageId::Song: // issue 129: the part at the cursor in hand, to place again
+        if (project.song.count && !ui.song_export && !ui.jam_sheet && !stock_song()) add(J::SongCopyPart, "COPY PART", "");
         break;
     case PageId::Mixer: case PageId::Rack: case PageId::Bus: case PageId::Master: case PageId::PadFx: case PageId::Stage:
         if (ui.page == PageId::Stage && levels_keys(track).key[0] != LevelsKey::None) { // the pads as chords (shell/levels_keys.h), and their file

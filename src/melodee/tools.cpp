@@ -1304,6 +1304,10 @@ const Preview previews[] {
          s.ui.page = PageId::Mixer; s.ui.track = 2; s.playing = true;
          s.ui.menu = menu_here_view; s.ui.menu_row = 0;
      }},
+    {"menusong", [](Shell&, Snapshot& s) { // HERE on Song: COPY PART (issue 129)
+         s.ui.page = PageId::Song; s.ui.track = 2; s.ui.song_cursor = 24; s.ui.song_view = 16; s.ui.song_zoom = 2;
+         s.ui.menu = menu_here_view; s.ui.menu_row = 0;
+     }},
     {"padbankheld", [](Shell&, Snapshot& s) { on_stage(s, 0, StageKind::Arp); s.playing = true; s.ui.pad_bank = true; }}, // Pad Bank held: TRACKS / MOVE / COPY over the page
     {"stagearp", [](Shell&, Snapshot& s) { on_stage(s, 0, 1, 0); s.playing = true; s.project.tracks[0].arp_octaves = 2; }},
     {"stagearpheld", [](Shell&, Snapshot& s) { // keys held: the notes it plays from them, up and down
@@ -1935,6 +1939,20 @@ const Preview previews[] {
      }},
     {"songshift", [](Shell&, Snapshot& s) { // and with Shift held
          s.ui.page = PageId::Song; s.ui.track = 2; s.ui.song_cursor = 26; s.ui.song_view = 16; s.ui.shift = true;
+     }},
+    // Issue 129: a sequence in hand, CANCEL and PLACE on B1 and B3, the cursor at the song's end; markers two bars apart.
+    {"songinsert", [](Shell&, Snapshot& s) {
+         s.ui.page = PageId::Song; s.ui.track = 2; s.ui.song_cursor = 32; s.ui.song_view = 20; s.ui.song_zoom = 2;
+         auto& song = s.project.song;
+         song.markers[0] = {20, "INTRO"}; song.markers[1] = {22, "VERSE"}; song.markers[2] = {24, "CHORUS"}; song.marker_count = 3;
+         s.ui.copying = UiState::Copying::Bars; s.ui.song_hand_bars = 4;
+         std::snprintf(s.ui.song_hand, sizeof(s.ui.song_hand), "VERSE");
+     }},
+    {"songinsertlong", [](Shell&, Snapshot& s) { // the widest name and length beside EXT CLOCK, every track shown
+         s.ui.page = PageId::Song; s.ui.track = 2; s.ui.song_cursor = 32; s.ui.song_view = 17; s.ui.song_zoom = 2; s.ui.song_all = true;
+         s.following = true; s.tempo = 1284; s.ui.settings.midi.sync_in = MidiSync::Clock;
+         s.ui.copying = UiState::Copying::Bars; s.ui.song_hand_bars = 128;
+         std::snprintf(s.ui.song_hand, sizeof(s.ui.song_hand), "WWWWWWWWWWW");
      }},
     // Roadmap P5: the song's tempo lane, a step up on bar 9, a ramp to 140 on bar 17, a step down on bar 25; the
     // cursor on the ramp's point, Shift held: its tempo and shape on K1 and K2.
@@ -3569,6 +3587,8 @@ struct KnownText {
     const char *preview, *text, *why;
 };
 constexpr KnownText known_text[] = {
+    {"songinsert", "Ver\xe2\x80\xa6", ""}, // a marker's and the hand's name, shortened on purpose (issue 129)
+    {"songinsertlong", "Wwwwww\xe2\x80\xa6 \xc2\xb7 128 BARS", ""},
     {"scenesnames", "Chor\xe2\x80\xa6", ""}, // names shortened on purpose (issue 165)
     {"scenesnames", "Brea\xe2\x80\xa6", ""},
     {"scenesnames", "Bri\xe2\x80\xa6" "12", ""},

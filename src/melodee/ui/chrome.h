@@ -78,5 +78,8 @@ struct Header {
     unsigned lead = 0; // how many of `left` come first on every page (states, the pads chip): a page's own follow
 };
 void header(Paint& p, const Header& h);
+// The room the row has left for the text of one more pill, the track tag down to its number: what a page shortens a
+// name to for the pill's `shorter`.
+float header_room(Paint& p, const Header& h);
 
 } // namespace melodee::ui

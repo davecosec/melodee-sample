@@ -39,6 +39,8 @@ Icon job_icon(MenuJob job) {
     case J::Freeze: return Icon::Snow;
     case J::Stems: return Icon::Layers;
     case J::Flatten: return Icon::Wav;
+    case J::SequenceToSong: return Icon::Flag; // as SONG on GO
+    case J::SongCopyPart: return Icon::Copy;
     default: return Icon::None;
     }
 }

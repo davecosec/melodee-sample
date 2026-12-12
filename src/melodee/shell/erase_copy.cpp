@@ -108,6 +108,11 @@ bool erase_tap(Context& c) {
     }
 }
 
+void copy_off_notice(Context& c) {
+    if (c.ui.moving) c.notice(ui::Icon::Swap, "Move off");
+    else c.notice(ui::Icon::Copy, "Copy off");
+}
+
 void copy_press(Context& c, bool kit_pads, bool key_pads) {
     auto& ui = c.ui;
     auto arm = [&](UiState::Copying kind) { ui.stop_copying(); ui.copying = kind; ui.copy_from = -1; };
@@ -125,7 +130,7 @@ void copy_press(Context& c, bool kit_pads, bool key_pads) {
     case CopyHere::Steps: arm(UiState::Copying::Steps); ui.sheet_open = false; return;
     case CopyHere::Scenes: arm(UiState::Copying::Scenes); return;
     case CopyHere::Clip: song_copy(c); return;
-    case CopyHere::Bars: if (song_copy_bars(c)) arm(UiState::Copying::Bars); return; // issue 60: Push pastes them
+    case CopyHere::Bars: song_copy_bars(c); return; // issue 60: in hand, Push places them
     case CopyHere::Project: if (!project_copy(c)) c.notice(ui::Icon::Ban, "Projects only"); return; // the cursor on a project
     case CopyHere::Effect: chain_copy(c); return;
     case CopyHere::Slice: c.extract_slice(); return;

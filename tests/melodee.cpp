@@ -1887,7 +1887,7 @@ void button_remap() {
         std::array<MenuItem, menu_here_max> items {};
         f.page = PageId::Scenes;
         unsigned n = menu_here(*project, f, items);
-        CHECK(n == 5); // CAPTURE, NAME, COLOUR, LAUNCH, CLEAR
+        CHECK(n == 6); // INSERT INTO SONG, CAPTURE, NAME, COLOUR, LAUNCH, CLEAR
         for (unsigned k = 0; k < n; ++k) CHECK(items[k].job != MenuJob::SequenceFollowAll);
         f.page = PageId::Mixer; n = menu_here(*project, f, items);
         for (unsigned k = 0; k < n; ++k) CHECK(items[k].job != MenuJob::Looper && items[k].job != MenuJob::Freeze);
@@ -2107,7 +2107,26 @@ void button_remap() {
         std::array<MenuItem, menu_here_max> items {};
         UiState m; m.track = 0;
         m.page = PageId::Scenes;
-        CHECK(menu_here(*project, m, items) == 6 && items[0].job == MenuJob::SequenceCapture && items[2].job == MenuJob::SequenceColour && items[5].danger);
+        CHECK(menu_here(*project, m, items) == 7 && items[0].job == MenuJob::SequenceToSong && items[1].job == MenuJob::SequenceCapture);
+        CHECK(items[3].job == MenuJob::SequenceColour && items[6].job == MenuJob::SequenceClear && items[6].danger);
+        CHECK(std::string(items[0].name) == "INSERT INTO SONG" && !items[0].key[0] && !items[0].danger);
+        app_profile().stock_song = true; // the stock app's Song is a list of sequences already
+        CHECK(menu_here(*project, m, items) == 6 && items[0].job == MenuJob::SequenceCapture);
+        app_profile() = AppProfile {};
+        // Song (issue 129): COPY PART alone, with a clip to copy, on the timeline only.
+        {
+            auto sung = std::make_unique<Project>();
+            m.page = PageId::Song;
+            CHECK(std::string(menu_page_name(PageId::Song)) == "SONG" && menu_here(*sung, m, items) == 0);
+            CHECK(sung->song.place({0, 0, 0, 4, false}));
+            CHECK(menu_here(*sung, m, items) == 1 && items[0].job == MenuJob::SongCopyPart);
+            CHECK(std::string(items[0].name) == "COPY PART" && !items[0].key[0] && !items[0].danger);
+            m.song_export = true; CHECK(menu_here(*sung, m, items) == 0); m.song_export = false;
+            m.jam_sheet = true; CHECK(menu_here(*sung, m, items) == 0); m.jam_sheet = false;
+            app_profile().stock_song = true;
+            CHECK(menu_here(*sung, m, items) == 0);
+            app_profile() = AppProfile {};
+        }
         m.page = PageId::Mixer;
         unsigned count = menu_here(*project, m, items);
         CHECK(count >= 4 && items[0].job == MenuJob::TrackMove && items[count - 1].job == MenuJob::TrackClear);

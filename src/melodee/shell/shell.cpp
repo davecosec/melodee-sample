@@ -81,11 +81,6 @@ void let_go(Context& c, Button b) {
     }
 }
 
-// Copy (or a track move) left: said so, with its glyph.
-void copy_off_notice(Context& c) {
-    if (c.ui.moving) c.notice(ui::Icon::Swap, "Move off");
-    else c.notice(ui::Icon::Copy, "Copy off");
-}
 } // namespace
 
 Shell::Shell(EngineHost& host)

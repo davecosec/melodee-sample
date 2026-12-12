@@ -687,7 +687,7 @@ public:
     // Sampler tracks
     SampleLibrary* library = nullptr; // set by the app; the service thread reads the files
     std::vector<std::string> prog_paths; // the card's .progression files, as the Prog layout's wheel walks them (listed when first wanted)
-    SongSection song_section;             // Song's copied bars (issue 60, shell/song_range.h): Push pastes them
+    SongSection song_section;             // in hand on Song (issues 60, 129, shell/song_range.h): Push places it
     std::vector<std::string> prog_places; // and each one's place in 16 Levels FILE's folders (shell/progression_tree.h)
     std::string prog_folder;              // FILE's folder in view ("" the top) and its rows
     std::vector<ProgRow> prog_view;
