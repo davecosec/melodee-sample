@@ -2257,7 +2257,9 @@ void button_remap() {
         CHECK(one.markers[0].bar == 4 && one.tempo.points[0].bar == 6);                              // one lane: markers stay
         Song all = song;
         CHECK(song_paste(all, every, 2, 1200));
-        CHECK(all.clip_at(1, 6) >= 0 && all.clips[size_t(all.clip_at(1, 6))].bar == 6 && all.markers[0].bar == 8 && all.tempo.points[0].bar == 10);
+        CHECK(all.clip_at(1, 6) >= 0 && all.clips[size_t(all.clip_at(1, 6))].bar == 6 && all.markers[0].bar == 8);
+        CHECK(all.tempo.count == 3 && (all.tempo.points[0] == TempoPoint {2, 1200, false}) && (all.tempo.points[1] == TempoPoint {6, 1200, false}) && // no point set its tempo: its own
+              (all.tempo.points[2] == TempoPoint {10, 1300, false}));
         Song out = song;
         CHECK(song_remove_bars(out, 2, 6, song_all_lanes)); // bars 3-6 out of every lane
         CHECK(out.length() == 4 && out.clip_at(0, 0) >= 0 && out.clips[size_t(out.clip_at(0, 0))].bars == 2);
@@ -15137,6 +15139,68 @@ void song_parts() {
         song.tempo.erase(63);
         CHECK(song_paste(song, verse, 70, 1200));
         CHECK(song.tempo.count == song_tempo_points - 1 && tempo_at(song, 74) == 1062);
+    }
+    {   // A pad pressed sets the project's tempo: each sequence placed keeps its own, whatever was pressed last.
+        auto plan = std::make_unique<Project>();
+        auto notes = std::make_unique<PatternBank>();
+        synth(plan->tracks[0], 0);
+        put(notes->at[0][0], 0, 60, 100);
+        notes->at[0][0].length = 4 * bar;
+        for (unsigned n = 0; n < 3; ++n) plan->tracks[0].in_scene[n] = scene_value(0);
+        auto place = [&](Song& song, unsigned n, unsigned at) { // its pad, then the Menu's card
+            if (const unsigned own = plan->scenes[n].tempo) plan->tempo = uint16_t(own);
+            return song_paste(song, sequence_section(*plan, *notes, n), at, plan->tempo);
+        };
+        auto tempos = [&](const Song& song, std::initializer_list<int> parts) { // of each 4 bars, whatever the project's is now
+            bool all = true;
+            for (unsigned base : {600u, 1200u, 2000u}) {
+                unsigned at = 0;
+                for (int tempo : parts) {
+                    for (double in : {0.0, 2.0, 3.9})
+                        if (const int now = int(std::lround(song.tempo.at(at + in, base))); now != tempo) { std::printf("base %u: bar %g plays %d, not %d\n", base, at + in, now, tempo); all = false; }
+                    at += 4;
+                }
+            }
+            return all;
+        };
+        enum { intro, verse_own, hook };
+        plan->scenes[intro].tempo = 1200; plan->scenes[verse_own].tempo = 900;
+        plan->tempo = 1200;
+        Song song;
+        CHECK(place(song, intro, 0) && place(song, verse_own, 4) && place(song, intro, 8));
+        CHECK(tempos(song, {1200, 900, 1200}) && song.tempo.count == 3);
+        song = Song {}; // two in a row: one point; another put between them
+        CHECK(place(song, intro, 0) && place(song, intro, 4) && song.tempo.count == 1 && tempos(song, {1200, 1200}));
+        CHECK(place(song, verse_own, 4) && tempos(song, {1200, 900, 1200}));
+        song = Song {}; // no tempo of its own: what it played when its pad was pressed, while others have one
+        plan->tempo = 1200;
+        CHECK(place(song, hook, 0) && place(song, verse_own, 4) && tempos(song, {1200, 900}));
+        CHECK(place(song, hook, 8) && tempos(song, {1200, 900, 900}) && song.tempo.count == 2); // later it plays on
+        song = Song {}; // no sequence has a tempo: the Tempo page's
+        plan->scenes[intro].tempo = plan->scenes[verse_own].tempo = 0;
+        plan->tempo = 1200;
+        CHECK(place(song, intro, 0) && place(song, hook, 4) && place(song, verse_own, 4) && song.tempo.empty() && song.length() == 12);
+    }
+    {   // Every lane: the loop range moves on with its bars; a section put inside makes it longer. One lane: it stays.
+        auto looped = [](unsigned at, uint16_t lanes) {
+            Song song;
+            song.place({0, 0, 0, 16, false});
+            song.loop_start = 8; song.loop_end = 12;
+            return song_insert_bars(song, at, 4, lanes) ? std::make_pair(int(song.loop_start), int(song.loop_end)) : std::make_pair(-1, -1);
+        };
+        CHECK(looped(4, song_all_lanes) == std::make_pair(12, 16));
+        CHECK(looped(8, song_all_lanes) == std::make_pair(12, 16));
+        CHECK(looped(10, song_all_lanes) == std::make_pair(8, 16));
+        CHECK(looped(12, song_all_lanes) == std::make_pair(8, 12));
+        CHECK(looped(4, song_lanes(false, 0)) == std::make_pair(8, 12));
+        Song late; // past the last bar: refused, as for a clip
+        late.place({0, 0, 0, 16, false});
+        late.loop_start = 990; late.loop_end = 996;
+        CHECK(!song_insert_bars(late, 4, 4, song_all_lanes) && late.length() == 16 && late.loop_start == 990);
+        CHECK(song_insert_bars(late, 4, 3, song_all_lanes) && late.loop_end == song_bars);
+        Song none; // no loop: none made
+        none.place({0, 0, 0, 16, false});
+        CHECK(song_insert_bars(none, 0, 4, song_all_lanes) && !none.looping() && !none.loop_end);
     }
     {   // No room for the clips or the bars: nothing changes.
         auto same = [](const Song& a, const Song& b) {

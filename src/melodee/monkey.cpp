@@ -22,6 +22,7 @@
 #include "runtime/app.h"
 #include "surface/controls.h"
 #include "surface/leds.h"
+#include <cmath>
 #include <cstdio>
 #include <iterator>
 #include <memory>
@@ -532,6 +533,27 @@ unsigned song_script() {
     expect(song.clip_at(0, 0) >= 0 && !hand(), "undo of a track's move puts it down");
     part(); redo();
     expect(song.clip_at(5, 0) >= 0 && !hand(), "so does redo");
+
+    // Two sequences with tempos: their pads set the project's, each part in the song keeps its own.
+    for (unsigned n = 0; n < 2; ++n) c.project.tracks[1].in_scene[n] = 1;
+    c.project.scenes[0].tempo = 1200; c.project.scenes[1].tempo = 900;
+    song = Song {};
+    auto take = [&](unsigned n) { // its pad, then its card
+        c.open(PageId::Scenes);
+        pad(n, true); pad(n, false); wait(20);
+        open_menu(); tap(B::WheelPush);
+        expect(c.project.tempo == c.project.scenes[n].tempo && hand(), "a sequence's pad sets the tempo; its card takes it in hand");
+    };
+    auto plays = [&](std::initializer_list<std::pair<double, int>> tempos) {
+        bool all = true;
+        for (const auto& [at, tempo] : tempos) all = all && int(std::lround(song.tempo.at(at, c.project.tempo))) == tempo;
+        return all;
+    };
+    take(0); tap(B::WheelPush);
+    take(1); tap(B::WheelPush);
+    expect(song.length() == 8 && plays({{0, 1200}, {3.9, 1200}, {4, 900}, {7.9, 900}}), "one after the other: each part at its tempo");
+    take(0); ui.song_cursor = 6; tap(B::WheelPush);
+    expect(song.length() == 12 && plays({{0, 1200}, {4, 900}, {5.9, 900}, {6, 1200}, {9.9, 1200}, {10, 900}, {11.9, 900}}), "one in the middle: what follows keeps its tempo");
 
     c.project.scene = 9;
     c.open(PageId::Scenes);

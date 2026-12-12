@@ -28,6 +28,7 @@ struct SongSection {
     std::string name;
     uint16_t bars = 0;
     uint16_t lanes = 0;
+    uint16_t tempo_now = 0; // tenths: what it starts with where the song has set no tempo yet; 0: the project's goes on
     bool empty() const { return !bars; }
 };
 
@@ -97,8 +98,9 @@ inline unsigned song_splits_at(const Song& song, unsigned at, uint16_t lanes) {
 }
 
 // `bars` of silence at `at` on `lanes`: what starts there or after moves on, a clip across `at` is cut and its tail
-// moves on. In every lane the markers and the tempo lane's points at or after it move too. False (nothing done) when
-// the song would run out of clips or past its last bar.
+// moves on. In every lane the markers, the tempo lane's points and the loop range at or after it move too (a range it
+// falls inside gets longer). False (nothing done) when the song would run out of clips, or a clip or the loop past its
+// last bar.
 inline bool song_insert_bars(Song& song, unsigned at, unsigned bars, uint16_t lanes) {
     if (!bars) return true;
     if (song.count + song_splits_at(song, at, lanes) > song.clips.size()) return false;
@@ -106,6 +108,8 @@ inline bool song_insert_bars(Song& song, unsigned at, unsigned bars, uint16_t la
         const auto& c = song.clips[n];
         if (song_lane_in(lanes, c.track) && c.end() > at && c.end() + bars > song_bars) return false; // moved past the last bar
     }
+    const bool loop = lanes == song_all_lanes && song.looping() && song.loop_end > at;
+    if (loop && song.loop_end + bars > song_bars) return false;
     const unsigned count = song.count;
     for (unsigned n = 0; n < count; ++n) {
         auto& c = song.clips[n];
@@ -116,6 +120,10 @@ inline bool song_insert_bars(Song& song, unsigned at, unsigned bars, uint16_t la
         tail.bars = uint16_t(c.end() - at);
         c.bars = uint16_t(at - c.bar);
         song.clips[song.count++] = tail;
+    }
+    if (loop) {
+        if (song.loop_start >= at) song.loop_start = uint16_t(song.loop_start + bars);
+        song.loop_end = uint16_t(song.loop_end + bars);
     }
     if (lanes == song_all_lanes) {
         for (unsigned m = 0; m < song.marker_count; ++m)
@@ -243,20 +251,22 @@ inline bool song_cut_ramp(TempoLane& lane, const TempoLane& was, unsigned at, un
 }
 
 // The section's tempo points, the song's clips in place and room made in its tempo lane; `was` is the lane before
-// that. What comes after the section keeps its tempo. Nothing is placed when the points at its start and its end do
-// not fit; its later ones with no room are left out.
+// that. What comes after the section keeps its tempo. A pad pressed sets the project's tempo, so where no point sets
+// the song's yet the section's is always written, never compared with the project's. Nothing is placed when the points
+// at its start and its end do not fit; its later ones with no room are left out.
 inline void song_paste_tempo(Song& song, const SongSection& section, unsigned at, const TempoLane& was, unsigned base_tempo) {
     if (section.lanes != song_all_lanes) return;
     const unsigned end = at + section.bars, before = song_tempo_at(was, at, base_tempo);
     const auto& points = section.tempo;
     const bool starts = !points.empty() && !points[0].bar; // it sets a tempo on its first bar
-    const unsigned own = starts ? points[0].tempo : before;
     TempoLane lane = song.tempo;
+    const bool set = lane.count && lane.points[0].bar <= at;
     if (song_ramp_cut(was, at)) {
-        if (!song_cut_ramp(lane, was, at, end, own, base_tempo)) return;
+        if (!song_cut_ramp(lane, was, at, end, starts ? points[0].tempo : before, base_tempo)) return;
     } else {
         const bool ramps = points.size() > 1 && points[1].ramp; // from its first bar, so that needs its point
-        const bool placed = starts && (ramps || song_tempo_at(lane, at, base_tempo) != own);
+        const unsigned own = starts ? points[0].tempo : section.tempo_now;
+        const bool placed = starts ? ramps || !set || song_tempo_at(lane, at, base_tempo) != own : !set && own;
         if (!placed && points.size() <= (starts ? 1u : 0u)) return;
         if (placed && !lane.set(at, own, false)) return;
         if (song.length() > end && lane.at_bar(end) < 0 && !lane.set(end, before, false)) return;

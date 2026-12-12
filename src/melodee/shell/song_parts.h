@@ -23,7 +23,8 @@ inline std::string sequence_name(const Project& project, unsigned n) {
 
 // Sequence n as a section: a clip on each used track it keeps a pattern with notes for, muted where the sequence mutes
 // the track, all as long as the longest of them at its track's speed, in whole bars (a shorter pattern repeats inside
-// its clip). Its name is a marker on the first bar, its own tempo a step there. Empty when it has no notes.
+// its clip). Its name is a marker on the first bar, its own tempo a step there; with none, while
+// another sequence has one, the project's now (a pad pressed later changes that). Empty when it has no notes.
 inline SongSection sequence_section(const Project& project, const PatternBank& bank, unsigned n) {
     n %= pattern_count;
     SongSection out;
@@ -51,6 +52,7 @@ inline SongSection sequence_section(const Project& project, const PatternBank& b
     std::snprintf(mark.name, sizeof(mark.name), "%s", out.name.c_str());
     out.markers.push_back(mark);
     if (const unsigned tempo = project.scenes[n].tempo) out.tempo.push_back({0, uint16_t(tempo), false});
+    else if (std::any_of(project.scenes.begin(), project.scenes.end(), [](const Scene& s) { return s.tempo != 0; })) out.tempo_now = uint16_t(project.tempo);
     return out;
 }
 
