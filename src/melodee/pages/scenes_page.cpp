@@ -18,6 +18,7 @@
 // red ring stopped by a follow action).
 #include "melodee/pages/common.h"
 #include "melodee/pages/pages.h"
+#include "melodee/shell/short_name.h"
 #include "melodee/shell/erase_copy.h"
 #include "melodee/shell/features.h"
 #include "melodee/shell/sequences.h"
@@ -91,11 +92,11 @@ void draw(Paint& p, const Snapshot& s) {
         p.text(juce::String(n + 1), x + 4, y + 2, cw - 8, 13, plain(text, type::small, Weight::Bold));
         if (silence) p.fill(x + cw - 17, y + 8, 7, 1.5f, playing ? colour::bg : colour::sec); // – : silence
         if (sc.tempo) p.fill(x + cw - 7, y + 6, 3, 3, playing ? colour::bg : colour::text, 1.5f); // a tempo of its own (amber is for waiting)
-        if (sc.name[0]) { // its name when it fits whole, never cut; the one in hand's is beside the grid in full
+        if (sc.name[0]) { // its name, shortened where the cell is too narrow (shell/short_name.h); the one in hand's is beside the grid in full
             auto style = plain(text, type::small, Weight::Medium);
-            juce::String name(sc.name);
             constexpr float room = cw - 3; // a name of five capitals fits ("ARR-B", issue 165)
-            if (p.width(name, style) <= room) p.text(name, x + (cw - room) / 2, y + ch - 15, room, 13, style);
+            const auto name = juce::String::fromUTF8(short_name(sc.name, [&](const std::string& t) { return p.width(juce::String::fromUTF8(t.c_str()), style) <= room; }).c_str());
+            p.text(name, x + (cw - room) / 2, y + ch - 15, room, 13, style);
         }
     }
 

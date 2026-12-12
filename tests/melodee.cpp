@@ -137,6 +137,7 @@
 #include "melodee/shell/levels_keys.h"
 #include "melodee/shell/progression_tree.h"
 #include "melodee/shell/track_colours.h"
+#include "melodee/shell/short_name.h"
 #include "melodee/shell/time_correct.h"
 #include "melodee/shell/pad_context.h"
 #include "melodee/shell/pad_light.h"
@@ -15140,6 +15141,22 @@ void pad_tuner_maths() {
     CHECK(!pad_tuning(take, word).known);
 }
 
+void short_names() { // issue 165: a cell always shows something of a name
+    auto in = [](size_t room) { // a character a place, the ellipsis one
+        return [room](const std::string& t) { size_t n = 0; for (unsigned char c : t) n += (c & 0xC0) != 0x80; return n <= room; };
+    };
+    CHECK(short_name("ARR-B", in(5)) == "ARR-B");
+    CHECK(short_name("CHORUS", [](const std::string& t) { return t == "Chorus"; }) == "Chorus"); // small letters are narrower
+    CHECK(short_name("PRE-CHORUS", [](const std::string& t) { return t == "Pre-Chorus"; }) == "Pre-Chorus");
+    CHECK(short_name("VERSE 2", in(6)) == "Verse2");
+    CHECK(short_name("CHORUS 1", in(6)) == "Chor\xe2\x80\xa6" "1" && short_name("CHORUS 2", in(6)) == "Chor\xe2\x80\xa6" "2");
+    CHECK(short_name("BRIDGE12", in(6)) == "Bri\xe2\x80\xa6" "12");
+    CHECK(short_name("MAIN DROP A", in(6)) == "Main\xe2\x80\xa6" "A");
+    CHECK(short_name("BREAKDOWN", in(6)) == "Break\xe2\x80\xa6");
+    CHECK(short_name("VERSE 12", in(3)) == "Ve\xe2\x80\xa6" && short_name("WWW", in(1)) == "W");
+    for (const char* name : {"A B", "--", "123456", "X-"}) for (size_t room = 1; room < 8; ++room) CHECK(!short_name(name, in(room)).empty() && in(room)(short_name(name, in(room))));
+}
+
 void expansion_covers() {
     using namespace melodee::packs;
     // Vintage Organs' MPC2 demo: <type>drum</type> on a keygroup pack, an <img> it does not ship.
@@ -15430,6 +15447,7 @@ int main() {
     notice_form();
     sequence_chain_bar_line();
     pad_tuner_maths();
+    short_names();
     expansion_covers();
     project_sample_copies();
     stock_sequencer_cards();

@@ -3520,6 +3520,11 @@ const Preview previews[] {
          auto& f = shell.patterns().at[2][1].follow;
          f.action = uint8_t(FollowAction::Again); f.other = uint8_t(FollowAction::Stop); f.chance = 50; f.count = 2; f.plays = true;
      }},
+    {"scenesnames", [](Shell&, Snapshot& s) { // issue 165: names too long for their cells
+         s.ui.page = PageId::Scenes; s.ui.track = 2; s.project.scene = 1; preview_links(s);
+         const char* const names[] {"CHORUS", "VERSE 1", "VERSE 2", "BREAKDOWN", "BRIDGE 12", "PRE-CHORUS", "MAIN DROP A", "WWWWWWWWWWW", "ARR-B", "INTRO", "OUTRO LONG", "FILL"};
+         for (unsigned n = 0; n < std::size(names); ++n) s.project.scenes[n].set_name(names[n]);
+     }},
     // Roadmap P5: SCENES (B1 again on Patterns), the bank's scenes and the selected track's pattern's follow action.
     {"scenes", [](Shell& shell, Snapshot& s) {
          s.ui.page = PageId::Scenes; s.ui.track = 2; s.project.scene = 1; preview_links(s); s.playing = true;
@@ -3559,6 +3564,13 @@ struct KnownText {
     const char *preview, *text, *why;
 };
 constexpr KnownText known_text[] = {
+    {"scenesnames", "Chor\xe2\x80\xa6", ""}, // names shortened on purpose (issue 165)
+    {"scenesnames", "Brea\xe2\x80\xa6", ""},
+    {"scenesnames", "Bri\xe2\x80\xa6" "12", ""},
+    {"scenesnames", "Pre\xe2\x80\xa6", ""},
+    {"scenesnames", "Mai\xe2\x80\xa6" "A", ""},
+    {"scenesnames", "Www\xe2\x80\xa6", ""},
+    {"scenesnames", "Outro\xe2\x80\xa6", ""},
     {"keylist", "SAMPLER", "partly covered"},      // B3's list of pages over the header's track chip, for a moment
     {"mixerslide", "4", "partly covered"},         // strips to card 100 ms in: the card sliding over its neighbour
     {"mixerslide", "M", "partly covered"},
@@ -3567,7 +3579,7 @@ constexpr KnownText known_text[] = {
 };
 bool known_issue(const char* preview, const ui::TextIssue& i) {
     return std::any_of(std::begin(known_text), std::end(known_text), [&](const KnownText& k) {
-        return std::strcmp(k.preview, preview) == 0 && i.text == k.text && i.why == k.why;
+        return std::strcmp(k.preview, preview) == 0 && i.text == juce::String::fromUTF8(k.text) && i.why == k.why;
     });
 }
 
