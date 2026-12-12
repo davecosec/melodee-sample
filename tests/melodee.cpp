@@ -5374,6 +5374,14 @@ void midi_and_sync() {
         CHECK(note_tracks(config, own, 0, 2, 3, false) == 0);       // nobody listens, not MIDI Config's port
         CHECK(note_tracks(config, own, 0, 2, 3, true) == (1u << 2)); // MIDI Config's port: the selected track
         CHECK(note_tracks(config, own, heard, 2, 1, false) == 0);
+        // A program change launches a scene only with Receive program change on Scene, on MIDI Config's port and In
+        // channel; any other goes on to the tracks (a MIDI track sends it out).
+        MidiConfig programs;
+        CHECK(!program_launches(programs, 1, true));
+        programs.program_change = program_plugin; CHECK(!program_launches(programs, 1, true));
+        programs.program_change = program_sequence;
+        CHECK(program_launches(programs, 1, true) && program_launches(programs, 16, true) && !program_launches(programs, 1, false));
+        programs.in_channel = 3; CHECK(program_launches(programs, 3, true) && !program_launches(programs, 4, true));
         // Receive program change, Plug-in: the place in the preset list, past 128 with the Bank Select CCs before it.
         ProgramBanks banks;
         CHECK(banks.place(1, 0) == 0 && banks.place(1, 127) == 127);

@@ -178,10 +178,11 @@ void MidiIo::receive(Context& c, const MidiPortInfo& port, const MidiPacket& pac
     if (knob) { remote_knob(c, unsigned(m.getChannel()), unsigned(m.getControllerNumber()), unsigned(m.getControllerValue())); return; }
     if (remote.kind != RemoteJob::Kind::None) { do_remote(c, remote); return; }
     // Roadmap P4 (docs/MIDI_TRACKS.md M3): a channel message for a MIDI track goes out again on its own port and channel
-    // (notes, pressure, bend; CCs as they came), unless it would come straight back in (the input is one of its
-    // outputs and the channel is its own: the instrument wants Local Off); Thru then skips it, so nothing doubles.
+    // (notes, pressure, bend; CCs and program changes as they came), unless it would come straight back in (the input
+    // is one of its outputs and the channel is its own: the instrument wants Local Off); Thru then skips it, so nothing
+    // doubles.
     uint16_t echo = 0;
-    if (packet.size <= 3 && packet.bytes[0] >= 0x80 && packet.bytes[0] < 0xf0 && !m.isProgramChange()) {
+    if (channel_message && !(m.isProgramChange() && program_launches(config, unsigned(m.getChannel()), config_port))) {
         uint16_t tracks = note_tracks(config, own, heard, c.ui.track, unsigned(m.getChannel()), config_port);
         for (unsigned t = 0; t < track_count; ++t) {
             const auto& tr = c.project.tracks[t];
@@ -258,12 +259,13 @@ void MidiIo::receive(Context& c, const MidiPortInfo& port, const MidiPacket& pac
     int channel = m.getChannel();
     if (m.isController()) banks.control(unsigned(channel), unsigned(m.getControllerNumber()), unsigned(m.getControllerValue()));
     if (m.isProgramChange()) {
+        if (echo) echo_raw(c, packet.bytes.data(), packet.size, echo, packet.timestamp_ns);
         if (config.program_change == program_plugin) { // the plug-ins of the tracks a note on its channel would play
             c.midi_program(note_tracks(config, own, heard, c.ui.track, unsigned(channel), config_port),
                            banks.place(unsigned(channel), unsigned(m.getProgramChangeNumber())));
             return;
         }
-        if (!config_port || config.program_change != program_sequence || (config.in_channel && config.in_channel != channel)) return;
+        if (!program_launches(config, unsigned(channel), config_port)) return;
         int pattern = m.getProgramChangeNumber();
         if (pattern >= int(pattern_count)) return;
         c.launch_scene(unsigned(pattern), true); // sequence n, as a pad on Sequences

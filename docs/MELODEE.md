@@ -2467,8 +2467,8 @@ while following.
   track's banks) as it launches, ahead of its notes. PADS: Keys or Drums,
   and on Drums the last pad's note (K2), the bank's map drawn with
   General MIDI names. MIDI in on a MIDI track goes out again on its port
-  and channel (notes, pressure, bend, CCs; a CC a slot sends turns that
-  slot, recorded under Seq Record) unless it would loop back (its input
+  and channel (notes, pressure, bend, CCs, program changes but those that
+  launch scenes; a CC a slot sends turns that slot, recorded under Seq Record) unless it would loop back (its input
   is the track's output on its channel); Thru skips what was echoed.
   AUDIO: an input (Rear L / R, Rear, Mic, USB) as the track's sound
   through its strip, chain, sends, stems and bounce, MONITOR and LEVEL;

@@ -45,7 +45,9 @@ settings** in Settings, **SYSTEM**.
     kit). The mod wheel and the pitch wheel record as Motion lanes on the
     selected track, and so does pressure on a plug-in or MIDI track.
   - The sustain pedal (CC 64) holds a kit's notes. Plug-in tracks get every
-    CC as it comes. MIDI tracks send CCs out on their own port and channel.
+    CC as it comes. MIDI tracks send CCs and program changes out on their own
+    port and channel. With **Receive program change** on **Scene**, the
+    program changes that launch scenes are not sent on.
   - Each track can take its own controller. Select the track (**PAD BANK**
     + pad), set **Track channel**, then **Track MIDI in**. The selected
     track, sync, Thru and program changes for scenes listen on **MIDI
