@@ -352,7 +352,7 @@ void describe_card(const Snapshot& s, const Binding& b, ui::KnobCard& c) {
     case Kind::VaryAmount: c.label = "AMOUNT"; c.value = juce::String(b.value); c.unit = "%"; break;
     case Kind::TrackSpeed: c.label = "SPEED"; c.value = juce::String::fromUTF8(speed_name(unsigned(b.value))); break; // roadmap P1
     case Kind::FollowAction: case Kind::FollowOther: { // roadmap P5: a follow action, the first or the second
-        static const char* const names[] {"Off", "Next", "Previous", "Any", "Again", "Stop"};
+        static const char* const names[] {"Off", "Next", "Previous", "Any", "Again", "Stop", "Return"};
         c.label = b.kind == Kind::FollowAction ? "FOLLOW" : "OR";
         c.value = names[unsigned(b.value) % unsigned(FollowAction::Count)];
         break;

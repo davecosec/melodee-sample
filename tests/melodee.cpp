@@ -13017,6 +13017,62 @@ void scenes_p5() {
         for (auto& on : ons) CHECK(on.first == 60);
         delete host;
     }
+    // RETURN (issue 156): back to what the track did before the pattern, wherever that is.
+    {
+        using namespace midi_track;
+        CHECK(follow_target(unsigned(FA::Return), 1, filled, dice, 40) == 40 && follow_target(unsigned(FA::Return), 1, 0, dice, 40) == 40);
+        CHECK(follow_target(unsigned(FA::Return), 1, filled, dice) == 1 && follow_target(unsigned(FA::Return), 1, filled, dice, follow_silence) == -1);
+        CHECK(std::string(follow_name(unsigned(FA::Return))) == "RETURN");
+        struct Rig {
+            std::unique_ptr<Project> project = std::make_unique<Project>();
+            std::unique_ptr<PatternBank> bank = std::make_unique<PatternBank>();
+            std::unique_ptr<EngineHost> host = std::make_unique<EngineHost>();
+            std::vector<int32_t> buffer = std::vector<int32_t>(256);
+            Rig() {
+                load_sound(project->tracks[0], EngineKind::Midi, 0);
+                project->tracks[0].params[Port] = UsbC; project->tracks[0].params[Channel] = 1;
+                project->tempo = 1200;
+                for (int p : {0, 9, 50, 51}) put(bank->at[0][size_t(p)], 0, 60 + p, 100); // P1 and P10 play on, P51 and P52 are fills
+                for (int p : {50, 51}) bank->at[0][size_t(p)].follow.action = uint8_t(FollowAction::Return);
+            }
+            void start() { host->load(*project, *bank); tones_for(*host, *project); host->set_audio_format(44100, 384); play(); }
+            void play() { host->send({Command::Type::Play}); bars(0.5); }
+            void bars(double n) { for (unsigned b = 0; b < unsigned(n * 88200 / 128 + 0.5); ++b) { host->render(buffer.data(), 128, 1); MidiOutEvent e; while (host->take_midi(e)) {} } }
+            void launch(int p) { host->send({Command::Type::Pattern, 0, 0, 0, int16_t(p)}); }
+            bool stopped() const { return host->stopped_tracks() & 1; }
+        };
+        { // a fill, and back past the patterns between; the same fill launched twice; a fill launched from a fill
+            Rig r; r.start();
+            r.launch(9); r.bars(1); CHECK(r.host->pattern_of(0) == 9);
+            r.launch(50); r.bars(1); CHECK(r.host->pattern_of(0) == 50);
+            r.bars(1); CHECK(r.host->pattern_of(0) == 9 && r.host->follows_of(0) == 1);
+            r.bars(3); CHECK(r.host->pattern_of(0) == 9 && r.host->follows_of(0) == 1); // and plays on there
+            r.launch(50); r.bars(1); r.launch(50); r.bars(1); CHECK(r.host->pattern_of(0) == 50);
+            r.bars(1); CHECK(r.host->pattern_of(0) == 9);
+            r.launch(50); r.bars(1); r.launch(51); r.bars(1); CHECK(r.host->pattern_of(0) == 51);
+            r.bars(1); CHECK(r.host->pattern_of(0) == 9);
+            r.bars(2); CHECK(r.host->pattern_of(0) == 9);
+        }
+        { // nothing before it: it plays on. Stopped in a fill: Play goes on to the pattern before it
+            Rig r; r.project->tracks[0].pattern = 50; r.start();
+            r.bars(3); CHECK(r.host->pattern_of(0) == 50 && !r.stopped());
+            r.launch(0); r.bars(1); r.launch(50); r.bars(1); CHECK(r.host->pattern_of(0) == 50);
+            r.host->send({Command::Type::Stop}); r.play(); CHECK(r.host->pattern_of(0) == 50);
+            r.bars(1); CHECK(r.host->pattern_of(0) == 0);
+        }
+        { // patterns only looked at while stopped do not count, the one played last does
+            Rig r; r.start(); r.bars(1);
+            r.host->send({Command::Type::Stop}); r.launch(9); r.launch(50); r.play(); CHECK(r.host->pattern_of(0) == 50);
+            r.bars(1); CHECK(r.host->pattern_of(0) == 0);
+        }
+        { // a track that was off goes silent again; an empty pattern is gone back to as well
+            Rig r; r.project->tracks[0].off = true; r.start(); CHECK(r.stopped());
+            r.launch(50); r.bars(1); CHECK(r.host->pattern_of(0) == 50 && !r.stopped());
+            r.bars(1); CHECK(r.stopped());
+            r.launch(20); r.bars(1); r.launch(50); r.bars(1); CHECK(r.host->pattern_of(0) == 50);
+            r.bars(1); CHECK(r.host->pattern_of(0) == 20 && !r.stopped());
+        }
+    }
     // A scene's tempo takes over on the next bar while playing (at once while stopped).
     {
         auto project = std::make_unique<Project>();

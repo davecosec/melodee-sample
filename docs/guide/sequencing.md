@@ -747,7 +747,12 @@ pattern: what the pattern does after it has played for a while.
 
 ![FOLLOW](../images/screens/patternsfollow.png)
 
-- **K1** (**FOLLOW**): Next, Previous, Any, Again or Stop.
+- **K1** (**FOLLOW**): Next, Previous, Any, Again, Stop or Return.
+  **Return** goes back to the pattern the track played before this one,
+  wherever it is: set it on a fill, launch the fill, and the track goes back
+  by itself. A fill launched from another pattern set to Return goes back to
+  the pattern before both. If the track was off or stopped before, it goes
+  silent again. With nothing played before, the pattern plays on.
 - **K2** (**AFTER**): after 1–64 bars, or 1–64 plays.
 - **K3** (**CHANCE**): the chance of the first action. **SHIFT** + **K1**
   (**OR**) sets the second action.

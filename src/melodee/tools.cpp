@@ -3536,6 +3536,11 @@ const Preview previews[] {
          auto& f = shell.patterns().at[2][1].follow;
          f.action = uint8_t(FollowAction::Next); f.other = uint8_t(FollowAction::Any); f.chance = 75; f.count = 4;
      }},
+    {"scenesreturn", [](Shell& shell, Snapshot& s) { // issue 156: RETURN on K1's card and as the second action, the longest name there
+         s.ui.page = PageId::Scenes; s.ui.track = 2; s.project.scene = 1; preview_links(s); s.project.tracks[2].pattern = 1;
+         auto& f = shell.patterns().at[2][1].follow;
+         f.action = f.other = uint8_t(FollowAction::Return); f.chance = 0; f.count = 1; f.plays = true;
+     }},
     {"scenescapture", [](Shell&, Snapshot& s) { // Scenes, Shift + B2 CAPTURE: a pad picks the scene what plays goes to
          s.ui.page = PageId::Scenes; s.ui.track = 2; s.project.scene = 1; preview_links(s); s.playing = true;
          s.project.scenes[0].set_name("INTRO"); s.project.scenes[1].set_name("VERSE"); s.project.scenes[2].set_name("DROP");

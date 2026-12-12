@@ -8,6 +8,7 @@ Changes in Melodee for the Akai MPC Sample. Install and update steps, and the no
 
 - **Seven new metronome sounds.** Settings > **SEQ** > **Metronome** picks what the metronome and the count-in play: **Beep** (as before, the default), **Woodblock**, **Claves**, **Sticks**, **Side stick**, **Cowbell**, **Shaker** or **Pendulum**, a wind-up metronome with a bell on the bar. Each is heard once as you pick it, and the first beat of the bar stands out on all of them.
 - **Flex Beat records to Motion.** With **SEQ RECORD** on, the pads you press on Flex Beat and its mix go into the selected track's pattern, on two new Motion lanes: **FLEX BEAT** and **FLEX MIX**. You can also draw, move and erase their points on Motion. Melodee 0.14.2 and earlier opens such a project without these two lanes, and saving it there removes them.
+- **Follow action Return.** A pattern's **FOLLOW** can now be **Return**: after its bars or plays, the track goes back to the pattern it played before, wherever that is. Set it on a drum fill and launch the fill from any pattern. Fills launched one after another go back to the pattern before them, and a track that was off goes silent again. Melodee 0.14.2 and earlier opens such a pattern with **FOLLOW** Off (issue 156).
 
 ### Changed
 
