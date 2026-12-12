@@ -11,6 +11,7 @@
 // envelope and filter, and the sample's slices in Chop. It leaves the pad's
 // layers, mute group and Pad Link behind, so the stems can play together.
 #include "melodee/shell/context.h"
+#include "melodee/shell/pad_tuner.h"
 #include "melodee/shell/project_store.h"
 #include "melodee/shell/sample_library.h"
 #include "melodee/shell/stems_room.h"
@@ -176,7 +177,7 @@ void Context::stems_tick() {
         else if (loaded.ready && (!loaded.streamed || loaded.shaped)) {
             auto& ref = project.samples.edit(size_t(ui.chop_clean_slot));
             ref.frames = loaded.frames;
-            ref.root = loaded.root;
+            keep_note(ref, loaded.root, loaded.cents);
             ui.chop_cleaning = false;
             if (ui.page == PageId::Chop && ui.chop_mode == ChopMode::Auto && ui.chop_clean_for == ui.chop_sample) chop_clean_key();
         }
@@ -211,7 +212,7 @@ void Context::stems_landed() {
         std::snprintf(ref.path, sizeof(ref.path), "%s", loaded.path.c_str());
         std::snprintf(ref.name, sizeof(ref.name), "%s", loaded.name.c_str());
         ref.frames = loaded.frames;
-        ref.root = loaded.root;
+        keep_note(ref, loaded.root, loaded.cents);
         if (!placed_any) after = unsigned(was.pad) % sampler_pads;
         int kit = -1;
         for (unsigned k = 1; k < sampler_pads && kit < 0; ++k)

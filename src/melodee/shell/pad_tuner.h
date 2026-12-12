@@ -18,6 +18,13 @@ struct PadTuning {
     int cents = 0;       // -50 .. 50 off it
 };
 
+// A file read onto its slot: the note found in it and its cents, together (a root without its cents is no note to the
+// tuner). One not read yet (a long file's comes after it plays) keeps its cents unread, so both are taken then.
+inline void keep_note(SampleRef& ref, int8_t root, int8_t cents) {
+    ref.root = root;
+    ref.cents = root == root_unread ? cents_unread : cents;
+}
+
 inline PadTuning pad_tuning(const SampleRef& ref, const PadSound& pad) {
     PadTuning out;
     if (ref.root < 0 || ref.root > 11 || ref.cents == cents_unread) return out;

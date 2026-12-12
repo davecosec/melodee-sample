@@ -15018,6 +15018,15 @@ void pad_tuner_maths() {
     pad.fine = int8_t(tuned_fine(ref.cents, pad.fine));
     t = pad_tuning(ref, pad);
     CHECK(t.pitch_class == 9 && t.cents == 0);
+    // A take landed on its slot shows its note at once: its cents come with it. A long one's, not read yet, wait.
+    SampleRef take;
+    keep_note(take, 2, -12);
+    t = pad_tuning(take, PadSound {});
+    CHECK(t.known && t.pitch_class == 2 && t.cents == -12);
+    keep_note(take, root_unread, 0);
+    CHECK(take.root == root_unread && take.cents == cents_unread);
+    keep_note(take, root_none, 0);
+    CHECK(!pad_tuning(take, PadSound {}).known);
 }
 
 void expansion_covers() {

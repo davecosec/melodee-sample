@@ -26,6 +26,7 @@
 #include "melodee/shell/app_profile.h"
 #include "melodee/shell/card_paths.h"
 #include "melodee/shell/context.h"
+#include "melodee/shell/pad_tuner.h"
 #include "melodee/shell/empty_pad.h"
 #include "melodee/shell/new_track.h"
 #include "melodee/shell/sample_library.h"
@@ -342,7 +343,7 @@ void Context::files_landed() {
         std::snprintf(ref.path, sizeof(ref.path), "%s", loaded.path.empty() ? ("(memory) " + loaded.name).c_str() : loaded.path.c_str());
         std::snprintf(ref.name, sizeof(ref.name), "%s", loaded.name.c_str());
         ref.frames = loaded.frames;
-        ref.root = loaded.root;
+        keep_note(ref, loaded.root, loaded.cents);
         dirty = true;
         auto& t = project.tracks[was.track % track_count];
         if (was.land == 2) { take_landed(was.track, unsigned(was.pad) % sampler_pads, unsigned(was.slot), loaded); continue; }

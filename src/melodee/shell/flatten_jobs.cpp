@@ -15,6 +15,7 @@
 #include "melodee/plugin/plugin_rack.h"
 #include "melodee/shell/app_profile.h"
 #include "melodee/shell/context.h"
+#include "melodee/shell/pad_tuner.h"
 #include "melodee/shell/print_engine.h"
 #include "melodee/shell/project_store.h"
 #include "melodee/shell/sample_library.h"
@@ -272,7 +273,7 @@ void Context::flatten_landed() {
             std::snprintf(ref.path, sizeof(ref.path), "%s", loaded.path.c_str());
             std::snprintf(ref.name, sizeof(ref.name), "%s", fs::path(loaded.path).stem().string().c_str());
             ref.frames = loaded.frames;
-            ref.root = loaded.root; ref.cents = loaded.cents;
+            keep_note(ref, loaded.root, loaded.cents);
             close_gesture();
             Edit edit;
             edit.track = uint8_t(t);
@@ -302,7 +303,7 @@ void Context::flatten_landed() {
         std::snprintf(ref.path, sizeof(ref.path), "%s", loaded.path.c_str());
         std::snprintf(ref.name, sizeof(ref.name), "%s", flatten_from.stock ? fs::path(loaded.path).stem().string().c_str() : loaded.name.c_str()); // the stock app's: the file's name as it is
         ref.frames = loaded.frames;
-        ref.root = loaded.root; ref.cents = loaded.cents;
+        keep_note(ref, loaded.root, loaded.cents);
         close_gesture(); // a pot's turns came before it
         if (normalized) { // the stock app's Normalize: every pad of the kit on the old sample plays the new one, as it was
             const uint16_t old_slot = flatten_from.sound.sample;
