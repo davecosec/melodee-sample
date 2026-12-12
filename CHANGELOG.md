@@ -6,6 +6,7 @@ Changes in Melodee for the Akai MPC Sample. Install and update steps, and the no
 
 ### Fixed
 
+- **MPC kits with linked pads play all their velocity layers.** Some MPC kits (`.xpm`) spread a sound's velocity layers over linked pads, and only the first pad's layers played. A linked pad in the same bank is now the pad's **Pad Link**, and linked pads in other banks give their layers to the first pad. Kits whose layers each name a slice of one shared WAV now play that slice (issue 62). Thanks to dave.
 - **The waveform follows Normalize.** After **SHIFT** + **B2** on Trim the sound got louder but its waveform stayed the same size, for loaded samples and recorded takes. It is now drawn as loud as the pad plays it on Trim, Chop, Pads and Step Edit, zoomed in too, so quiet parts are easier to see. **UNDO** brings both back.
 
 ## 0.15.0 (2026-12-12)

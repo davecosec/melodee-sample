@@ -1832,20 +1832,27 @@ the file holds, to the bit.
   velocities, tune, volume and pan) while the project's free sample slots
   hold every layer's file; one of more, or one the slots no longer hold,
   plays its layers as an instrument named `<program>.xpm#<pad>`, streamed
-  from the card as an SFZ is, as before. A kit's six, eight or twelve velocity
-  layers over its instruments' four are spread across linked pads (an .xpm's
-  `SimultTarget1-4`); a pad's linked pads are merged into that one instrument,
-  its own layers first, up to sixteen, so the pad plays them all (engine/keygroup.cpp
-  `keygroup_merge_simult()`). An MPC 3 kit's layers may name a file one up
+  from the card as an SFZ is, as before. A pad an .xpm links to one of its own
+  bank (`SimultTarget1`) gets it as its Pad Link, as an `.xpj`'s pad does. A
+  kit's more velocity layers than an instrument holds (four in an MPC 2
+  program, eight in an MPC 3 one) are spread across linked pads, often in other
+  banks; the pads Pad Link cannot reach are merged into the one that links to
+  them, its own layers first, up to 64, each layer with its pad's tune, volume
+  and pan (engine/keygroup.cpp `keygroup_merge_simult()`). A linked pad of
+  another bank whose envelope, filter, sends or play differ is not merged and
+  does not play with it. An MPC 3 kit's layers may name a file one up
   from its data folder (`../Samples/Hats.wav`: the kit's folder's `Samples/`)
   and play one slice of it, its `sliceIndex` in the WAV's own slices (the atem
   chunk, `mpc_file_slices()`), unless the layer gives a region inside the file;
   a layer naming only a folder plays nothing. The slice is resolved for an
-  `.xpm`'s XML layers and an MPC 3 program, and for an `.xpj` project's pads and
+  `.xpm`'s XML layers and an MPC 3 program, and for an `.xpj` project's pads of two or more layers and
   keygroup track too (shell/mpc_program.cpp `resolve_program_slices()`, and an
   `.xpj`'s pads by `slice_layers()`); the region it names may be the whole file
   or one of the file's own slices, the last slice's end at the file's last
-  frame or one past it. Carried over: the pad's volume, pan, tune, play type (One
+  frame or one past it. A `sliceIndex` of 128 (the whole sample) or 129 (a
+  region of its own) names no slice. An `.xpj` pad of one layer keeps its
+  region: its `sliceIndex` is the slice in hand while the stock app's Chop is
+  open. Carried over: the pad's volume, pan, tune, play type (One
   Shot, Note On), mono, mute group, envelope, velocity, filter (a one-pole as
   the two-pole kind) and filter envelope; each layer's tune, volume, pan,
   region and loop; the pads' colours (the program's ProgramPads: each pad's

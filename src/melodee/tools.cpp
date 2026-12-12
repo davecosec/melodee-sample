@@ -4198,8 +4198,8 @@ static int mpc_import(const char* path) {
             if (!pad.used()) continue;
             char label[4];
             pad_label(n, label);
-            std::printf("pad %s file=%s start=%u end=%u level=%u pan=%d pitch=%d play=%d mono=%d group=%u filter=%s cutoff=%u warp=%u attack=%u decay=%u loop=%d colour=%06x\n", label, project->samples[pad.sample].name,
-                        pad.start, pad.end, pad.level, pad.pan, pad.pitch, int(pad.play), pad.mono, pad.group, pad_filter_name(pad.filter), pad.cutoff, pad.warp, pad.attack, pad.decay, pad.loop, unsigned(pad.colour));
+            std::printf("pad %s file=%s start=%u end=%u level=%u pan=%d pitch=%d play=%d mono=%d group=%u filter=%s cutoff=%u warp=%u attack=%u decay=%u loop=%d colour=%06x link=%u\n", label, project->samples[pad.sample].name,
+                        pad.start, pad.end, pad.level, pad.pan, pad.pitch, int(pad.play), pad.mono, pad.group, pad_filter_name(pad.filter), pad.cutoff, pad.warp, pad.attack, pad.decay, pad.loop, unsigned(pad.colour), pad.link);
             const auto& ref = project->samples[pad.sample];
             std::string file, which;
             if (ref.instrument() && split_program_pad(ref.path, file, which) && which.size() > 1 && which[0] == 'k') { // a keygroup track's

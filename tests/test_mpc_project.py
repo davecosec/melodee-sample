@@ -294,6 +294,58 @@ class MpcProject(unittest.TestCase):
         self.assertIn("B.wav", head.stdout)
         self.assertIn("C.wav", head.stdout)
 
+    def test_xpm_pad_link(self):
+        # A pad linked to one of its own bank is the kit's Pad Link: the linked pad plays with its own tune and pan,
+        # and its layers are not given to the first pad as well.
+        with tempfile.TemporaryDirectory() as folder:
+            for name in ("A.wav", "B.wav"):
+                (Path(folder) / name).write_bytes(wav(44100))
+            path = Path(folder) / "Kit.xpm"
+            path.write_text('<?xml version="1.0"?>\n'
+                            '<MPCVObject><Program type="Drum"><ProgramName>Kit</ProgramName><Instruments>'
+                            '<Instrument number="1"><SimultTarget1>2</SimultTarget1><Layers><Layer number="1">'
+                            '<SampleName>A</SampleName></Layer></Layers></Instrument>'
+                            '<Instrument number="2"><TuneCoarse>-12</TuneCoarse><Pan>1.0</Pan><Layers><Layer number="1">'
+                            '<SampleName>B</SampleName></Layer></Layers></Instrument>'
+                            '</Instruments></Program></MPCVObject>\n')
+            result = self.run_tool(path)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertRegex(result.stdout, r"pad A01 file=A .* link=2\b")
+        self.assertRegex(result.stdout, r"pad A02 file=B .* pan=50 pitch=-12 .* link=0\b")
+        self.assertNotIn("layers=", result.stdout)
+
+    def test_xpj_linked_layered_pads(self):
+        # Two pads of two layers, the first linked to the second: Pad Link plays the second, so the first keeps two.
+        with tempfile.TemporaryDirectory() as folder:
+            data = Path(folder) / "Song_[ProjectData]"
+            data.mkdir()
+            for name in ("A.wav", "B.wav", "C.wav", "D.wav"):
+                (data / name).write_bytes(wav(44100))
+            def pad(low, high, target):
+                made = instrument()
+                made["layersv"] = [{"active": True, "sampleFile": low, "sliceIndex": 129, "velocityStart": 1, "velocityEnd": 63},
+                                   {"active": True, "sampleFile": high, "sliceIndex": 129, "velocityStart": 64, "velocityEnd": 127}]
+                made["simultPlayTargets"] = {"value0": target, "value1": 0, "value2": 0, "value3": 0}
+                return made
+            result = self.run_tool(write(folder, "Song", project([pad("A.wav", "B.wav", 2), pad("C.wav", "D.wav", 0)])))
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertRegex(result.stdout, r"pad A01 .* link=2\b")
+        self.assertEqual(result.stdout.count("  layers=2 "), 2, result.stdout)
+
+    def test_slice_index_128_is_no_slice(self):
+        # 128 is the whole sample and 129 a region of its own, also for a WAV of more than 128 slices.
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / "Many.wav").write_bytes(sliced_wav(44100, 4000, [(n * 20, n * 20 + 20) for n in range(200)]))
+            path = Path(folder) / "Kit.xpm"
+            path.write_text('<?xml version="1.0"?>\n'
+                            '<MPCVObject><Program type="Drum"><ProgramName>Kit</ProgramName><Instruments>'
+                            '<Instrument number="1"><Layers><Layer number="1"><SampleName>Many</SampleName>'
+                            '<SliceIndex>128</SliceIndex><SliceStart>0</SliceStart><SliceEnd>3999</SliceEnd>'
+                            '</Layer></Layers></Instrument></Instruments></Program></MPCVObject>\n')
+            result = self.run_tool(path)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("pad A01 file=Many start=0 end=3999", result.stdout)
+
     def test_xpj_pad_slice_index(self):
         # Issue 62 in an .xpj project's pads: layers of one chained WAV, each by sliceIndex, their sliceInfo the
         # whole file. The zones get each slice's start.
