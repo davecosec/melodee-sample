@@ -1885,7 +1885,8 @@ the file holds, to the bit.
   B1 TRIM): every way to Trim (B1 here, Chop again, Sample Record on
   Record, Shift + Pad 13) lands there.
   - Trim: K1 start, K2 end, K3 loop point; Shift + K1–K3 zoom at that
-    handle; Shift + B1 Loop Lock; Shift + B2 Normalize (a gain, one undo).
+    handle; Shift + B1 Loop Lock; Shift + B2 Normalize (a gain, one undo;
+    the waveforms are raised by it, `shell/wave_gain.h`).
     On a pad holding an instrument it is ZONES (above, SFZ instruments).
   - Layers (roadmap P3): up to eight samples on a pad, as MPC 3 has. Layer 1 is the pad's
     own sample and region; layers 2–8 each play another sample (its whole

@@ -50,6 +50,7 @@
 #include "melodee/shell/seq_layer.h"
 #include "melodee/shell/shift_pads.h"
 #include "melodee/shell/track_colours.h"
+#include "melodee/shell/wave_gain.h"
 #include "surface/controls.h"
 #include <algorithm>
 #include <cmath>
@@ -1183,6 +1184,7 @@ void Shell::snapshot(Snapshot& out, uint32_t now) {
         const auto& t = project_->tracks[ui_.track];
         // Step Edit's SOUND row: the sample the step in hand plays (its own, else its pad's)
         unsigned step_slot = no_sample;
+        int step_gain = 0; // its pad's Normalize, which its own sample plays at too
         if (ui_.page == PageId::StepEdit && step_set(t, ui_.step_cards) == cards_sound) {
             const auto& p = patterns_->at[ui_.track % track_count][t.pattern % pattern_count]; // the pattern Step Edit edits
             const int n = lane_event(p, sound_step(ui_, p), steps_lane(t));
@@ -1191,14 +1193,27 @@ void Shell::snapshot(Snapshot& out, uint32_t now) {
                 step_slot = e.sample ? e.sample - 1u
                           : t.engine == EngineKind::Keygroup ? t.pads[0].sample
                           : e.key >= sampler_first_note ? t.pads[(e.key - sampler_first_note) % sampler_pads].sample : no_sample;
+                step_gain = t.engine == EngineKind::Keygroup ? t.pads[0].gain
+                          : e.key >= sampler_first_note ? t.pads[(e.key - sampler_first_note) % sampler_pads].gain : 0;
             }
         }
+        const bool sheet = ui_.page == PageId::Samples && ui_.browse.up();
+        const bool step_slices = sounds_open(ui_) && ui_.sounds_slices && step_slot < sample_slots;
         unsigned slot = ui_.page == PageId::Chop ? context_.chop_cut_slot() // Chop: CLEAN shows the drums stem
-                      : ui_.page == PageId::Samples && ui_.browse.up() ? unsigned(ui_.browse.slot) // the trim sheet's file
-                      : sounds_open(ui_) && ui_.sounds_slices && step_slot < sample_slots ? step_slot // the sounds' SLICES: the step's sample
+                      : sheet ? unsigned(ui_.browse.slot) // the trim sheet's file
+                      : step_slices ? step_slot // the sounds' SLICES: the step's sample
                       : t.pads[t.last_pad % sampler_pads].sample;
+        // Each waveform as loud as its pad plays it: Normalize is the pad's gain, not in the file's peaks (shell/wave_gain.h).
+        const int chop_pad = ui_.page == PageId::Chop ? context_.chop_kit_pad() : -1;
+        const int wave_gain = ui_.page == PageId::Chop ? (chop_pad >= 0 ? t.pads[size_t(chop_pad)].gain : 0)
+                            : sheet ? 0 // a file, on no pad yet
+                            : step_slices ? step_gain
+                            : t.pads[t.last_pad % sampler_pads].gain;
         out.step_wave_shown = step_slot < sample_slots && library_->thumbnail(step_slot, 0, 0, out.step_wave.data(), unsigned(out.step_wave.size()));
+        raise_wave(out.step_wave, step_gain);
         out.sample = slot < sample_slots ? library_->slot(slot) : LoadedSample {};
+        raise_wave(out.sample.overview, wave_gain);
+        for (auto& side : out.sample.sides) raise_wave(side, wave_gain);
         out.zone_file = out.sample.instrument && ui_.page != PageId::Chop ? library_->zone_file(slot, ui_.zone) : std::string();
         // Trim and Chop zoomed in: the view's own peaks, from the audio (the overview's 512 are too few that close).
         const FrameView view = zoomed_view();
@@ -1206,20 +1221,26 @@ void Shell::snapshot(Snapshot& out, uint32_t now) {
         uint8_t* const sides[2] = {out.detail_sides[0].data(), out.detail_sides[1].data()};
         if (view.width() && slot < sample_slots && library_->detail(slot, view.from, view.to, out.detail.data(), unsigned(out.detail.size()), sides)) {
             out.detail_from = view.from; out.detail_to = view.to;
+            raise_wave(out.detail, wave_gain);
+            for (auto& side : out.detail_sides) raise_wave(side, wave_gain);
         }
         out.pad_waves_shown = 0;
         if (sounds_open(ui_) && !ui_.sounds_slices) { // Step Edit's sounds on the pads: the shown track's bank
             const auto& source = project_->tracks[ui_.sounds_track % track_count];
             for (unsigned n = 0; n < 16; ++n) {
                 const auto& pad = source.pads[(ui_.sounds_bank % sampler_banks * 16 + n) % sampler_pads];
-                if (pad.used() && library_->thumbnail(pad.sample, pad.start, pad.end, out.pad_waves[n].data(), 32))
+                if (pad.used() && library_->thumbnail(pad.sample, pad.start, pad.end, out.pad_waves[n].data(), 32)) {
+                    raise_wave(out.pad_waves[n], pad.gain);
                     out.pad_waves_shown = uint16_t(out.pad_waves_shown | 1u << n);
+                }
             }
         } else if ((ui_.page == PageId::Pads || ui_.sample_held) && t.engine == EngineKind::Sampler) // pads B (and Sample held's): the bank's sixteen waveforms
             for (unsigned n = 0; n < 16; ++n) {
                 const auto& pad = t.pads[t.bank % sampler_banks * 16 + n];
-                if (pad.used() && library_->thumbnail(pad.sample, pad.start, pad.end, out.pad_waves[n].data(), 32))
+                if (pad.used() && library_->thumbnail(pad.sample, pad.start, pad.end, out.pad_waves[n].data(), 32)) {
+                    raise_wave(out.pad_waves[n], pad.gain);
                     out.pad_waves_shown = uint16_t(out.pad_waves_shown | 1u << n);
+                }
             }
         if (ui_.page == PageId::Samples) {
             out.files = library_->files(); out.sample_root = library_->root(); out.files_folder = library_->folder(); out.files_top = library_->top();

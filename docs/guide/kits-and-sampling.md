@@ -43,7 +43,8 @@ and the kit filter on **FILTER**, are in Full (see
   steps. Zoomed all the way in, one step is one frame. Turn it fast to
   travel further.
 - **SHIFT** + **K1**–**K3**: zoom in at that point.
-- **SHIFT** + **B1**: Loop Lock. **SHIFT** + **B2**: Normalize.
+- **SHIFT** + **B1**: Loop Lock. **SHIFT** + **B2**: Normalize
+  (the waveform grows with it).
   **SHIFT** + **B3**: Stems (see [Stems](#stems)).
 
 A stereo sample's waveform shows both sides, left above right, on every

@@ -163,6 +163,7 @@
 #include "melodee/shell/stage_map.h"
 #include "melodee/shell/undo_scope.h"
 #include "melodee/shell/roll.h"
+#include "melodee/shell/wave_gain.h"
 #include "melodee/shell/meter_lights.h"
 #include "melodee/shell/shift_pad_jobs.h"
 #include "melodee/shell/mute_mode.h"
@@ -7279,6 +7280,25 @@ void stage() {
         auto program = block();
         CHECK(program.size() == 2 && program.back().kind == E::Program && program.back().a == 8);
     }
+}
+
+// A normalized pad's waveform is drawn as loud as the pad plays (shell/wave_gain.h): its file's peaks by its gain.
+void waveform_follows_normalize() {
+    Overview wave {};
+    wave[0] = 64; wave[1] = 128; wave[2] = 200; // the loudest at half scale: +6 dB brings it to full
+    const Overview file = wave;
+    raise_wave(wave, 0);
+    CHECK(wave == file);                                    // not normalized: the file's
+    raise_wave(wave, -300);
+    CHECK(wave == file);                                    // a cut keeps the file's: a peak over 0 dB is full scale there already
+    raise_wave(wave, 600);
+    CHECK(wave[0] >= 127 && wave[0] <= 128 && wave[1] == 255);
+    CHECK(wave[2] == 255 && wave[3] == 0);                  // past full scale (outside the region): full; silence stays
+    // A recorded take normalized: the gain Normalize gives its loudest column takes it to the top.
+    Overview take {};
+    take[10] = 26; take[11] = 13;
+    raise_wave(take, int(std::lround(-2000.0 * std::log10(26 / 255.0))));
+    CHECK(take[10] >= 254 && take[11] >= 126 && take[11] <= 128);
 }
 
 // Roll R1 (shell/roll.h): the cursor, the note in focus and the view, on the pattern's events.
@@ -15964,6 +15984,7 @@ int main() {
     roll();
     roll_marks();
     roll_marks_velocity_shift();
+    waveform_follows_normalize();
     roll_opens_on_notes();
     roll_levels();
     stage();
