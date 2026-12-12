@@ -3085,7 +3085,10 @@ it is moved, or from the old folder while it is still there (`card_plugin_path()
   (above, "Plug-ins").
 - `Melodee/settings`: Melodee's settings, MIDI Config, Input Config, the
   favourites, the project to open at start (`start=`) and the one last
-  opened or saved (`last=`), opened at start when none is set.
+  opened or saved (`last=`), opened at start when none is set. Written
+  when its text changed, beside it and then in its place, and on the card
+  itself before the write is done (`shell/whole_file.h`), as the project
+  files are: a hard reboot leaves the old file or the new one.
 - `Melodee/Usage/usage-<unix time>.txt`: the usage log, only while
   Settings' K2 USAGE LOG (on the doors) is on, a file each start
   (`shell/usage_log.h`; `usage_log=` in the settings). Lines for pages
@@ -3156,7 +3159,10 @@ and Melodee's:
   Input recording showcase).
 - `melodee-usb-host [status|on|off]`: the USB-C port's role, as Settings'
   SYSTEM page USB HOST row (shell/usb_host.h). `on` and `off` only ask:
-  the service thread switches the port and the row follows its answer.
+  the service thread switches the port and the row follows its answer
+  (`shell/usb_host_plan.h`, issue 170: a second after the last press or
+  command, two seconds after the last switch, and not at all when the port
+  has that role already).
   While the port is a host, SSH over USB-C is gone; `off` brings it back.
   A USB audio device on the port (snd-usb-audio, base's
   `find_usb_host_pcm()`) is Input Config's USB source while the port is a

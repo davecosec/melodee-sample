@@ -21,6 +21,7 @@
 #include "melodee/shell/live_export.h"
 #include "melodee/shell/mpc3_export.h"
 #include "melodee/shell/notice.h"
+#include "melodee/shell/whole_file.h"
 #include "melodee/ui/shades.h"
 #include "runtime/app.h"
 #include <algorithm>
@@ -134,25 +135,6 @@ void copy_factory_temp() {
     fs::rename(part, temp_file, error);
 }
 
-// Written beside, then put in place: a pulled card or a power cut never leaves half a file. It keeps the permissions
-// of the file it replaces (the stock app's are 0644; the app's own umask would make 0600), a new one gets 0644.
-bool write_whole(const std::string& path, const void* data, size_t size) {
-    std::error_code error;
-    const auto temporary = path + ".new";
-    const auto was = fs::status(path, error);
-    const auto mode = error || !fs::exists(was) ? fs::perms(0644) : was.permissions();
-    error.clear();
-    {
-        std::ofstream file(temporary, std::ios::binary | std::ios::trunc);
-        file.write(static_cast<const char*>(data), std::streamsize(size));
-        if (!file) { fs::remove(temporary, error); return false; }
-    }
-    fs::permissions(temporary, mode, error);
-    error.clear();
-    fs::rename(temporary, path, error);
-    return !error;
-}
-
 std::vector<uint8_t> read_file(const std::string& path);
 
 // The stock app's settings file's entries that Settings has (shell/stock_settings.h), as Settings' own text.
@@ -170,7 +152,7 @@ void write_stock_settings(const std::string& text) {
     std::string xml(bytes.begin(), bytes.end());
     Settings s;
     s.read(text);
-    if (stock_settings::write(xml, s)) write_whole(stock_settings::file_path, xml.data(), xml.size());
+    if (stock_settings::write(xml, s)) write_whole(stock_settings::file_path, xml.data(), xml.size(), true);
 }
 
 // The stock app's MIDI settings put into a project it is about to write, as it writes them into every project
@@ -974,7 +956,7 @@ bool ProjectStore::save_stock(const Request& r) {
     }
     stock_midi_into(document);
     const auto bytes = mpc_file_bytes(xpj::write(document));
-    if (!write_whole(r.path, bytes.data(), bytes.size())) { publish_message("Could not save"); return false; }
+    if (!write_whole(r.path, bytes.data(), bytes.size(), true)) { publish_message("Could not save"); return false; }
     // What the project no longer lists leaves its folder, as the stock app's Save leaves it: files only, and never one
     // a layer names, nor any when the file has no samples list.
     stock_open->document = std::move(document);
@@ -1047,14 +1029,8 @@ void ProjectStore::run(Request& r) {
         // Issue 90: its samples copied in first; one that cannot be: the project names the files where they are.
         const bool collected = r.collect.empty() || collect_samples(r);
         const auto& bytes = collected || r.linked.empty() ? r.bytes : r.linked;
-        auto temporary = r.path + ".new";
-        {
-            std::ofstream file(temporary, std::ios::binary | std::ios::trunc);
-            file.write(reinterpret_cast<const char*>(bytes.data()), std::streamsize(bytes.size()));
-            if (!file) { publish_message("Could not save"); fs::remove(temporary, error); return; }
-        }
-        fs::rename(temporary, r.path, error);
-        if (error) { publish_message("Could not save"); return; }
+        if (!write_whole(r.path, bytes.data(), bytes.size(), true)) { publish_message("Could not save"); return; }
+        error.clear();
         scanned.erase(r.path); // read again whatever its time says: a card's clock steps two seconds at a time
         if (r.kind == Request::Kind::SaveCopy) break; // not the open project: nothing to resume, no save counted
         if (!r.from.empty() && r.from != r.path) copy_prints(r.from, r.path); // Save As (freeze plan F2d)
@@ -1276,10 +1252,14 @@ void ProjectStore::write_settings(std::error_code& error) {
         return;
     }
     fs::create_directories(fs::path(root).parent_path(), error);
-    std::ofstream file(fs::path(root).parent_path() / "settings", std::ios::trunc);
-    if (!start.empty()) file << "start=" << start << '\n';
-    if (!last.empty()) file << "last=" << last << '\n';
-    file << settings;
+    std::string text;
+    if (!start.empty()) text += "start=" + start + '\n';
+    if (!last.empty()) text += "last=" + last + '\n';
+    text += settings;
+    // Only when its text changed: a row that is not kept (USB HOST) saves with each press what is there already.
+    const std::string path = (fs::path(root).parent_path() / "settings").string();
+    const auto was = read_file(path);
+    if (std::string(was.begin(), was.end()) != text) write_whole(path, text.data(), text.size(), true);
     std::lock_guard<std::mutex> guard(lock);
     known.settings = settings;
 }

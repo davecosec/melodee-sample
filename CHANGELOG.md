@@ -12,6 +12,8 @@ Changes in Melodee for the Akai MPC Sample. Install and update steps, and the no
 
 - **FOLLOW is kept on a pattern without notes.** A one-bar pattern of **Free** length with no notes lost its follow action when the project was saved and opened again (issue 173).
 - **Sequences shows five-letter names again.** Names such as `ARR-B` were a fraction of a pixel too wide for their cell and were left out (issue 165).
+- **Settings survive a crash or power cut.** Melodee's settings could be back at their defaults after the MPC rebooted by itself or lost power. Settings and projects are now on the card before a save counts as done, and the old file stays until the new one is complete (issue 170).
+- **USB HOST switches once.** Pressing **Minus** / **Plus** quickly on Settings > **SYSTEM** > **USB HOST** switched the USB-C port over and over, after which an MPC was reported to reboot. The port now switches a second after your last press, at least two seconds after the switch before, and not at all when it already is what you asked for (issue 170).
 
 ## 0.14.2 (2026-12-10)
 

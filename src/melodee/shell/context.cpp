@@ -1400,7 +1400,7 @@ void Context::change_setting(unsigned row, int way) {
 }
 
 // Settings' SYSTEM page, USB HOST row: the row shows the role asked for at once; the service thread switches the port
-// (MelodeeApp::service) and usb_host_answer() puts the row right if it did not take.
+// once the presses rest (MelodeeApp::service) and usb_host_answer() puts the row right if it did not take.
 void Context::apply_usb_port() {
     usb_host.want(ui.settings.usb_port % ui.settings.choices(Settings::UsbPort) == 1);
 }
@@ -1424,6 +1424,7 @@ void Context::set_usb_card(unsigned at) {
 }
 
 void Context::usb_host_answer(UsbHost::Answer answer) {
+    if (usb_host.waiting()) return; // the row was pressed again since: that press's answer comes
     bool on = answer == UsbHost::HostOn || answer == UsbHost::FailedOn;
     ui.settings.usb_port = on ? 1 : 0;
     if (answer == UsbHost::FailedOn || answer == UsbHost::FailedOff) notice(ui::Icon::Warn, "USB host failed"); // the port did not switch
