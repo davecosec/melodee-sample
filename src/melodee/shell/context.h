@@ -365,9 +365,10 @@ public:
     void live_erase_tick(); // each frame: the notes passed since the last one
     void live_erase_end();
     // Flex Beat on Motion: a pad picked in Loop with Seq Record on, until the pattern comes round (flex_take_tick()).
-    struct FlexTake { bool on = false; uint8_t track = 0, pattern = 0; int at = 0; };
+    // `start`: that pass's point on the start is written.
+    struct FlexTake { bool on = false, start = false; uint8_t track = 0, pattern = 0; };
     FlexTake flex_take;
-    void flex_take_tick(); // each frame: an effect still looping as the pattern comes round gets a point on its start
+    void flex_take_tick(); // each frame: an effect still looping near the pattern's end gets a point on its start
     void copy_pad(unsigned from_track, unsigned from, unsigned to); // Shift + Erase, pad, pad: sound and effects, onto the selected track
     void restore_pattern(unsigned track, unsigned pattern, const Pattern& value);
     void restore_pad(unsigned track, unsigned kit, const PadState& value);
