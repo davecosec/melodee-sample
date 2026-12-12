@@ -289,7 +289,7 @@ class MpcProject(unittest.TestCase):
         self.assertIn("zones=12", head.stdout)
         self.assertIn("zones=8", middle.stdout)
         self.assertIn("vel 84-87", head.stdout)  # the head pad's own first layer
-        self.assertIn("vel 0-3", head.stdout)    # the chain's last pad
+        self.assertIn("vel 1-3", head.stdout)    # the chain's last pad (a zone's velocity starts at 1)
         self.assertIn("A.wav", head.stdout)
         self.assertIn("B.wav", head.stdout)
         self.assertIn("C.wav", head.stdout)
