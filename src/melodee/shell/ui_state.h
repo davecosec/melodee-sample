@@ -360,6 +360,7 @@ struct UiState {
     // The pad whose press on Roll wrote a note (roll_wrote), -1 none: Shift with the pad still held selects its notes
     // and takes that note back out (issue 110).
     int8_t roll_pad_wrote = -1;
+    bool roll_arm_told = false; // "Arm to write" said since Roll opened (roll_play)
     RollMark roll_wrote {};
     // SELECT on Roll (a double Shift tap): the encoder walks while the marks stay, Push marks or unmarks the note in
     // focus; a Shift tap leaves it. The first tap of a double tap clears the marks: they are kept here to come back.

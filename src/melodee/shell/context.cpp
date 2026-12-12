@@ -422,6 +422,7 @@ void Context::open(PageId page) {
         if (ui.copying == UiState::Copying::Bars) ui.stop_copying(); // Song left, by any key or pad: what was in hand there is put down (issue 129)
         push_back_stack(ui, page);
         ui.page = page;
+        if (page == PageId::Roll) ui.roll_arm_told = false;
     }
     remember_editor(ui, page); // Seq on Patterns comes back to it (shell/page_stack.h)
     if (page == PageId::Roll) { // a kit's Roll opens on its pads' rows: the bank in view, the last pad's row

@@ -14,6 +14,8 @@
 #include "melodee/shell/bindings.h"
 #include "melodee/shell/fader_job.h"
 #include "melodee/shell/motion_points.h"
+#include "melodee/shell/roll.h"
+#include "melodee/shell/step_edit.h"
 #include "melodee/shell/track_copy.h"
 #include "melodee/model/limits.h"
 #include <algorithm>
@@ -404,6 +406,107 @@ unsigned motion_script() {
     std::printf("MELODEE_MONKEY motion script: %u checks, %u failed\n", checked, failed);
     return failed;
 }
+// Roll writes only with Seq Record on: stopped with it off, or playing with it off, a pad and a MIDI key sound and move
+// the cursor's row, and the pattern stays; armed, they write at the cursor. The number of checks broken.
+unsigned roll_script() {
+    auto host = std::make_unique<EngineHost>();
+    auto shell = std::make_unique<Shell>(*host);
+    shell->load_engine();
+    auto& c = shell->context();
+    auto& ui = shell->ui();
+    SurfaceLights lights;
+    std::vector<int32_t> audio(4096 * 2);
+    uint32_t now = 1000;
+    unsigned failed = 0, checked = 0;
+    auto expect = [&](bool ok, const char* what) {
+        ++checked;
+        if (ok) return;
+        ++failed;
+        std::printf("MELODEE_MONKEY roll script: %s (notice \"%s\", %u notes)\n", what, ui.notice, unsigned(c.pattern().events.size()));
+    };
+    auto wait = [&](unsigned ms) {
+        for (unsigned t = 0; t < ms; t += 20) { now += 20; host->render(audio.data(), 256, 0.7f); shell->lights(lights, now); }
+    };
+    auto button = [&](B b, bool pressed) {
+        SurfaceEvent e;
+        e.input.kind = SurfaceInput::Kind::Button;
+        e.input.index = uint8_t(b);
+        e.input.pressed = pressed;
+        now += 40;
+        shell->surface(e, now);
+    };
+    auto tap = [&](B b) { button(b, true); button(b, false); wait(40); };
+    auto pad = [&](unsigned n, bool down) {
+        SurfaceEvent e;
+        e.pad = int(n);
+        e.midi.status = uint8_t(down ? 0x90 : 0x80);
+        e.midi.key = uint8_t(n);
+        e.midi.value = down ? 100 : 0;
+        now += 40;
+        shell->surface(e, now);
+    };
+    auto hit = [&](unsigned n) { pad(n, true); pad(n, false); };
+    auto key = [&](int k) { midi_entry(c, k, 0, 100, true); midi_entry(c, k, 0, 0, false); };
+    auto notes = [&] { return c.pattern().events.size(); };
+    auto said = [&](const char* text) { return std::string(ui.notice) == text; };
+
+    c.now = now;
+    c.load_sound(0, EngineKind::Midi, 0);
+    ui.track = 0;
+    c.open(PageId::Roll);
+    wait(40);
+    c.close_gesture();
+    const size_t undos = c.edits.size();
+    const int low = pad_key(c.project, c.track(), 0), high = pad_key(c.project, c.track(), 3);
+
+    pad(0, true);
+    expect(notes() == 0 && int(ui.roll_key) == low, "stopped, not armed: a pad moves the cursor's row and writes nothing");
+    expect(c.pad_keys[0][0] >= 0, "and it sounds");
+    expect(said("Arm to write"), "the first one says how to write");
+    pad(0, false);
+    c.notice(ui::Icon::Note, "-");
+    hit(3);
+    expect(notes() == 0 && int(ui.roll_key) == high && said("-"), "the next one says nothing");
+    key(60);
+    expect(notes() == 0 && int(ui.roll_key) == 60, "a MIDI key moves the row and writes nothing");
+    c.close_gesture();
+    expect(c.edits.size() == undos, "none of them is an undo step");
+
+    tap(B::SeqRecord);
+    expect(ui.rec_armed, "Seq Record stopped: armed");
+    hit(0);
+    expect(notes() == 1 && ui.rec_armed, "armed, a pad writes at the cursor and it stays armed");
+    key(high);
+    expect(notes() == 2, "armed, a MIDI key writes at the cursor");
+    c.close_gesture();
+    expect(c.edits.size() == undos + 2, "each is one undo step");
+    tap(B::SeqRecord);
+    expect(!ui.rec_armed, "Seq Record again: not armed");
+
+    pad(0, true);
+    expect(notes() == 2 && ui.held_note == 0, "not armed, a pad on its note at the cursor picks it: the knobs lock it");
+    button(B::Shift, true);
+    expect(notes() == 2 && ui.roll_marked == 1, "Shift with it held marks the pad's notes and takes none out");
+    button(B::Shift, false);
+    pad(0, false);
+    roll_unmark(ui);
+
+    c.open(PageId::StepEdit);
+    c.open(PageId::Roll);
+    hit(1);
+    expect(notes() == 2 && said("Arm to write"), "Roll opened again: said once more");
+
+    tap(B::Play);
+    wait(200);
+    expect(host->playing() && !ui.recording, "playing, Seq Record off");
+    hit(5);
+    key(61);
+    expect(notes() == 2, "playing with Seq Record off, pads and keys write nothing");
+    tap(B::Stop);
+    std::printf("MELODEE_MONKEY roll script: %u checks, %u failed\n", checked, failed);
+    return failed;
+}
+
 // A section in hand on Song (issue 129: INSERT INTO SONG, COPY PART, LOOP's copy), by its own hand: taken from the
 // Menu's card, placed, undone and put down. The number of checks broken.
 unsigned song_script() {
@@ -570,7 +673,7 @@ int monkey(unsigned first, unsigned seeds, unsigned steps) {
         std::puts("MELODEE_MONKEY retained preview edit or light snapshot check failed");
         return 1;
     }
-    if (motion_script() || song_script()) return 1;
+    if (motion_script() || song_script() || roll_script()) return 1;
     unsigned failed = 0;
     for (unsigned s = first; s < first + seeds; ++s) {
         auto m = std::make_unique<Monkey>(s); // large: off the stack

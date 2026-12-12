@@ -336,11 +336,11 @@ void midi_entry(Context& c, int key, int pitch, uint8_t velocity, bool down) {
     if (ui.exit_open || ui.ask != UiState::Ask::None || ui.name.open() || ui.erase || ui.seq_held || ui.copying != UiState::Copying::Off) return;
     if (ui.recording && c.host.playing()) return; // played in live by Seq Record
     if (ui.page == PageId::Roll) {
-        ui.sheet_open = false; // a key leaves the sheet and writes, as a pad does
+        ui.sheet_open = false; // a key leaves the sheet and does as a pad does: writes with Seq Record armed
         const int lane = roll_lane(t);
-        c.touch_scope(pattern_scope(c.project, ui), roll_midi_gesture | uint32_t(key & 0xffff));
-        if (lane >= 0) roll_write(c, lane, velocity, pitch);
-        else roll_write(c, key, velocity);
+        if (ui.rec_armed) c.touch_scope(pattern_scope(c.project, ui), roll_midi_gesture | uint32_t(key & 0xffff));
+        if (lane >= 0) roll_play(c, lane, velocity, pitch);
+        else roll_play(c, key, velocity);
         return;
     }
     if (ui.step_pads() && ui.held_step >= 0) { held_step_key(c, key, velocity); return; }

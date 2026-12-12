@@ -275,18 +275,18 @@ void pad(Context& c, unsigned pad, uint8_t velocity, bool down) {
     if (!down && c.ui.held_note == int(pad)) c.ui.held_note = -1; // its cards back from the locks
     if (c.ui.roll_pad_wrote == int(pad)) c.ui.roll_pad_wrote = -1; // a new press, or let go: its note stays
     if (!down || !c.track().used()) return;
-    if (c.ui.sheet_open) c.ui.sheet_open = false; // a pad leaves the sheet and writes as ever
+    if (c.ui.sheet_open) c.ui.sheet_open = false; // a pad leaves the sheet and does its job
     if (c.ui.recording && c.host.playing()) return; // played in live by Seq Record
     const auto& t = c.track();
     const int lane = roll_lane(t);
     if (lane >= 0) { // 16 Levels on a kit: its pad at this pad's pitch, velocity and cutoff, as Seq Record keeps it
         auto level = levels_of(c.project, t, pad);
         if (level.none) return; // Zones: a pad past the instrument's last key
-        roll_write(c, lane, uint8_t(level.velocity ? level.velocity : velocity), level.semitones, level.cutoff);
+        roll_play(c, lane, uint8_t(level.velocity ? level.velocity : velocity), level.semitones, level.cutoff);
     } else {
         int v = t.layout == PadLayout::Levels ? level_velocity(pad) : velocity;
         const size_t before = c.pattern().events.size();
-        roll_write(c, pad_key(c.project, t, pad), uint8_t(v));
+        roll_play(c, pad_key(c.project, t, pad), uint8_t(v));
         if (c.pattern().events.size() > before) { // written: Shift while it is held takes it back (issue 110)
             int at = roll_focus(c.pattern(), c.ui, lane);
             if (at >= 0) {

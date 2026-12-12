@@ -154,7 +154,11 @@ void roll_pitch(const Pattern& pattern, UiState& ui, int way, int lane = -1);
 // Where a tick sits as the MPC counts it: bar.beat.step of Q within the beat ("2.2.3"), 1-based.
 std::string roll_position(uint32_t tick, unsigned bar_ticks, unsigned beat_ticks, unsigned q);
 
-// A pad: `key` at the cursor's tick, NEW NOTE long, or the note there focused if it is already written. With 16 Levels on a
+// A pad or a MIDI key played on Roll, heard already: with Seq Record armed (UiState::rec_armed) it writes (roll_write);
+// else, stopped or playing, only the cursor goes to its row, onto the note there if one starts on the cursor's tick.
+// The first on an empty place since Roll opened says "Arm to write".
+void roll_play(Context& c, int key, uint8_t velocity, int pitch = 0, int cutoff = -1);
+// The write itself: `key` at the cursor's tick, NEW NOTE long, or the note there focused if it is already written. With 16 Levels on a
 // kit (roll_lane), the levels pad's key at `pitch` semitones, with the level's cutoff (-1 the pad's own).
 void roll_write(Context& c, int key, uint8_t velocity, int pitch = 0, int cutoff = -1);
 // Erase tapped alone, Delete on the sheet: the marked notes go, else the note in focus (one undo); false when none.

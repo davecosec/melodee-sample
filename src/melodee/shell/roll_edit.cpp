@@ -20,17 +20,39 @@ WheelPace pace; // MIDI thread: how fast Roll's wheel turns
 
 unsigned roll_wheel_gain(Context& c, int way) { return way ? wheel_gain(pace, c.now, way) : 1; }
 
+namespace {
+// The cursor onto the row of `key` at `pitch`, as `e` has them; false when it has no row.
+bool to_row(Context& c, int key, int pitch, Event& e) {
+    if (key < 0 || key > int(sampler_last_key)) return false; // a kit's keys run past 127
+    e.key = uint8_t(key);
+    e.pitch = int8_t(std::clamp(pitch, -48, 48));
+    const int row = roll_row(e, roll_lane(c.track()));
+    if (row < 0 || row > 255) return false;
+    c.ui.roll_key = uint8_t(row);
+    return true;
+}
+} // namespace
+
+void roll_play(Context& c, int key, uint8_t velocity, int pitch, int cutoff) {
+    auto& ui = c.ui;
+    if (ui.rec_armed) { roll_write(c, key, velocity, pitch, cutoff); return; }
+    Event e;
+    if (!to_row(c, key, pitch, e)) return;
+    const auto& pattern = c.pattern();
+    const int lane = roll_lane(c.track());
+    roll_follow(pattern, ui, lane);
+    roll_select(pattern, ui, lane);
+    if (ui.roll_arm_told || roll_focus(pattern, ui, lane) >= 0) return; // on a note: picked
+    ui.roll_arm_told = true;
+    c.notice(ui::Icon::Rec, "Arm to write");
+}
+
 void roll_write(Context& c, int key, uint8_t velocity, int pitch, int cutoff) {
     auto& ui = c.ui;
     auto& pattern = c.pattern();
-    if (key < 0 || key > int(sampler_last_key)) return; // a kit's keys run past 127
     const int lane = roll_lane(c.track());
     Event e;
-    e.key = uint8_t(key);
-    e.pitch = int8_t(std::clamp(pitch, -48, 48));
-    const int row = roll_row(e, lane);
-    if (row < 0 || row > 255) return;
-    ui.roll_key = uint8_t(row);
+    if (!to_row(c, key, pitch, e)) return;
     if (roll_focus(pattern, ui, lane) < 0) { // not there yet: written on the cursor's tick
         e.tick = roll_tick(pattern, ui, lane);
         roll_put_tick(pattern, ui, e.tick);
