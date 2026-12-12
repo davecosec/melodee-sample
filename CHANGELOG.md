@@ -10,6 +10,7 @@ Changes in Melodee for the Akai MPC Sample. Install and update steps, and the no
 
 ### Fixed
 
+- **The tuner reads a hummed note.** **TUNE** showed **No note** for a hum or a sung note recorded through a microphone when its pitch wandered, the take had pauses with room noise, or there was low rumble under it. It now shows the note the voice holds. A hummed melody still shows **No note**. A sample already on a pad keeps its **No note** until it is loaded again.
 - **FOLLOW is kept on a pattern without notes.** A one-bar pattern of **Free** length with no notes lost its follow action when the project was saved and opened again (issue 173).
 - **Sequences shows five-letter names again.** Names such as `ARR-B` were a fraction of a pixel too wide for their cell and were left out (issue 165).
 - **Undo no longer skips changes and takes back an earlier edit instead.** An audio track's **CLIP**, **FADES** and **WARP** cards, a pattern's length (to and from **Free** too) and its **Q** are now undo steps, one per turn of a knob. So are the pattern length set with Loop on the Move and a note written with A on Roll. On Roll, moving marked notes an octave with **−** / **+** no longer leaves an extra step that undoes nothing (issue 172).
