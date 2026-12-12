@@ -144,6 +144,7 @@
 #include "melodee/shell/menu.h"
 #include "melodee/shell/stems.h"
 #include "melodee/shell/stems_room.h"
+#include "melodee/shell/song_parts.h"
 #include "melodee/shell/song_take.h"
 #include "melodee/shell/sample_memory.h"
 #include "melodee/shell/stream_holds.h"
@@ -2222,13 +2223,13 @@ void button_remap() {
         song.place({1, 2, 2, 4, false});  // T2 bars 3-6
         song.step_marker(4);
         song.tempo.set(6, 1300, false);
-        auto section = song_copy_range(song, 2, 6, song_lanes(false, 0)); // T1's bars 3-6
+        auto section = song_copy_range(song, 2, 6, song_lanes(false, 0), 1200); // T1's bars 3-6
         CHECK(section.bars == 4 && section.clips.size() == 2 && section.clips[0].bar == 0 && section.clips[0].bars == 2 &&
               section.clips[1].bar == 2 && section.clips[1].bars == 2 && section.clips[1].pattern == 1);
-        auto every = song_copy_range(song, 2, 6, song_all_lanes);
+        auto every = song_copy_range(song, 2, 6, song_all_lanes, 1200);
         CHECK(every.clips.size() == 3 && every.lanes == song_all_lanes);
         Song one = song;
-        CHECK(song_paste(one, section, 2)); // T1 alone: what is at bar 3 on moves 4 bars on, cut where the cursor is
+        CHECK(song_paste(one, section, 2, 1200)); // T1 alone: what is at bar 3 on moves 4 bars on, cut where the cursor is
         CHECK(one.clip_at(0, 1) >= 0 && one.clips[size_t(one.clip_at(0, 1))].bars == 2);              // bars 1-2 stay
         CHECK(one.clip_at(0, 2) >= 0 && one.clips[size_t(one.clip_at(0, 2))].pattern == 0);           // the paste's first part
         CHECK(one.clip_at(0, 4) >= 0 && one.clips[size_t(one.clip_at(0, 4))].pattern == 1);           // its second
@@ -2236,7 +2237,7 @@ void button_remap() {
         CHECK(one.clip_at(1, 2) >= 0 && one.clips[size_t(one.clip_at(1, 2))].bar == 2);               // T2 not moved
         CHECK(one.markers[0].bar == 4 && one.tempo.points[0].bar == 6);                              // one lane: markers stay
         Song all = song;
-        CHECK(song_paste(all, every, 2));
+        CHECK(song_paste(all, every, 2, 1200));
         CHECK(all.clip_at(1, 6) >= 0 && all.clips[size_t(all.clip_at(1, 6))].bar == 6 && all.markers[0].bar == 8 && all.tempo.points[0].bar == 10);
         Song out = song;
         CHECK(song_remove_bars(out, 2, 6, song_all_lanes)); // bars 3-6 out of every lane
@@ -2245,7 +2246,7 @@ void button_remap() {
         CHECK(out.clip_at(1, 2) < 0 && out.marker_count == 0 && out.tempo.points[0].bar == 2);
         Song full;
         for (unsigned n = 0; n < song_clips; ++n) full.place({uint8_t(n % 16), 0, uint16_t(n / 16 * 2), 2, false});
-        CHECK(!song_paste(full, every, 1)); // no room: nothing done
+        CHECK(!song_paste(full, every, 1, 1200)); // no room: nothing done
         std::array<uint64_t, 2> used {};
         used[0] = (1u << 0) | (1u << 3); used[1] = uint64_t(1) << (70 - 64);
         auto list = song_pattern_list(used, 0);
@@ -14877,6 +14878,191 @@ void sequence_links() {
     }
 }
 
+// Insert into Song and COPY PART (issue 129; shell/song_parts.h, shell/song_range.h): a sequence or a part of the song
+// as a section, and the markers and tempo a section brings and leaves behind it.
+void song_parts() {
+    constexpr uint32_t bar = 16 * sixteenth_ticks;
+    auto project = std::make_unique<Project>();
+    auto bank = std::make_unique<PatternBank>();
+    for (unsigned t = 0; t < 5; ++t) synth(project->tracks[t], 0);
+    auto pattern = [&](unsigned t, unsigned p, uint32_t length) { put(bank->at[t][p], 0, 60, 100); bank->at[t][p].length = length; };
+    auto name_at = [](const Song& song, unsigned at) {
+        const int m = song.marker_at(at);
+        return m < 0 ? std::string("-") : std::string(song.markers[size_t(m)].name);
+    };
+    auto mark = [](Song& song, unsigned at, const char* name) {
+        Marker m;
+        m.bar = uint16_t(at);
+        std::snprintf(m.name, sizeof(m.name), "%s", name);
+        song.markers[song.marker_count++] = m;
+    };
+    auto tempo_at = [](const Song& song, double at) { return int(std::lround(song.tempo.at(at, 1200))); };
+
+    // Sequence 3: T1 on A3 (2 bars), T2 on A5 (3 bars, muted there), T3 off, T4 on an empty pattern, T5 kept nothing for.
+    pattern(0, 2, 2 * bar);
+    pattern(1, 4, 3 * bar);
+    pattern(2, 2, 6 * bar); // T3's and T5's notes are not the sequence's
+    pattern(4, 2, 6 * bar);
+    bank->at[3][6].length = 8 * bar; // no notes: not counted
+    project->tracks[0].in_scene[2] = scene_value(2);
+    project->tracks[1].in_scene[2] = scene_value(4);
+    set_scene_muted(project->tracks[1], 2, true);
+    project->tracks[2].in_scene[2] = scene_off;
+    project->tracks[3].in_scene[2] = scene_value(6);
+    project->tracks[9].in_scene[2] = scene_value(0); // an unused track
+    pattern(9, 0, 7 * bar);
+    auto s = sequence_section(*project, *bank, 2);
+    CHECK(s.bars == 3 && s.lanes == song_all_lanes && s.name == "SEQ 3" && s.clips.size() == 2);
+    CHECK(s.clips[0].track == 0 && s.clips[0].pattern == 2 && s.clips[0].bar == 0 && s.clips[0].bars == 3 && !s.clips[0].muted);
+    CHECK(s.clips[1].track == 1 && s.clips[1].pattern == 4 && s.clips[1].bar == 0 && s.clips[1].bars == 3 && s.clips[1].muted);
+    CHECK(s.markers.size() == 1 && s.markers[0].bar == 0 && std::string(s.markers[0].name) == "SEQ 3" && s.tempo.empty());
+    CHECK(sequence_section(*project, *bank, 9).empty());
+    project->tracks[3].in_scene[9] = scene_value(6); // an empty pattern alone: no notes
+    CHECK(sequence_section(*project, *bank, 9).empty());
+
+    // The track's speed counts, and a part of a bar is a whole one.
+    project->tracks[1].speed = 9; // x2: 3 bars play in 1.5
+    s = sequence_section(*project, *bank, 2);
+    CHECK(s.bars == 2 && s.clips[1].bars == 2);
+    project->tracks[1].speed = speed_normal;
+    pattern(0, 7, bar + bar / 2);
+    project->tracks[0].in_scene[7] = scene_value(7);
+    CHECK(sequence_section(*project, *bank, 7).bars == 2);
+
+    // Sequence 4, VERSE at 140 BPM, 4 bars.
+    pattern(0, 3, 4 * bar);
+    project->tracks[0].in_scene[3] = scene_value(3);
+    project->scenes[3].set_name("VERSE");
+    project->scenes[3].tempo = 1400;
+    const auto verse = sequence_section(*project, *bank, 3);
+    CHECK(sequence_name(*project, 3) == "VERSE" && sequence_name(*project, 2) == "SEQ 3" && verse.name == "VERSE" && verse.bars == 4);
+    CHECK(verse.tempo.size() == 1 && (verse.tempo[0] == TempoPoint {0, 1400, false}));
+    {   // In an empty song, then again at its end: one marker, one tempo point.
+        Song song;
+        CHECK(song_paste(song, verse, 0, 1200));
+        CHECK(song.count == 1 && song.length() == 4 && song.marker_count == 1 && name_at(song, 0) == "VERSE");
+        CHECK(song.tempo.count == 1 && (song.tempo.points[0] == TempoPoint {0, 1400, false}));
+        CHECK(song_paste(song, verse, 4, 1200));
+        CHECK(song.count == 2 && song.length() == 8 && song.marker_count == 1 && song.tempo.count == 1);
+    }
+    {   // Between two clips: the project's tempo again at its end. No marker came before it: none put there.
+        Song song;
+        song.place({0, 0, 0, 2, false});
+        song.place({0, 1, 2, 2, false});
+        CHECK(song_paste(song, verse, 2, 1200));
+        CHECK(song.count == 3 && song.length() == 8 && song.clips[size_t(song.clip_at(0, 6))].pattern == 1);
+        CHECK(song.tempo.count == 2 && (song.tempo.points[0] == TempoPoint {2, 1400, false}) && (song.tempo.points[1] == TempoPoint {6, 1200, false}));
+        CHECK(song.marker_count == 1 && name_at(song, 2) == "VERSE");
+    }
+    {   // In the middle of a part: its name again after the section.
+        Song song;
+        song.place({0, 0, 0, 4, false});
+        mark(song, 0, "INTRO");
+        CHECK(song_paste(song, verse, 2, 1200));
+        CHECK(song.marker_count == 3 && name_at(song, 0) == "INTRO" && name_at(song, 2) == "VERSE" && name_at(song, 2 + verse.bars) == "INTRO");
+    }
+    {   // On HOOK's marker: HOOK moves on, and with it the part before needs no name again.
+        Song song;
+        song.place({0, 0, 0, 8, false});
+        mark(song, 0, "INTRO"); mark(song, 4, "HOOK");
+        CHECK(song_paste(song, verse, 4, 1200));
+        CHECK(song.marker_count == 3 && name_at(song, 0) == "INTRO" && name_at(song, 4) == "VERSE" && name_at(song, 8) == "HOOK");
+    }
+    {   // On a tempo point: it moves on, and none is added at the section's end.
+        Song song;
+        song.place({0, 0, 0, 8, false});
+        song.tempo.set(4, 1000, false);
+        CHECK(song_paste(song, verse, 4, 1200));
+        CHECK(song.tempo.count == 2 && (song.tempo.points[0] == TempoPoint {4, 1400, false}) && (song.tempo.points[1] == TempoPoint {8, 1000, false}));
+    }
+    {   // In a ramp from 120 to 160 BPM: after the section it goes on from where it was cut.
+        Song song;
+        song.place({0, 0, 0, 12, false});
+        song.tempo.set(0, 1200, false); song.tempo.set(8, 1600, true);
+        auto slow = verse;
+        slow.tempo[0].tempo = 900;
+        CHECK(song_paste(song, slow, 4, 1200));
+        CHECK(tempo_at(song, 4) == 900 && tempo_at(song, 7.9) == 900 && tempo_at(song, 8) == 1400 && tempo_at(song, 10) == 1500 && tempo_at(song, 12) == 1600);
+        CHECK(song.tempo.count == 4 && (song.tempo.points[2] == TempoPoint {8, 1400, false}) && (song.tempo.points[3] == TempoPoint {12, 1600, true}));
+    }
+    {   // Every marker and tempo point used: the clips alone.
+        Song song;
+        song.place({0, 0, 0, 80, false});
+        for (unsigned m = 0; m < song_markers; ++m) mark(song, m * 2, "PART");
+        for (unsigned k = 0; k < song_tempo_points; ++k) song.tempo.set(k, 1000 + k, false);
+        CHECK(song_paste(song, verse, 80, 1200));
+        CHECK(song.count == 2 && song.length() == 84 && song.marker_count == song_markers && song.tempo.count == song_tempo_points);
+        CHECK(name_at(song, 80) == "-" && song.tempo.at_bar(80) == -1);
+        // Room for one tempo point where the section needs two: none, so what comes after keeps its tempo.
+        song.tempo.erase(63);
+        CHECK(song_paste(song, verse, 70, 1200));
+        CHECK(song.tempo.count == song_tempo_points - 1 && tempo_at(song, 74) == 1062);
+    }
+    {   // No room for the clips or the bars: nothing changes.
+        auto same = [](const Song& a, const Song& b) {
+            if (a.count != b.count || a.marker_count != b.marker_count || !(a.tempo == b.tempo)) return false;
+            for (unsigned n = 0; n < a.count; ++n)
+                if (a.clips[n].bar != b.clips[n].bar || a.clips[n].bars != b.clips[n].bars) return false;
+            for (unsigned m = 0; m < a.marker_count; ++m)
+                if (a.markers[m].bar != b.markers[m].bar || std::strcmp(a.markers[m].name, b.markers[m].name)) return false;
+            return true;
+        };
+        Song full;
+        for (unsigned n = 0; n < song_clips; ++n) full.place({uint8_t(n % 16), 0, uint16_t(n / 16 * 2), 2, false});
+        mark(full, 4, "HOOK");
+        full.tempo.set(6, 1300, false);
+        const Song before = full;
+        CHECK(full.count == song_clips && !song_paste(full, verse, 2, 1200) && same(full, before));
+        Song late;
+        late.place({0, 0, 990, 6, false}); // ends on bar 996: 4 more would end on 1000
+        mark(late, 990, "OUTRO");
+        late.tempo.set(992, 1300, false);
+        const Song end = late;
+        CHECK(!song_paste(late, verse, 2, 1200) && same(late, end));
+        CHECK(!song_paste(late, verse, 996, 1200) && same(late, end));
+        CHECK(song_paste(late, verse, 995, 1200) == false && same(late, end));
+    }
+    {   // The part at the cursor.
+        Song song;
+        auto is = [&](unsigned cursor, unsigned from, unsigned to, const char* name) {
+            const SongPart part = song_part_at(song, cursor);
+            return part.from == from && part.to == to && part.name == name;
+        };
+        CHECK(is(0, 0, 0, "") && is(5, 0, 0, ""));
+        song.place({0, 0, 0, 12, false});
+        CHECK(is(5, 0, 12, "") && is(12, 0, 12, "")); // no markers: one part
+        mark(song, 8, "HOOK"); mark(song, 4, "VERSE"); // kept in the order they were made
+        CHECK(is(4, 4, 8, "VERSE") && is(6, 4, 8, "VERSE")); // at a marker, between two
+        CHECK(is(0, 0, 4, "") && is(3, 0, 4, ""));           // before the first
+        CHECK(is(8, 8, 12, "HOOK") && is(12, 8, 12, "HOOK") && is(40, 8, 12, "HOOK")); // the song's end and past it: the last
+        mark(song, 20, "OUTRO"); // past the last clip: nothing there
+        const SongPart none = song_part_at(song, 20);
+        CHECK(none.from == none.to);
+    }
+    {   // A part copied with its markers and tempo points, placed at the song's end; a lane alone brings neither.
+        Song song;
+        song.place({0, 0, 0, 12, false});
+        song.place({1, 1, 4, 2, true});
+        mark(song, 6, "HOOK"); mark(song, 4, "VERSE"); mark(song, 0, "INTRO"); mark(song, 8, "OUTRO");
+        song.tempo.set(2, 1300, false); song.tempo.set(6, 1500, true); song.tempo.set(8, 1000, false);
+        const auto part = song_copy_range(song, 4, 8, song_all_lanes, 1200);
+        CHECK(part.bars == 4 && part.clips.size() == 2 && part.markers.size() == 2);
+        CHECK(part.markers[0].bar == 0 && std::string(part.markers[0].name) == "VERSE" && part.markers[1].bar == 2 && std::string(part.markers[1].name) == "HOOK");
+        CHECK(part.tempo.size() == 2 && (part.tempo[0] == TempoPoint {0, 1400, false}) && (part.tempo[1] == TempoPoint {2, 1500, true}));
+        Song placed = song;
+        CHECK(song_paste(placed, part, 12, 1200));
+        CHECK(placed.length() == 16 && placed.marker_count == 6 && name_at(placed, 12) == "VERSE" && name_at(placed, 14) == "HOOK");
+        CHECK(placed.tempo.count == 5 && tempo_at(placed, 11.9) == 1000 && tempo_at(placed, 12) == 1400 && tempo_at(placed, 13) == 1450 && tempo_at(placed, 14) == 1500);
+        const auto lane = song_copy_range(song, 4, 8, song_lanes(false, 0), 1200);
+        CHECK(lane.bars == 4 && lane.clips.size() == 1 && lane.markers.empty() && lane.tempo.empty());
+        Song one = song;
+        CHECK(song_paste(one, lane, 12, 1200) && one.marker_count == 4 && one.tempo.count == 3);
+        Song plain; // a song without tempo points: a part brings none
+        plain.place({0, 0, 0, 4, false});
+        CHECK(song_copy_range(plain, 0, 4, song_all_lanes, 1200).tempo.empty());
+    }
+}
+
 // An MPC song as Song (model/song_steps.h): the steps end to end, a clip a step on each track with notes in its
 // sequence's pattern, a marker a step, and the tempo lane where the sequences' tempos change.
 void song_steps_mpc() {
@@ -15528,6 +15714,7 @@ int main() {
     scenes_p5();
     sequence_links();
     song_steps_mpc();
+    song_parts();
     jam_capture();
     jam_list();
     banks_f1();

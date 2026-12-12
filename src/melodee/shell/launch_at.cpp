@@ -16,15 +16,6 @@
 
 namespace melodee {
 
-namespace {
-// A pattern's length as its track plays it (speed_pattern(), model/pattern.cpp).
-uint32_t played_length(const Pattern& p, unsigned speed) {
-    if (speed >= speed_count || speed == speed_normal) return std::max<uint32_t>(p.length, 1);
-    const Speed s = speed_of(speed);
-    return uint32_t(std::max<uint64_t>((uint64_t(p.length) * s.den + s.num / 2) / s.num, 1));
-}
-} // namespace
-
 LaunchAt Context::hand_launch(bool sequence) const {
     if (!ui.settings.launch_at_end) return LaunchAt::NextBar;
     return sequence ? LaunchAt::SequenceEnd : LaunchAt::PatternEnd;

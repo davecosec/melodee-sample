@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 #pragma once
+#include "melodee/model/pattern.h"
 #include <algorithm>
 #include <cstdint>
 
@@ -15,6 +16,13 @@ namespace melodee {
 inline int before_launch(uint32_t heard, uint32_t takeover, unsigned num, unsigned den) {
     const uint64_t early = takeover > heard ? takeover - heard : 0;
     return -int(early * num / std::max(den, 1u));
+}
+
+// A pattern's length as its track plays it (speed_pattern(), model/pattern.cpp).
+inline uint32_t played_length(const Pattern& p, unsigned speed) {
+    if (speed >= speed_count || speed == speed_normal) return std::max<uint32_t>(p.length, 1);
+    const Speed s = speed_of(speed);
+    return uint32_t(std::max<uint64_t>((uint64_t(p.length) * s.den + s.num / 2) / s.num, 1));
 }
 
 } // namespace melodee

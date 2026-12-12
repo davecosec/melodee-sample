@@ -501,7 +501,7 @@ void wheel(Context& c, int delta) {
 void paste(Context& c) {
     auto& ui = c.ui;
     const auto& section = c.song_section;
-    if (!song_paste(c.project.song, section, ui.song_cursor)) { c.notice(ui::Icon::Bars, "Song full"); return; }
+    if (!song_paste(c.project.song, section, ui.song_cursor, c.project.tempo)) { c.notice(ui::Icon::Bars, "Song full"); return; }
     ui.song_cursor = uint16_t(std::min<unsigned>(ui.song_cursor + section.bars, song_bars - 1));
     ui.song_view = uint16_t(view_of(ui));
     c.sync_song();
@@ -671,7 +671,7 @@ bool song_loop(Context& c) {
 bool song_copy_bars(Context& c) {
     const auto& song = c.project.song;
     if (!song.looping()) return false;
-    c.song_section = song_copy_range(song, song.loop_start, song.loop_end, song_lanes(c.ui.song_all, c.ui.track));
+    c.song_section = song_copy_range(song, song.loop_start, song.loop_end, song_lanes(c.ui.song_all, c.ui.track), c.project.tempo);
     const unsigned bars = c.song_section.bars;
     c.notice(ui::Icon::Push, "Pastes " + std::to_string(bars) + (bars == 1 ? " bar" : " bars")); // copied: Push pastes them
     return true;
